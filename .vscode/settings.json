@@ -1,0 +1,43 @@
+{
+  "typescript.tsdk": "node_modules/typescript/lib",
+  "typescript.enablePromptUseWorkspaceTsdk": true,
+  "editor.formatOnSave": true,
+  "editor.defaultFormatter": "esbenp.prettier-vscode",
+  "editor.codeActionsOnSave": {
+    "source.fixAll.eslint": "explicit",
+    "source.organizeImports": "explicit"
+  },
+  "eslint.useFlatConfig": true,
+  "eslint.workingDirectories": [{ "mode": "auto" }],
+  "tailwindCSS.experimental.classRegex": [
+    ["cva\\(([^)]*)\\)", "[\"'`]([^\"'`]*).*?[\"'`]"],
+    ["cn\\(([^)]*)\\)", "[\"'`]([^\"'`]*).*?[\"'`]"]
+  ],
+  "files.associations": {
+    "*.css": "tailwindcss"
+  },
+  "search.exclude": {
+    "**/.next": true,
+    "**/node_modules": true,
+    "**/vmui.db*": true,
+    "build.log": true
+  },
+  "files.exclude": {
+    "**/.next": true,
+    "**/node_modules": false
+  },
+    "workbench.colorCustomizations": {
+    "titleBar.activeBackground": "#5014b1",
+    "titleBar.activeForeground": "#ffffff",
+    "titleBar.inactiveBackground": "#5014b1",
+    "titleBar.inactiveForeground": "#cadcfe",
+    "activityBar.background": "#5014b1",
+    "activityBar.foreground": "#ffffff",
+    "statusBar.background": "#5014b1",
+    "statusBar.foreground": "#ffffff",
+    "statusBar.debuggingBackground": "#7f1d1d",
+    "statusBar.noFolderBackground": "#991b1b",
+    "window.activeBorder": "#5014b1",
+    "window.inactiveBorder": "#5014b1"
+  }
+}
