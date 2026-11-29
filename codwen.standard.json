@@ -9,7 +9,13 @@
   ],
   "facets": {},
   "off": [],
-  "attestations": {},
+  "attestations": {
+    "ci.slowest-gate-budget": {
+      "by": "Dragos Catalin Vladulescu",
+      "at": "2026-11-29",
+      "note": "pre-commit < 5 s (staged only), pre-push < 45 s (affected), CI PR < 3 min (warm), CI main < 10 min (cold allowed); see docs/performance.md"
+    }
+  },
   "reporters": {
     "issues": {
       "enabled": false
