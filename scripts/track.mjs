@@ -8,24 +8,26 @@ import { dirname, join } from 'node:path';
 const KIND = 'track';
 const require = createRequire(import.meta.url);
 function cliEntry() {
-  try {
-    const pkg = require.resolve('@codwen/standard/package.json');
-    const bin = join(dirname(pkg), 'bin', 'codwen.mjs');
-    if (existsSync(bin)) return bin;
-  } catch {}
-  const npmRoot = spawnSync('npm', ['root', '-g'], { encoding: 'utf8' });
-  if (npmRoot.status === 0) {
-    const root = npmRoot.stdout.trim();
-    const bin = join(root, '@codwen', 'standard', 'bin', 'codwen.mjs');
-    if (existsSync(bin)) return bin;
-  }
-  return null;
+    try {
+        const pkg = require.resolve('@codwen/standard/package.json');
+        const bin = join(dirname(pkg), 'bin', 'codwen.mjs');
+        if (existsSync(bin)) return bin;
+    } catch {
+        /* not installed locally; fall through to the global npm root */
+    }
+    const npmRoot = spawnSync('npm', ['root', '-g'], { encoding: 'utf8' });
+    if (npmRoot.status === 0) {
+        const root = npmRoot.stdout.trim();
+        const bin = join(root, '@codwen', 'standard', 'bin', 'codwen.mjs');
+        if (existsSync(bin)) return bin;
+    }
+    return null;
 }
 const entry = cliEntry();
 if (!entry) {
-  console.error('codwen shim: @codwen/standard not found. Install it with:');
-  console.error('  npm i -g @codwen/standard    (or add it as a dependency)');
-  process.exit(2);
+    console.error('codwen shim: @codwen/standard not found. Install it with:');
+    console.error('  npm i -g @codwen/standard    (or add it as a dependency)');
+    process.exit(2);
 }
 const args = [entry, KIND, ...process.argv.slice(2)];
 const r = spawnSync(process.execPath, args, { stdio: 'inherit' });
