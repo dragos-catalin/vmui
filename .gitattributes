@@ -27,3 +27,4 @@ pi/** text eol=lf
 *.service text eol=lf
 deploy/** text eol=lf
 firmware/** text eol=lf
+*.ledger.jsonl merge=union

@@ -1,0 +1,21 @@
+{
+  "$schema": "https://codwen.com/schemas/ledger.schema.json",
+  "version": 1,
+  "ledgers": [
+    {
+      "id": "vmui",
+      "kind": "tracker",
+      "path": "docs/VMUI.ledger.jsonl",
+      "views": [
+        {
+          "format": "csv",
+          "path": "docs/VMUI.csv"
+        },
+        {
+          "format": "md",
+          "path": "docs/VMUI.md"
+        }
+      ]
+    }
+  ]
+}
