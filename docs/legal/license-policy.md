@@ -2,9 +2,9 @@
 
 ## This project
 
-- **Posture:** <open source | proprietary | source-available>
-- **The project's license:** <SPDX id, e.g. MIT, Apache-2.0, UNLICENSED>
-- **Where the source lives / who may use it:** <one sentence>
+- **Posture:** open source
+- **The project's license:** AGPL-3.0-only
+- **Where the source lives / who may use it:** <https://github.com/dragos-catalin/vmui> — anyone may use, modify and self-host it under the GNU AGPL-3.0; running a modified version as a network service obliges you to offer its source to your users (§13).
 
 ## Dependency licenses
 

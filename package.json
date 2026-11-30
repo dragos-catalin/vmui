@@ -2,6 +2,7 @@
   "name": "vmui",
   "version": "0.4.0",
   "private": true,
+  "license": "AGPL-3.0-only",
   "description": "Beautiful multi-cloud VM management UI",
   "scripts": {
     "dev": "next dev -H 127.0.0.1 -p 3737",
@@ -19,7 +20,8 @@
     "db:generate": "drizzle-kit generate",
     "db:push": "drizzle-kit push",
     "db:studio": "drizzle-kit studio",
-    "keygen": "node --no-warnings scripts/keygen.mjs"
+    "keygen": "node --no-warnings scripts/keygen.mjs",
+    "sbom:generate": "pnpm sbom --sbom-format cyclonedx --sbom-type application --out sbom.cdx.json"
   },
   "dependencies": {
     "@aws-sdk/client-cloudwatch": "^3.1045.0",

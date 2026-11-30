@@ -1,76 +1,41 @@
 {
   "$schema": "https://standard.codwen.com/schema/codwen.platform.json",
-  "$comment": "The product surface as structured facts. Delete the sections this project does not have - every field is optional and each facet reports only what it is missing. Run `codwen explain product.model` for the shape.",
+  "$comment": "Derived from the running product: route protection in src/proxy.ts, users.role and home_members.role in src/lib/db/schema.ts, and the local-first host model described in the repository guide. No `domains` section: the app binds 127.0.0.1 only, and public reach is the operator's own tunnel (VATRA_PUBLIC_URL), which is not a canonical host in this repo.",
   "surface": {
-    "public": ["/", "/pricing", "/docs", "/login"],
-    "private": ["/app/*", "/settings/*"],
-    "individual": ["/app/profile", "/app/sessions"],
-    "shared": ["/app/workspace/*"],
+    "public": ["/sign-in", "/sign-up", "/invite/*", "/display", "/privacy", "/legal", "/licenses", "/account/delete", "/setup/restore"],
+    "private": ["/", "/home/**", "/instances/**", "/accounts/**", "/settings/**", "/monitoring/**"],
+    "individual": ["/settings", "/onboarding", "/account/**"],
+    "shared": ["/home/**", "/teams/**"],
     "classification": ["public", "internal", "personal"]
   },
   "identity": {
-    "methods": ["passkey", "password", "oidc"],
-    "providers": ["google", "github"],
-    "mfa": ["totp", "recovery-codes"],
+    "methods": ["passkey", "password", "otp", "apikey", "device"],
+    "providers": [],
+    "mfa": ["totp"],
     "session": "httpOnly-cookie",
-    "recovery": "verified-email",
+    "recovery": null,
     "issuer": null
   },
   "roles": [
-    {
-      "key": "owner",
-      "label": "Owner",
-      "screens": ["*"],
-      "permissions": ["*"],
-      "enforcedBy": "server"
-    },
-    {
-      "key": "member",
-      "label": "Member",
-      "screens": ["/app/*"],
-      "permissions": ["read", "write"],
-      "enforcedBy": "server"
-    },
-    {
-      "key": "viewer",
-      "label": "Viewer",
-      "screens": ["/app/*"],
-      "permissions": ["read"],
-      "enforcedBy": "server"
-    }
+    { "key": "admin", "label": "Admin", "screens": ["*"], "permissions": ["*"], "enforcedBy": "server" },
+    { "key": "operator", "label": "Operator", "screens": ["/instances/**", "/accounts/**", "/home/**"], "permissions": ["read", "write", "control"], "enforcedBy": "server" },
+    { "key": "viewer", "label": "Viewer", "screens": ["/home/**", "/instances/**"], "permissions": ["read"], "enforcedBy": "server" },
+    { "key": "home-owner", "label": "Home owner", "screens": ["/home/**"], "permissions": ["*"], "enforcedBy": "server" },
+    { "key": "home-adult", "label": "Home adult", "screens": ["/home/**"], "permissions": ["read", "control"], "enforcedBy": "server" },
+    { "key": "home-child", "label": "Home child", "screens": ["/home/**"], "permissions": ["read"], "enforcedBy": "server" },
+    { "key": "home-guest", "label": "Home guest", "screens": ["/home/**"], "permissions": ["read"], "enforcedBy": "server" }
   ],
   "tenancy": {
-    "model": "shared-schema",
-    "isolateBy": "organization_id",
-    "enforcedBy": ["app-query-helper"],
+    "model": "single-tenant",
+    "isolateBy": "single-host",
+    "enforcedBy": ["middleware"],
     "leakTest": null
   },
-  "domains": [
-    {
-      "host": "app.example.com",
-      "purpose": "console",
-      "env": "prod",
-      "canonical": true
-    },
-    {
-      "host": "api.example.com",
-      "purpose": "api",
-      "env": "prod",
-      "canonical": true
-    },
-    {
-      "host": "example.com",
-      "purpose": "marketing",
-      "env": "prod",
-      "canonical": true,
-      "redirectFrom": ["www.example.com"]
-    }
-  ],
   "stores": [],
   "routes": {
     "manifest": null,
     "convention": "filesystem app-router",
-    "protectedGlob": ["/app/**"],
+    "protectedGlob": ["/**"],
     "deepLinks": []
   }
 }
