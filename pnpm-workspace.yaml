@@ -43,5 +43,7 @@ overrides:
   # GHSA-68fv-2mgg-jv7q (8.7) via next/postcss; GHSA-587h-7wmj-h5pm (7.5) via vitest.
   "source-map-js@1": ">=1.2.2 <2"
   "vite@8": ">=8.4.0 <9"
+  # GHSA-ghv9-86vm-4v8m (9.2, Windows batch command injection) via cross-spawn@7.
+  "cross-spawn@7": ">=7.1.0 <8"
   # esp-web-tools 10.4.0 imports @material/web/*/internal/*-styles.js; 2.5.0 renamed them *-styles.cssresult.js
   "esp-web-tools>@material/web": "2.4.1"
