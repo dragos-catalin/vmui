@@ -14,6 +14,36 @@
       "by": "Dragos Catalin Vladulescu",
       "at": "2026-11-29",
       "note": "pre-commit < 5 s (staged only), pre-push < 45 s (affected), CI PR < 3 min (warm), CI main < 10 min (cold allowed); see docs/performance.md"
+    },
+    "config.env-docs": {
+      "by": "Dragos Catalin Vladulescu",
+      "at": "2026-11-30",
+      "note": ".env.example is the single list, expanded to every variable the code reads (rg over process.env); the README Quick start and the repository guide also describe the first-run variables."
+    },
+    "product.model-reviewed": {
+      "by": "Dragos Catalin Vladulescu",
+      "at": "2026-11-30",
+      "note": "codwen.platform.json derived from src/proxy.ts (public prefixes), users.role and home_members.role in src/lib/db/schema.ts, and the local-first host model documented in the repository guide."
+    },
+    "test.coverage": {
+      "by": "Dragos Catalin Vladulescu",
+      "at": "2026-11-30",
+      "note": "Coverage is not gated: verification is Vitest unit tests, Playwright e2e and tsgo typecheck, all run in .github/workflows/ci.yml. Add @vitest/coverage-v8 when a threshold is wanted."
+    },
+    "legal.cookie-consent": {
+      "by": "Dragos Catalin Vladulescu",
+      "at": "2026-11-30",
+      "note": "Local-first app with no analytics or third-party storage. Only functional cookies are set (vmui_session, vmui_appearance, vmui_locale and other UI preferences); consent is not required and withdrawal means clearing the cookie."
+    },
+    "legal.open-source-posture": {
+      "by": "Dragos Catalin Vladulescu",
+      "at": "2026-11-30",
+      "note": "Open source under the GNU AGPL-3.0. Source at https://github.com/dragos-catalin/vmui; contributions accepted via pull requests (see CONTRIBUTING.md)."
+    },
+    "release.surfaces": {
+      "by": "Dragos Catalin Vladulescu",
+      "at": "2026-11-30",
+      "note": "The version is named in package.json (root and apps/desktop), apps/desktop/src-tauri/tauri.conf.json, the Android manifests under apps/android (versionName from VATRA_VERSION), CHANGELOG.md and the git tag; in-app release notes live at /changelog and the channel manifest is scripts/channel-manifest.mjs."
     }
   },
   "reporters": {

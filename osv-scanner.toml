@@ -3,3 +3,8 @@
 id = "GHSA-vfj7-8cjw-p6xm"
 ignoreUntil = 2026-11-05
 reason = "braces@3.0.3 is the latest release (no fix published); dev-only via eslint-config-next > fast-glob. Re-check monthly."
+
+[[IgnoredVulns]]
+id = "RUSTSEC-2024-0370"
+ignoreUntil = 2027-06-01
+reason = "proc-macro-error 1.0.4 is unmaintained with no fix published; build-time proc-macro only, in the Tauri desktop tree via glib-macros/gtk3-macros (gtk-rs 0.18 line). It runs in the compiler at build time and ships no code. Leaves with a Tauri release off the gtk-rs 0.18 line. Re-check monthly."

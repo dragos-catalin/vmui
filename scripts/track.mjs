@@ -8,18 +8,22 @@ import { dirname, join } from 'node:path';
 const KIND = 'track';
 const require = createRequire(import.meta.url);
 function cliEntry() {
+    const explicit = process.env.CODWEN_STANDARD;
+    if (explicit && existsSync(explicit)) return explicit;
     try {
         const pkg = require.resolve('@codwen/standard/package.json');
         const bin = join(dirname(pkg), 'bin', 'codwen.mjs');
         if (existsSync(bin)) return bin;
     } catch {
-        /* not installed locally; fall through to the global npm root */
+        /* not installed locally; fall through */
     }
-    const npmRoot = spawnSync('npm', ['root', '-g'], { encoding: 'utf8' });
+    const npmRoot = spawnSync('npm', ['root', '-g'], { encoding: 'utf8', shell: true });
     if (npmRoot.status === 0) {
-        const root = npmRoot.stdout.trim();
-        const bin = join(root, '@codwen', 'standard', 'bin', 'codwen.mjs');
+        const bin = join(npmRoot.stdout.trim(), '@codwen', 'standard', 'bin', 'codwen.mjs');
         if (existsSync(bin)) return bin;
+    }
+    for (const cand of ['E:/gh/standard/bin/codwen.mjs', join(homedir(), 'standard', 'bin', 'codwen.mjs')]) {
+        if (existsSync(cand)) return cand;
     }
     return null;
 }

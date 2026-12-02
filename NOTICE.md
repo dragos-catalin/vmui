@@ -6,9 +6,9 @@ Vatra (the hub) is free software under the GNU Affero General Public License v3.
 It includes the open-source packages below, each under its own licence. Native per-platform
 builds of these packages (esbuild, swc, sharp/libvips, …) are licence-checked but not listed.
 
-Packages: 627
+Packages: 631
 
-## MIT (394)
+## MIT (398)
 
 | Package | Version | Licence | Source |
 | --- | --- | --- | --- |
@@ -26,14 +26,16 @@ Packages: 627
 | @azure/core-lro | 2.7.2 | MIT | https://github.com/Azure/azure-sdk-for-js/blob/main/sdk/core/core-lro/README.md |
 | @azure/core-lro | 3.3.1 | MIT | https://github.com/Azure/azure-sdk-for-js/blob/main/sdk/core/core-lro/README.md |
 | @azure/core-paging | 1.6.2 | MIT | https://github.com/Azure/azure-sdk-for-js/tree/main/sdk/core/core-paging/README.md |
+| @azure/core-process | 1.0.0 | MIT | https://github.com/Azure/azure-sdk-for-js/tree/main/sdk/core/core-process |
 | @azure/core-rest-pipeline | 1.23.0 | MIT | https://github.com/Azure/azure-sdk-for-js/blob/main/sdk/core/core-rest-pipeline/ |
 | @azure/core-tracing | 1.3.1 | MIT | https://github.com/Azure/azure-sdk-for-js/blob/main/sdk/core/core-tracing/README.md |
 | @azure/core-util | 1.13.1 | MIT | https://github.com/Azure/azure-sdk-for-js/blob/main/sdk/core/core-util/ |
-| @azure/identity | 4.13.1 | MIT | https://github.com/Azure/azure-sdk-for-js/tree/main/sdk/identity/identity/README.md |
+| @azure/identity | 4.14.1 | MIT | https://github.com/Azure/azure-sdk-for-js/tree/main/sdk/identity/identity/README.md |
 | @azure/logger | 1.3.0 | MIT | https://github.com/Azure/azure-sdk-for-js/tree/main/sdk/core/logger/README.md |
 | @azure/msal-browser | 5.10.0 | MIT | https://github.com/AzureAD/microsoft-authentication-library-for-js#readme |
+| @azure/msal-common | 16.17.0 | MIT | https://github.com/AzureAD/microsoft-authentication-library-for-js#readme |
 | @azure/msal-common | 16.6.0 | MIT | https://github.com/AzureAD/microsoft-authentication-library-for-js#readme |
-| @azure/msal-node | 5.2.0 | MIT | https://github.com/AzureAD/microsoft-authentication-library-for-js#readme |
+| @azure/msal-node | 7.2.3 | MIT | https://github.com/AzureAD/microsoft-authentication-library-for-js#readme |
 | @babel/runtime | 7.29.10 | MIT | https://babel.dev/docs/en/next/babel-runtime |
 | @babel/runtime | 7.29.2 | MIT | https://babel.dev/docs/en/next/babel-runtime |
 | @eloqnt/config | 0.1.0 | MIT | https://cli.eloqnt.dev/docs/configuration |
@@ -54,7 +56,7 @@ Packages: 627
 | @leichtgewicht/ip-codec | 2.0.5 | MIT | https://github.com/martinheidegger/ip-codec#readme |
 | @levischuck/tiny-cbor | 0.2.11 | MIT | https://github.com/levischuck/tiny-cbor#readme |
 | @monogrid/gainmap-js | 3.4.0 | MIT | https://github.com/MONOGRID/gainmap-js#readme |
-| @next/env | 16.3.8 | MIT | https://github.com/vercel/next.js#readme |
+| @next/env | 16.4.6 | MIT | https://github.com/vercel/next.js#readme |
 | @nodable/entities | 2.1.0 | MIT | https://github.com/nodable/val-parsers#readme |
 | @otplib/core | 12.0.1 | MIT | https://yeojz.otplib.dev |
 | @otplib/plugin-crypto | 12.0.1 | MIT | https://yeojz.otplib.dev |
@@ -198,13 +200,13 @@ Packages: 627
 | combined-stream | 1.0.8 | MIT | https://github.com/felixge/node-combined-stream |
 | content-type | 2.1.0 | MIT | https://github.com/jshttp/content-type#readme |
 | cross-env | 7.0.3 | MIT | https://github.com/kentcdodds/cross-env#readme |
-| cross-spawn | 7.0.6 | MIT | https://github.com/moxystudio/node-cross-spawn |
+| cross-spawn | 7.1.2 | MIT | https://github.com/moxystudio/node-cross-spawn |
 | csstype | 3.2.3 | MIT | https://github.com/frenic/csstype#readme |
 | data-uri-to-buffer | 4.0.1 | MIT | https://github.com/TooTallNate/node-data-uri-to-buffer |
 | debug | 4.4.3 | MIT | https://github.com/debug-js/debug#readme |
 | decamelize | 1.2.0 | MIT | https://github.com/sindresorhus/decamelize#readme |
 | decimal.js-light | 2.5.1 | MIT | https://github.com/MikeMcl/decimal.js-light#readme |
-| default-browser | 5.5.0 | MIT | https://github.com/sindresorhus/default-browser#readme |
+| default-browser | 5.5.1 | MIT | https://github.com/sindresorhus/default-browser#readme |
 | default-browser-id | 5.0.1 | MIT | https://github.com/sindresorhus/default-browser-id#readme |
 | define-lazy-prop | 3.0.0 | MIT | https://github.com/sindresorhus/define-lazy-prop#readme |
 | delayed-stream | 1.0.0 | MIT | https://github.com/felixge/node-delayed-stream |
@@ -263,6 +265,7 @@ Packages: 627
 | is-extglob | 2.1.1 | MIT | https://github.com/jonschlinkert/is-extglob |
 | is-fullwidth-code-point | 3.0.0 | MIT | https://github.com/sindresorhus/is-fullwidth-code-point#readme |
 | is-glob | 4.0.3 | MIT | https://github.com/micromatch/is-glob |
+| is-in-ssh | 1.0.0 | MIT | https://github.com/sindresorhus/is-in-ssh#readme |
 | is-inside-container | 1.0.0 | MIT | https://github.com/sindresorhus/is-inside-container#readme |
 | is-promise | 2.2.2 | MIT | https://github.com/then/is-promise#readme |
 | is-stream | 2.0.1 | MIT | https://github.com/sindresorhus/is-stream#readme |
@@ -299,7 +302,7 @@ Packages: 627
 | nanoid | 3.3.19 | MIT | https://github.com/ai/nanoid#readme |
 | nanoid | 5.1.16 | MIT | https://github.com/ai/nanoid#readme |
 | negotiator | 1.1.0 | MIT | https://github.com/jshttp/negotiator#readme |
-| next | 16.3.8 | MIT | https://nextjs.org |
+| next | 16.4.6 | MIT | https://nextjs.org |
 | next-intl | 4.14.5 | MIT | https://next-intl.dev |
 | next-intl-swc-plugin-extractor | 4.14.5 | MIT | https://next-intl.dev |
 | next-themes | 0.4.6 | MIT | https://github.com/pacocoursey/next-themes#readme |
@@ -310,7 +313,7 @@ Packages: 627
 | node-fetch | 3.3.2 | MIT | https://github.com/node-fetch/node-fetch |
 | nuqs | 2.10.1 | MIT | https://nuqs.dev |
 | object-hash | 3.0.0 | MIT | https://github.com/puleos/object-hash |
-| open | 10.2.0 | MIT | https://github.com/sindresorhus/open#readme |
+| open | 11.0.4 | MIT | https://github.com/sindresorhus/open#readme |
 | otplib | 12.0.1 | MIT | https://yeojz.otplib.dev |
 | p-limit | 2.3.0 | MIT | https://github.com/sindresorhus/p-limit#readme |
 | p-limit | 3.1.0 | MIT | https://github.com/sindresorhus/p-limit#readme |
@@ -322,7 +325,8 @@ Packages: 627
 | picomatch | 4.0.7 | MIT | https://github.com/micromatch/picomatch |
 | pngjs | 5.0.0 | MIT | https://github.com/lukeapage/pngjs |
 | po-parser | 2.2.0 | MIT | https://github.com/amannn/po-parser |
-| postcss | 8.5.23 | MIT | https://postcss.org/ |
+| postcss | 8.5.28 | MIT | https://postcss.org/ |
+| powershell-utils | 0.2.1 | MIT | https://github.com/sindresorhus/powershell-utils#readme |
 | proxy-from-env | 2.1.0 | MIT | https://github.com/Rob--W/proxy-from-env#readme |
 | pvtsutils | 1.3.6 | MIT | https://github.com/PeculiarVentures/pvtsutils#readme |
 | pvutils | 1.1.5 | MIT | https://github.com/PeculiarVentures/pvutils#readme |
@@ -398,12 +402,12 @@ Packages: 627
 | wrap-ansi | 6.2.0 | MIT | https://github.com/chalk/wrap-ansi#readme |
 | wrap-ansi | 7.0.0 | MIT | https://github.com/chalk/wrap-ansi#readme |
 | wrap-ansi | 8.1.0 | MIT | https://github.com/chalk/wrap-ansi#readme |
-| ws | 8.22.0 | MIT | https://github.com/websockets/ws |
-| wsl-utils | 0.1.0 | MIT | https://github.com/sindresorhus/wsl-utils#readme |
+| ws | 8.23.1 | MIT | https://github.com/websockets/ws |
+| wsl-utils | 1.0.1 | MIT | https://github.com/sindresorhus/wsl-utils#readme |
 | yargs | 15.4.1 | MIT | https://yargs.js.org/ |
 | yargs | 17.7.2 | MIT | https://yargs.js.org/ |
 | yocto-queue | 0.1.0 | MIT | https://github.com/sindresorhus/yocto-queue#readme |
-| zod | 4.6.5 | MIT | https://zod.dev |
+| zod | 4.6.7 | MIT | https://zod.dev |
 | zustand | 4.5.7 | MIT | https://github.com/pmndrs/zustand |
 | zustand | 5.0.13 | MIT | https://github.com/pmndrs/zustand |
 
@@ -536,7 +540,7 @@ Packages: 627
 | @swc/counter | 0.1.3 | Apache-2.0 | https://swc.rs |
 | @swc/helpers | 0.5.23 | Apache-2.0 | https://swc.rs |
 | @swc/types | 0.1.28 | Apache-2.0 | https://swc.rs |
-| baseline-browser-mapping | 2.10.27 | Apache-2.0 | https://github.com/web-platform-dx/baseline-browser-mapping#readme |
+| baseline-browser-mapping | 2.11.27 | Apache-2.0 | https://github.com/web-platform-dx/baseline-browser-mapping#readme |
 | class-variance-authority | 0.7.1 | Apache-2.0 | https://github.com/joe-bell/cva#readme |
 | detect-libc | 2.1.2 | Apache-2.0 | https://github.com/lovell/detect-libc#readme |
 | draco3d | 1.5.7 | Apache-2.0 | https://github.com/google/draco#readme |
@@ -596,7 +600,7 @@ Packages: 627
 | potpack | 1.0.2 | ISC | https://mapbox.github.io/potpack/ |
 | require-main-filename | 2.0.0 | ISC | https://github.com/yargs/require-main-filename#readme |
 | rimraf | 5.0.10 | ISC | https://github.com/isaacs/rimraf#readme |
-| semver | 7.7.4 | ISC | https://github.com/npm/node-semver#readme |
+| semver | 7.8.5 | ISC | https://github.com/npm/node-semver#readme |
 | set-blocking | 2.0.0 | ISC | https://github.com/yargs/set-blocking#readme |
 | signal-exit | 4.1.0 | ISC | https://github.com/tapjs/signal-exit#readme |
 | which | 2.0.2 | ISC | https://github.com/isaacs/node-which#readme |
@@ -633,7 +637,7 @@ Packages: 627
 | lit-element | 4.2.2 | BSD-3-Clause | https://lit.dev/ |
 | lit-html | 3.3.3 | BSD-3-Clause | https://lit.dev/ |
 | protobufjs | 7.6.6 | BSD-3-Clause | https://protobufjs.github.io/protobuf.js/ |
-| source-map-js | 1.2.1 | BSD-3-Clause | https://github.com/7rulnik/source-map-js |
+| source-map-js | 1.3.0 | BSD-3-Clause | https://github.com/7rulnik/source-map-js |
 
 ## BlueOak-1.0.0 (4)
 
@@ -700,7 +704,7 @@ Packages: 627
 
 | Package | Version | Licence | Source |
 | --- | --- | --- | --- |
-| caniuse-lite | 1.0.30001791 | CC-BY-4.0 | https://github.com/browserslist/caniuse-lite#readme |
+| caniuse-lite | 1.0.30001814 | CC-BY-4.0 | https://github.com/browserslist/caniuse-lite#readme |
 
 ## MIT AND ISC (1)
 
