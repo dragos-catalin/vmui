@@ -63,7 +63,7 @@ export const PROFILES = {
   // compared on Windows). Same VM shape as devcloud-win-16; toolchain label devcloud-win-flutter selects the image.
   'devcloud-win-flutter-16': { machine: 'c4d-standard-16', vcpu: 16, memGb: 62, diskGb: 150, diskType: 'hyperdisk-balanced', toolchain: 'win-flutter', os: 'windows' },
 };
-export const TOOLCHAINS = ['node24', 'android-jdk21', 'rust-tauri-linux', 'rust-tauri-win', 'python-uv', 'flutter', 'polyglot', 'win-desktop', 'win-flutter'];
+export const TOOLCHAINS = ['node24', 'android-jdk21', 'rust-tauri-linux', 'rust-tauri-win', 'python-uv', 'flutter', 'polyglot', 'coq', 'win-desktop', 'win-flutter'];
 // A toolchain image only boots on its own OS: a Linux size label never gets a Windows image and vice versa.
 export const TOOLCHAIN_OS = { 'win-desktop': 'windows', 'win-flutter': 'windows' };
 export const osOf = (x) => x?.os || 'linux';

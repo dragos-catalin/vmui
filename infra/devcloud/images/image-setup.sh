@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # devcloud DC-042: provision a CI runner image on a throwaway bake VM (stock Ubuntu 24.04).
-# Toolchain (metadata `toolchain`): node24 | android-jdk21 | rust-tauri-linux | rust-tauri-win | python-uv | flutter | polyglot
+# Toolchain (metadata `toolchain`): node24 | android-jdk21 | rust-tauri-linux | rust-tauri-win | python-uv | flutter | polyglot | coq
 #   node24           node 24 + pnpm (codai packageManager) + chrome + actions runner (+ node in the runner
 #                    tool cache, so setup-node is a no-op) + git/jq/zstd/build-essential/python3
 #   android-jdk21    node24 + Temurin 21 + Android SDK (cmdline-tools, platform/build-tools, NDK)
@@ -11,6 +11,8 @@
 #   python-uv        node24 + uv + CPython 3.12 (uv-managed)
 #   flutter          android-jdk21 + Flutter stable
 #   polyglot         everything above
+#   coq              node24 + opam + a dedicated OCaml switch + coq.8.20.1 + the pinned busycoq
+#                    compiler (github.com/meithecatte/busycoq @ 33209bc7) built in the image
 # node24 and polyglot also warm the pnpm store from the codai lockfile (metadata lock-0..lock-N =
 # base64 gzip chunks; the bake VM has NO service account). Ends with `::image-setup done` (or
 # `::image-setup failed <step>`) on the serial console, then powers off; bake.sh images the disk.
@@ -34,6 +36,7 @@ case "$TC" in
   python-uv) LAYERS="base python" ;;
   flutter) LAYERS="base jdk android flutter" ;;
   polyglot) LAYERS="base jdk android rust python flutter store" ;;
+  coq) LAYERS="base coq" ;;
   *) STEP="unknown toolchain '$TC'"; fail ;;
 esac
 [ "$TC" = node24 ] && LAYERS="$LAYERS store"
@@ -202,11 +205,43 @@ if has flutter; then
   sudo -u runner -H bash -c 'git clone -q --depth 1 -b stable https://github.com/flutter/flutter.git ~/flutter && ~/flutter/bin/flutter --disable-analytics >/dev/null && ~/flutter/bin/flutter precache --android --linux >/dev/null' || fail
 fi
 
+if has coq; then
+  # Rocq/Coq. opam + a dedicated OCaml switch + coq.8.20.1, then the pinned busycoq compiler
+  # (github.com/meithecatte/busycoq @ 33209bc7) built from source: the README's `make` in verify/,
+  # tested on Coq 8.20. Both the opam Coq build and the busycoq `make` run for tens of minutes, so
+  # they are baked here instead of being paid on every job. The built tree stays at /opt/busycoq.
+  step coq
+  # System depexts of the OCaml switch / coq.8.20.1 (zarith needs gmp) are installed here, and opam is
+  # told --no-depexts: in the non-interactive startup script opam's depext prompt has no TTY and aborts
+  # (measured 2026-12-04: the first coq bake died at `opam switch create` after the depext prompt).
+  apt-get install -y -qq --no-install-recommends opam m4 perl libgmp-dev ca-certificates >/dev/null || fail
+  install -d -o runner -g runner /opt/busycoq
+  sudo -u runner -H bash -c '
+    set -e
+    opam init --bare --disable-sandboxing -y >/dev/null
+    opam switch create coq ocaml-base-compiler.5.1.1 -y --no-depexts >/dev/null
+    eval $(opam env --switch=coq --set-switch)
+    opam install -y --no-depexts coq.8.20.1 >/dev/null
+    # The pinned commit is NOT reachable from any branch head (it was force-pushed away), so a plain
+    # `git clone` cannot check it out ("fatal: reference is not a tree"). GitHub serves an arbitrary
+    # commit sha, so fetch it directly into an empty repo (measured 2026-12-04).
+    git init -q /opt/busycoq
+    cd /opt/busycoq
+    git remote add origin https://github.com/meithecatte/busycoq
+    git fetch -q --depth 1 origin 33209bc7dc282b38c8cd6be507bfc551fea56108
+    git checkout -q FETCH_HEAD
+    cd verify
+    make -j"$(nproc)"
+  ' || { STEP="coq: opam + coq.8.20.1 + busycoq make"; fail; }
+  echo "::coq $(sudo -u runner -H bash -c 'eval $(opam env --switch=coq --set-switch) && coqc --version' | head -1) vo=$(ls /opt/busycoq/verify/*.vo 2>/dev/null | wc -l)"
+fi
+
 # PATH for job steps: the runner reads .path (one entry per line, prepended).
 {
   echo /home/runner/.cargo/bin; echo /home/runner/.local/bin; echo /home/runner/flutter/bin
   [ -f /etc/devcloud-llvm ] && . /etc/devcloud-llvm && echo "$LLVM_BIN"
   echo /opt/android-sdk/platform-tools; echo /opt/android-sdk/cmdline-tools/latest/bin
+  has coq && echo /home/runner/.opam/coq/bin
   echo /usr/local/sbin; echo /usr/local/bin; echo /usr/sbin; echo /usr/bin; echo /sbin; echo /bin
 } > "$R/.path"
 chown runner:runner "$R/.env" "$R/.path"

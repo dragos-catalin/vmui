@@ -85,6 +85,7 @@ GitHub has no `runs-on` fallback, so the workflow decides in its gate job:
 | `devcloud-ci-python-uv`        | node24 + uv + CPython 3.12                                                                    | Python services       |
 | `devcloud-ci-flutter`          | android-jdk21 + Flutter stable                                                                | caelia                |
 | `devcloud-ci-polyglot`         | all of the above + warm store                                                                 | ad-hoc                |
+| `devcloud-ci-coq`              | opam + a dedicated OCaml switch + Coq 8.20.1 + the pinned busycoq compiler (meithecatte, 33209bc7) built in the image | Rocq/Coq jobs         |
 | `devcloud-ci-win-flutter`      | Windows 2025 + Git, Node 24, pnpm, pwsh 7, gh, rg, 7zip, CMake, NASM, Chrome, WebView2, Flutter stable, JDK 21 (Adoptium zip) + Android SDK (platform/build-tools 35 36), VS Build Tools, Rust (DC-071) | caelia `ci.yml` (verify, dart tests, build Windows, perf) |
 
 ### Which label picks which image (verified 2026-11-25)
