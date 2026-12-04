@@ -26,6 +26,13 @@
       "carries": ["node 24 + pnpm 12", "python + uv", "rust", "github runner"],
       "maxAgeDays": 45
     },
+    "devcloud-ci-coq": {
+      "toolchain": "coq",
+      "os": "linux",
+      "bake": "node infra/devcloud/images/bake.mjs --toolchain coq",
+      "carries": ["node 24 + pnpm 12", "opam + a dedicated OCaml switch", "coq 8.20.1", "busycoq (meithecatte) pinned 33209bc7 built in the image", "github runner"],
+      "maxAgeDays": 45
+    },
     "devcloud-ci-android-jdk21": {
       "toolchain": "android-jdk21",
       "os": "linux",

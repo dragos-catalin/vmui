@@ -30,6 +30,12 @@ export const TOOLCHAINS = {
   'python-uv': { diskGb: 30, store: false },
   flutter: { diskGb: 50, store: false },
   polyglot: { diskGb: 64, store: true },
+  // Rocq/Coq (DC-0xx): opam + a dedicated OCaml switch + coq.8.20.1, then the pinned busycoq
+  // compiler (github.com/meithecatte/busycoq @ 33209bc7) built from source with `make` in verify/.
+  // Both the opam Coq build and the busycoq make are tens of minutes long, so they belong in the
+  // image, not on every job's critical path. 80 GB holds opam + the OCaml/Coq switch + the .vo tree;
+  // store:false - coq is not a node CI toolchain, so it does not warm the pnpm store.
+  coq: { diskGb: 80, store: false, maxMin: 150 },
   // Windows: stock image is 50 GB; VS Build Tools + SDK + Rust + Chrome ~ 25 GB more. CI disk is 150 GB.
   'win-desktop': { diskGb: 100, store: false, os: 'windows', maxMin: 120 },
   // win-desktop + Flutter (~2.5 GB extracted) + a caelia build dir: 150 GB.

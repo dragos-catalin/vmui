@@ -6,7 +6,7 @@
   pwsh -NoProfile -File infra/devcloud/images/images.ps1 -Schedule                                   # weekly Cloud Scheduler -> Cloud Build rebake of all families
   pwsh -NoProfile -File infra/devcloud/images/images.ps1 -RunNow                                     # trigger the scheduled rebake once
   pwsh -NoProfile -File infra/devcloud/images/images.ps1 -VerifySchedule                             # compare the DEPLOYED rebake with build.json (read-only, exit 1 on drift)
-  Toolchains: node24 android-jdk21 rust-tauri-linux rust-tauri-win python-uv flutter polyglot (layers: image-setup.sh),
+  Toolchains: node24 android-jdk21 rust-tauri-linux rust-tauri-win python-uv flutter polyglot coq (layers: image-setup.sh),
   win-desktop, win-flutter (DC-051: Windows Server 2025, image-setup-win.ps1; win-flutter adds a pinned Flutter SDK.
   -BootTest win-desktop|win-flutter boots c4d-standard-16 + ps1 probe).
   Bake VMs have no service account; node24/polyglot warm the pnpm store from the codai lockfile

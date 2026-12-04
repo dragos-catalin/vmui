@@ -117,6 +117,24 @@
       "allowFailure": true
     },
     {
+      "id": "coq",
+      "name": "node:24-slim",
+      "waitFor": [
+        "-"
+      ],
+      "args": [
+        "node",
+        "bake.mjs",
+        "--toolchain",
+        "coq",
+        "--project",
+        "codai-training",
+        "--max-min",
+        "150"
+      ],
+      "allowFailure": true
+    },
+    {
       "id": "win-desktop",
       "name": "node:24-slim",
       "waitFor": [
