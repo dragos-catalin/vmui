@@ -101,7 +101,7 @@ $turboApi = (G run services describe turbo-cache --project $CtlProject --region 
 $mdFile = Join-Path $env:TEMP 'dc-md'
 New-Item -ItemType Directory -Force $mdFile | Out-Null
 $startup = if ($Os -eq 'windows') { 'workspace-startup.ps1' } else { 'workspace-startup.sh' }
-foreach ($f in 'runner-agent.mjs', $startup) {
+foreach ($f in 'runner-agent.mjs', 'spec-marker.mjs', $startup) {
   $t = [IO.File]::ReadAllText((Join-Path $AgentDir $f)) -replace "`r`n", "`n"
   [IO.File]::WriteAllText((Join-Path $mdFile $f), $t, [Text.UTF8Encoding]::new($false))
 }
@@ -110,7 +110,7 @@ $meta = "devcloud-bucket=$bucket,devcloud-ws=$Ws,devcloud-idle-min=$IdleMin,devc
 $meta = '^@^' + ($meta -replace ',', '@') + "@devcloud-toolchains=$Toolchains@devcloud-clean-keep=$CleanKeep"
 if ($Interactive) { $meta += '@devcloud-interactive=1@devcloud-busy-load=1.0' }
 $startupKey = if ($Os -eq 'windows') { 'windows-startup-script-ps1' } else { 'startup-script' }
-$metaFiles = "$startupKey=$mdFile\$startup,runner-agent=$mdFile\runner-agent.mjs"
+$metaFiles = "$startupKey=$mdFile\$startup,runner-agent=$mdFile\runner-agent.mjs,spec-marker=$mdFile\spec-marker.mjs"
 $img = if ($Image) { @('--image-family', $Image, '--image-project', $Project) } elseif ($Os -eq 'windows') { @('--image-family', 'devcloud-ci-win-desktop', '--image-project', $Project) } else { @('--image-family', 'ubuntu-2404-lts-amd64', '--image-project', 'ubuntu-os-cloud') }
 
 $exists = & gcloud compute instances describe $name --zone $Zone --project $Project --format='value(status)' 2>$null
