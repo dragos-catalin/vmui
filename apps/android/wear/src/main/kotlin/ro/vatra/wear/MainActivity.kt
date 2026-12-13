@@ -123,7 +123,14 @@ private fun HomeList() {
                     label = { Text(d.name) },
                 )
             }
-            if (glance == null) item { Text(stringResource(R.string.offline)) }
+            if (glance?.state == null && glance?.water == null) item { Text(hubErrorText(glance?.refusedCode)) }
         }
     }
+}
+
+@Composable
+private fun hubErrorText(refusedCode: String?): String = when (refusedCode) {
+    "not_bound" -> stringResource(R.string.tv_unbound)
+    null -> stringResource(R.string.offline)
+    else -> stringResource(R.string.tv_refused)
 }

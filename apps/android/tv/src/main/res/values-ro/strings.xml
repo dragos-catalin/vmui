@@ -11,4 +11,6 @@
     <string name="state_off">Oprit</string>
     <string name="state_unavailable">Indisponibil</string>
     <string name="offline">Hubul nu răspunde.</string>
+    <string name="tv_unbound">Acest TV nu este încă legat de un membru. Deschide Vatra pe hub (Familie → Dispozitive) și leagă-l.</string>
+    <string name="tv_refused">Hub-ul a refuzat această cerere.</string>
 </resources>

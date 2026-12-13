@@ -49,7 +49,7 @@ class HomeTileService : TileService() {
         val s = this@HomeTileService
         val open = clickable(ActionBuilders.launchAction(ComponentName(this@HomeTileService, MainActivity::class.java)), "open")
         val main = when {
-            g == null -> s.getString(R.string.tile_empty)
+            g == null || (g.lightsOn == null && g.water == null) -> s.getString(R.string.tile_empty)
             else -> listOfNotNull(
                 g.lightsOn?.let { s.getString(R.string.lights_on, it) },
                 g.water?.let { s.getString(R.string.water_short, it.ml, it.target) },

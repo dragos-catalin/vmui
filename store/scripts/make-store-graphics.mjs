@@ -150,6 +150,24 @@ function microsoftBoxArt(locale) {
   return canvas(1080, 1080, parts.join("\n"));
 }
 
+// Play's Android TV form factor wants a 16:9 1280x720 banner: shown on the TV home row, so the
+// mark and the wordmark have to read from across a room.
+function tvBanner(locale) {
+  const isRo = locale === "ro";
+  const tagline = isRo ? "casă și mașini" : "home & machines";
+  const line = isRo
+    ? "Lumini, scene și notificările casei — din propriul tău hub"
+    : "Lights, scenes and house notifications — from your own hub";
+  const parts = [
+    mark(230, 360, 250),
+    text(430, 318, "Vatra", { size: 104, anchor: "start", tracking: -0.045 }),
+    text(434, 376, tagline, { size: 36, fill: EMBER, weight: 600, anchor: "start", tracking: 0 }),
+    `<rect x="434" y="404" width="110" height="4" rx="2" fill="${EMBER}" opacity="0.9"/>`,
+    text(434, 466, line, { size: 28, fill: MUTED, weight: 400, anchor: "start", family: UI_STACK, tracking: 0 }),
+  ];
+  return canvas(1280, 720, parts.join("\n"));
+}
+
 // ---- image encode / decode (pure Node, no deps) -------------------------------------
 
 const crcTable = (() => {
@@ -328,6 +346,8 @@ const ASSETS = [
   { name: "microsoft-poster-720x1080.ro", w: 720, h: 1080, svg: microsoftPoster("ro") },
   { name: "microsoft-boxart-1080.en", w: 1080, h: 1080, svg: microsoftBoxArt("en") },
   { name: "microsoft-boxart-1080.ro", w: 1080, h: 1080, svg: microsoftBoxArt("ro") },
+  { name: "tv-banner-1280x720.en", w: 1280, h: 720, svg: tvBanner("en") },
+  { name: "tv-banner-1280x720.ro", w: 1280, h: 720, svg: tvBanner("ro") },
 ];
 
 async function main() {

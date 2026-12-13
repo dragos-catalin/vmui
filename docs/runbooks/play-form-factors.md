@@ -11,10 +11,10 @@ One Play listing, three bundles. The Kotlin namespaces differ (`ro.vatra.home` /
 `ro.vatra.tv`), the `applicationId` and the signing key are shared, and Play keeps the bundles apart
 by form factor.
 
-| Module  | Form factor         | minSdk | versionCode                      | Where it goes                                        |
-| ------- | ------------------- | ------ | -------------------------------- | ---------------------------------------------------- |
-| `:app`  | phone / tablet / XR | 29     | `VATRA_VERSION_CODE`             | production track (phones, tablets, Android XR)       |
-| `:wear` | Wear OS             | 30     | `1_000_000 + VATRA_VERSION_CODE` | the dedicated **Wear OS only** track                 |
+| Module  | Form factor         | minSdk | versionCode                      | Where it goes                                           |
+| ------- | ------------------- | ------ | -------------------------------- | ------------------------------------------------------- |
+| `:app`  | phone / tablet / XR | 29     | `VATRA_VERSION_CODE`             | production track (phones, tablets, Android XR)          |
+| `:wear` | Wear OS             | 30     | `1_000_000 + VATRA_VERSION_CODE` | the dedicated **Wear OS only** track                    |
 | `:tv`   | Google TV / TV      | 29     | `2_000_000 + VATRA_VERSION_CODE` | production track, alongside `:app` ("alongside mobile") |
 
 `minSdk 29` on `:tv` is deliberate (Android TV wants ≤ 31 to reach the common devices). The
@@ -30,14 +30,18 @@ A Wear bundle uploaded to the phone track is refused verbatim with:
 
 ## State at 2026-12-13 (what is already done)
 
-* **phone** — `3 (0.4.0)` attached to production release **2**, saved as **Draft** (release `1 (0.4.0)`
+- **phone** — `3 (0.4.0)` attached to production release **2**, saved as **Draft** (release `1 (0.4.0)`
   is the one In review). Nothing to build.
-* **tv** — `2000002 (0.4.0)` attached to that SAME draft release. The track's device set already reads
-  "Phones, Tablets, Android TV, Desktop, Android XR".
-* **wear** — `wear-release.aab` `1000003 (0.4.0)` **published to the Wear-OS-only internal testing
+- **tv** — `2000002 (0.4.0)` attached to that SAME draft release. The track's device set already reads
+   "Phones, Tablets, Android TV, Desktop, Android XR". **Form factor now 2 of 2**: the 5 Android TV
+   screenshots + the 1280x720 TV banner are uploaded (captured on the owner's Bedroom TV, a
+   Chromecast with Google TV) and **Android TV is opted in** — "Android TV set to opted-in in
+   Advanced settings" sits in the Publishing overview change list. Both were sent for review on
+   2026-12-13 (the in-flight review restarted, which Play warned about).
+- **wear** — `wear-release.aab` `1000003 (0.4.0)` **published to the Wear-OS-only internal testing
   track** ("Available to internal testers"), tester list "Vatra internal". Play reports
   **"Wear OS 1 of 3 complete"**: the artifact step is done, screenshots and the opt-in are not.
-* Both **form factors are added** (Advanced settings → Form factors shows Android TV and Wear OS).
+- Both **form factors are added** (Advanced settings → Form factors shows Android TV and Wear OS).
 
 ## Resume: Wear OS (steps 1 and 3 remain)
 
@@ -47,31 +51,45 @@ disabled while a listing is in review, and the Wear step 1 link leads straight i
 1. Play Console → **Test and release → Advanced settings → Form factors → Wear OS →
    "Upload Wear OS screenshots for all store listings"**. Upload 1–10 square (1:1) screenshots,
    320–3840 px per side, PNG/JPEG, ≤ 8 MB. Capture them on a real Wear device; `adb shell screencap`
-   + `adb pull` works and does not corrupt the PNG (a PowerShell `>` redirection does).
+   - `adb pull` works and does not corrupt the PNG (a PowerShell `>` redirection does).
 2. "Release a Wear OS app bundle or APK to a testing track" is already complete — if Play shows it
    as pending again, the bundle's version code was consumed: rebuild with
    `$env:VATRA_VERSION_CODE='<n+1>'` and re-upload to the Wear-only track (Test and release →
-   Internal testing → the *Wear OS only* selector → Create new release).
+   Internal testing → the _Wear OS only_ selector → Create new release).
 3. **"Opt-in to Wear OS and agree to the review policy"** — it unlocks only after 1 and 2 are
    complete. Read the policy, then opt in.
 4. Update `apps/android/store/form-factors.json` (`wear.status`) and, if the pins above moved, this
    table.
 
 ## Resume: Android TV (steps 1 and 2 remain)
+## Android TV — DONE 2026-12-13 (kept as the recipe)
 
-1. **A real Android TV device is required and it must have network debugging enabled** — the owner's
-   rule on this machine is no emulators. On the TV: Settings → System → About → tap *Build* 7× →
-   Developer options → **Network debugging** (on). Then it must be reachable: from this PC
-   `adb connect <tv-ip>:5555` and `adb devices` must list it. Measured 2026-12-13: no host on
-   `192.168.100.0/24` answered on 5555/4321/7301, so no TV was reachable at that moment — the blocker
-   is the TV-side switch, not the app.
-2. Capture 1–10 landscape screenshots (≥ 1366×768; 1920×1080 is the recommendation) from the real
-   device and upload them under **Form factors → Android TV → "Upload Android TV screenshots for all
-   store listings"**.
-3. Then click **"Opt-in to Android TV and agree to the review policy"**.
-4. Update `apps/android/store/form-factors.json` (`tv.status`).
+1. **Real device, network debugging on** — no emulators. On the TV: Settings → System → About →
+   tap _Build_ 7× → Developer options → **Network debugging** (on), then `adb connect <ip>:<port>`.
+   Measured: the Bedroom TV answered on `192.168.100.31:44871` (Chromecast with Google TV,
+   Android 14, `tv,nosdcard`, leanback features, 3840×2160 panel with a 1920×1080 override).
+2. Install and launch the TV build, then pair it (see the traps below — the pairing is the part
+   that wastes an hour):
+   `.\gradlew.bat :tv:assembleRelease` → `adb install -r ...\tv-release.apk` →
+   `adb shell monkey -p ro.vatra.home -c android.intent.category.LEANBACK_LAUNCHER 1`.
+3. Capture with `adb shell screencap -p /sdcard/x.png` + `adb pull` (**never** a PowerShell `>`
+   redirect — it corrupts the PNG), drive the UI with `input keyevent 19/20/21/22` (D-pad) and 23
+   (center). 5 shots + `store/graphics/tv-banner-1280x720.{en,ro}.png` (from
+   `store/scripts/make-store-graphics.mjs`) live in `store/graphics/`, written up in
+   `store/graphics/androidtv-shots.md`.
+4. **Form factors → Android TV → "Upload Android TV screenshots for all store listings"** — this
+   opens the default store listing editor on a 2-step wizard (Assets → Review). Open the asset
+   library, upload, then attach: mind that files uploaded from the *screenshots* slot are attached
+   there, so the banner has to be removed and re-attached in the *TV banner* slot. Finish with
+   **Save** on step 2 (the step-2 AI-asset declaration must be answered — "Don't label assets", the
+   assets are device captures and script-generated SVGs, not model output) and then
+   **Publishing overview → Submit N changes for review**. The step then reads
+   **"1 of 2 complete"** with the opt-in unlocked.
+5. **"Opt-in to Android TV and agree to the review policy"** → *Opt-in and go to overview*. Play then
+   shows an **Opt-out** button for the form factor (the proof the opt-in stuck).
+6. Update `apps/android/store/form-factors.json` (`tv.status`).
 
-The TV *artifact* does not have to wait for the screenshots: it already rides the production release
+The TV _artifact_ does not have to wait for the screenshots: it already rides the production release
 alongside the phone bundle, and Play serves it only to TV devices.
 
 ## After the current review finishes
@@ -83,10 +101,26 @@ so the console text and the files cannot drift.
 
 ## Known traps (each one cost time)
 
-* The release-notes field takes the language tags **only** in the interleaved form the field itself
+- **Pairing a TV whose code was approved from the owner's PC leaves the app dead.** `bindingFor`
+   (`src/lib/devices/pairing.ts`) binds an approval made through the shared desktop token only for
+   `vitals-*` platforms, so a `vatra-tv` row stays `user_id = NULL` and every `/api/v1/app/*` call
+   answers `403 not_bound` — while the TV UI prints "Can't reach the hub.", which sends you hunting a
+   network fault. Bind the row to a member to move on (what the hub's Family → Devices card does):
+   `UPDATE paired_devices SET user_id = <member id> WHERE id = <device id>;` on the hub's
+   `vmui.db`, then the dashboard appears on the next 5 s poll. The app-side fix (refusal vs network
+   failure) is in the TV and Wear apps: `tv_unbound` / `tv_refused` strings.
+- **A Compose text field on TV swallows the D-pad**: after typing the hub address in "Join a home",
+   `input keyevent 20` moves the caret, not the focus, and an injected touch tap
+   (`input tap x y`) does not fire the button. `input keyevent 61` (TAB) moves the focus onto the
+   button and `23` (center) clicks it. `uiautomator dump` + `focused="true"` is the way to see where
+   the focus actually is.
+- Approving from the PC needs an actor the hub accepts: the shared `ESP_DISPLAY_TOKEN`
+   (`x-esp-token`) works on `/api/devices` (the app API refuses it), and the 4-digit code shown on the
+   TV must match the pending row — `POST /api/devices {"op":"approve","id":…,"code":…}`.
+- The release-notes field takes the language tags **only** in the interleaved form the field itself
   shows (`<en-US>…</en-US>` then `<ro>…</ro>`). A single misplaced or unclosed tag is rejected as
   `Line 1: tag not closed for en-US>`. Setting the textarea's value and dispatching `input` works;
   `fill()` on that Material control silently does nothing.
-* `gh workflow run` and the REST dispatch endpoint both 404 for a workflow that does not exist on the
+- `gh workflow run` and the REST dispatch endpoint both 404 for a workflow that does not exist on the
   **default branch** — a verification branch cannot be used to try a new workflow out.
-* A version code is spent the moment an upload is accepted, even if the draft is then discarded.
+- A version code is spent the moment an upload is accepted, even if the draft is then discarded.

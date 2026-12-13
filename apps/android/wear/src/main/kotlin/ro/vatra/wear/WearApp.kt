@@ -21,16 +21,19 @@ class WearApp : Application() {
 
     suspend fun client(): HubClient? = hubs.current().active?.let { HubClient(it.baseUrl, it.token, language(this)) }
 
-    /** Small summary the tile and complications draw; null when not paired or unreachable. */
+    /** Small summary the tile and complications draw; null when not paired, else carries the hub's refusal code when it answered with one. */
     suspend fun glance(): Glance? {
         val c = client() ?: return null
-        val s = (c.state() as? ApiResult.Ok)?.value
-        val w = (c.water() as? ApiResult.Ok)?.value
-        if (s == null && w == null) return null
-        return Glance(s?.let(HomeView::lightsOn), w, s)
+        val s = c.state()
+        val w = c.water()
+        val sv = (s as? ApiResult.Ok)?.value
+        val wv = (w as? ApiResult.Ok)?.value
+        val refused = listOf<ApiResult<*>>(s, w).filterIsInstance<ApiResult.Refused>().firstOrNull()?.code
+        if (sv == null && wv == null) return Glance(null, null, null, refused)
+        return Glance(sv?.let(HomeView::lightsOn), wv, sv)
     }
 
-    data class Glance(val lightsOn: Int?, val water: Water?, val state: HomeState?)
+    data class Glance(val lightsOn: Int?, val water: Water?, val state: HomeState?, val refusedCode: String? = null)
 
     companion object {
         fun from(c: Context): WearApp = c.applicationContext as WearApp

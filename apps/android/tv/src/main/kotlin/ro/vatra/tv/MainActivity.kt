@@ -112,9 +112,12 @@ private fun TvHome(client: HubClient, name: String) {
     val scope = rememberCoroutineScope()
     var state by remember { mutableStateOf<HomeState?>(null) }
     var lights by remember { mutableStateOf<Lights?>(null) }
+    var refusedCode by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(client) {
         while (true) {
-            (client.state() as? ApiResult.Ok)?.value?.let { state = it }
+            val r = client.state()
+            (r as? ApiResult.Ok)?.value?.let { state = it }
+            refusedCode = (r as? ApiResult.Refused)?.code
             (client.lights() as? ApiResult.Ok)?.value?.let { lights = it }
             delay(5_000)
         }
@@ -158,6 +161,13 @@ private fun TvHome(client: HubClient, name: String) {
                 }
             }
         }
-        if (state == null) item { Text(stringResource(R.string.offline)) }
+        if (state == null) item { Text(hubErrorText(refusedCode)) }
     }
+}
+
+@Composable
+private fun hubErrorText(refusedCode: String?): String = when (refusedCode) {
+    "not_bound" -> stringResource(R.string.tv_unbound)
+    null -> stringResource(R.string.offline)
+    else -> stringResource(R.string.tv_refused)
 }

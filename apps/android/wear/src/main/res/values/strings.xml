@@ -16,4 +16,6 @@
     <string name="pair_code">Code on the hub: %1$s</string>
     <string name="pair_failed">Couldn\'t join (%1$s).</string>
     <string name="offline">Can\'t reach the hub.</string>
+    <string name="tv_unbound">This watch isn\'t linked to a member yet. Open Vatra on the hub (Family → Devices) and link it.</string>
+    <string name="tv_refused">The hub refused this request.</string>
 </resources>

@@ -297,12 +297,115 @@ smoke test, not a submission artifact.
 
 ## 8. Files
 
-| File                                                                         | Role                                        |
-| ---------------------------------------------------------------------------- | ------------------------------------------- |
-| `store/listing/apple-appstore.{en,ro}.json`                                  | iOS listing copy + URLs (one record)        |
-| `store/listing/apple-macos.{en,ro}.json`                                     | macOS listing copy + URLs (separate record) |
-| `scripts/ops/apple-submission-payload.mjs`                                   | Build/validate/print the payload            |
-| `store/scripts/check-limits.mjs`                                             | Repo-wide listing limit gate (all stores)   |
-| `apps/ios/project.yml`, `apps/ios/scripts/build.sh`, `scripts/ios-build.ps1` | The iOS build inputs                        |
-| `src/app/(legal)/{privacy,legal,support,licenses,account/delete}/page.tsx`   | The public pages Apple crawls               |
-| `src/proxy.ts`                                                               | Public allow-list for those pages           |
+| File                                                                         | Role                                                    |
+| ---------------------------------------------------------------------------- | ------------------------------------------------------- |
+| `store/listing/apple-appstore.{en,ro}.json`                                  | iOS listing copy + URLs (one record)                    |
+| `store/listing/apple-macos.{en,ro}.json`                                     | macOS listing copy + URLs (separate record)             |
+| `scripts/ops/apple-submission-payload.mjs`                                   | Build/validate/print the payload                        |
+| `scripts/ops/apple-push-metadata.mjs`                                        | Push the listing JSONs into ASC (find/create-or-update) |
+| `store/scripts/check-limits.mjs`                                             | Repo-wide listing limit gate (all stores)               |
+| `apps/ios/project.yml`, `apps/ios/scripts/build.sh`, `scripts/ios-build.ps1` | The iOS build inputs                                    |
+| `src/app/(legal)/{privacy,legal,support,licenses,account/delete}/page.tsx`   | The public pages Apple crawls                           |
+| `src/proxy.ts`                                                               | Public allow-list for those pages                       |
+
+---
+
+## 9. After the app record exists
+
+> **This section cannot run end-to-end today.** `GET /v1/apps?filter[bundleId]=ro.vatra.app` returns
+> `total: 0` — the app record does not exist yet (the owner is creating it). **Do not run `--apply`
+> until the record exists.**
+>
+> **The app record itself is a web-UI-only step.** Apple exposes **no API endpoint** for creating an
+> app record, so it must be created by hand in App Store Connect (**Apps → + → New App**, choosing the
+> Bundle ID `ro.vatra.app`). Everything below assumes that record now exists.
+
+Once the record exists, the local listing JSONs are pushed into App Store Connect with
+`scripts/ops/apple-push-metadata.mjs`. It **spawns the shared JWT transport**
+`~/.copilot/bin/apple-asc.mjs` (usage: `GET|POST|PATCH <path> [json|@file]`) — it never signs a token
+itself — resolves the app id from the bundle id, then performs a **find-then-create-or-update**
+(idempotent) write per locale. It **never deletes** anything and **never** creates the app record.
+Hitting a missing record fails loudly (message in §9.3).
+
+### 9.1 The exact sequence
+
+```powershell
+# 1. PREVIEW (default mode) — prints every request it WOULD send and sends NOTHING.
+node scripts/ops/apple-push-metadata.mjs --dry-run                                # iOS record ro.vatra.app
+node scripts/ops/apple-push-metadata.mjs --bundle-id ro.vatra.desktop --dry-run   # macOS record
+
+# 2. APPLY — only after the record exists and the dry-run reads clean.
+node scripts/ops/apple-push-metadata.mjs --apply
+node scripts/ops/apple-push-metadata.mjs --bundle-id ro.vatra.desktop --apply
+
+# 3. IDEMPOTENCY CHECK — re-run the dry-run; every object must now report PATCH, not POST.
+node scripts/ops/apple-push-metadata.mjs --dry-run
+```
+
+`--dry-run` is the default; `--dry-run` and `--apply` are mutually exclusive. Run the script **twice**
+in total (once per record), because iOS and macOS are two separate app records with different bundle
+IDs (§1).
+
+### 9.2 Fields it covers (per locale)
+
+The file is selected by `meta.bundleId` and the locale comes from `meta.locale` (`en-US`, `ro`).
+Verify the field names against Apple's own references:
+
+| ASC object                     | Endpoint (find / create / update)                                                                                                                      | Fields written                                                             | Reference (developer.apple.com)                                                                                                                                                                  |
+| ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `appInfoLocalizations`         | `GET /v1/appInfos/{id}/appInfoLocalizations` · `POST /v1/appInfoLocalizations` · `PATCH /v1/appInfoLocalizations/{id}`                                 | `name`, `subtitle`, `privacyPolicyUrl`                                     | `…/appinfolocalization/attributes-data.dictionary`, `…/appinfolocalizationcreaterequest/data-data.dictionary`, `…/appinfolocalizationupdaterequest/data-data.dictionary`                         |
+| `appStoreVersionLocalizations` | `GET /v1/appStoreVersions/{id}/appStoreVersionLocalizations` · `POST /v1/appStoreVersionLocalizations` · `PATCH /v1/appStoreVersionLocalizations/{id}` | `description`, `keywords`, `supportUrl`, `marketingUrl`, `promotionalText` | `…/appstoreversionlocalization/attributes-data.dictionary`, `…/appstoreversionlocalizationcreaterequest/data-data.dictionary`, `…/appstoreversionlocalizationupdaterequest/data-data.dictionary` |
+| `appInfos` (relationship)      | `PATCH /v1/appInfos/{id}`                                                                                                                              | `primaryCategory`, `secondaryCategory`                                     | `…/appinfo/relationships-data.dictionary`                                                                                                                                                        |
+
+Notes that matter:
+
+- **Create vs. update.** If a localization for the locale already exists it is `PATCH`ed; otherwise it
+  is `POST`ed with the parent relationship (`appInfo` / `appStoreVersion`). The category is always a
+  `PATCH` on the existing `appInfos` (it is not created). `appStoreVersionLocalizations` need a
+  version to exist first; on a brand-new record the initial version is created by Apple, and the
+  script picks the editable one (falling back to the newest).
+- **Never deletes / never clears.** `marketingUrl` is `null` in the listings and is therefore
+  **omitted** from the body — the script never sends a `null` that would clear a field.
+- **Categories.** `availability.category` / `availability.secondaryCategory` come from the **en-US**
+  listing and are mapped to ASC category ids (`Lifestyle` → `LIFESTYLE`, `Utilities` → `UTILITIES`).
+  (Read path verified 2026-12-13: `/v1/appCategories` returns 57 entries including `LIFESTYLE` and
+  `UTILITIES`.)
+
+### 9.3 Verify each push with a GET
+
+The push is done in three independent objects; confirm each one by reading it back through the same
+transport (`node ~/.copilot/bin/apple-asc.mjs GET <path>`):
+
+| What to verify                          | GET                                                                           | Expect                                                                                |
+| --------------------------------------- | ----------------------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
+| The app record exists                   | `/v1/apps?filter[bundleId]=ro.vatra.app`                                      | `total: 1`                                                                            |
+| The App Info                            | `/v1/apps/{appId}/appInfos`                                                   | 1 item                                                                                |
+| App name/subtitle/localized privacy URL | `/v1/appInfos/{appInfoId}/appInfoLocalizations`                               | one YAML entry per locale (`en-US`, `ro`) with `name`, `subtitle`, `privacyPolicyUrl` |
+| The category                            | `/v1/appInfos/{appInfoId}` (with `include=primaryCategory,secondaryCategory`) | the ids you pushed                                                                    |
+| Per-locale store copy                   | `/v1/appStoreVersions/{versionId}/appStoreVersionLocalizations`               | `description`, `keywords`, `supportUrl`, `promotionalText` per locale                 |
+
+A missing record prints this **verbatim** (and exits 1):
+
+```
+ERROR: no App Store Connect app record for bundle id "ro.vatra.app" - GET /v1/apps?filter[bundleId]=ro.vatra.app returned total 0. Creating the app record is a WEB-UI-ONLY step (there is no API for it): create it in App Store Connect (Apps -> + -> New App, Bundle ID "ro.vatra.app"), then re-run this command with --apply.
+```
+
+### 9.4 What stays MANUAL (not covered by the push)
+
+The script pushes **only** the localized copy and the categories. Everything else is still a
+web-console step, because there is no API (or it is IARC/legal-gated):
+
+| Step                                          | Why it is manual                                                                                                                       |
+| --------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
+| **Creating the app record**                   | No API (`Apps → + → New App`).                                                                                                         |
+| **Age rating** (IARC questionnaire)           | The IARC questionnaire is answered in the console and produces the age rating; the API only exposes the resulting `appStoreAgeRating`. |
+| **App Privacy answers**                       | The privacy questionnaire (data-collection declarations) is console-only.                                                              |
+| **Pricing** and **Availability**              | Territory pricing / availability are set in the console (no push here).                                                                |
+| **Screenshots** (iPhone / iPad / Watch / Mac) | Require the Simulator or real devices on a Mac with Metal — impossible on this Windows host (§7).                                      |
+| **"What's New"** per version                  | Build/version-specific; not part of the listing JSONs.                                                                                 |
+| **Encryption / export-compliance**            | Answered per build (`ITSAppUsesNonExemptEncryption = NO`), confirmed in the console (§6).                                              |
+| **TestFlight + App Review submission**        | Build upload + submission are console/Xcode steps (§5, §6).                                                                            |
+
+> **Do not run `--apply` today.** The app record does not exist yet; the only safe invocation now is
+> `node scripts/ops/apple-push-metadata.mjs --dry-run`, which prints the no-record message above and
+> sends nothing.

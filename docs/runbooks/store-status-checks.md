@@ -52,9 +52,23 @@ is blocked. Each key is a form factor with `{ status, artifact, versionCode, blo
 
 ```json
 {
-  "phone": { "status": "submitted", "artifact": "app-play-release.aab", "versionCode": 3 },
-  "wear":  { "status": "published", "artifact": "wear-release.aab", "versionCode": 1000003, "blocker": "…" },
-  "tv":    { "status": "draft",     "artifact": "tv-release.aab", "versionCode": 2000002, "blocker": "…" }
+  "phone": {
+    "status": "submitted",
+    "artifact": "app-play-release.aab",
+    "versionCode": 3
+  },
+  "wear": {
+    "status": "published",
+    "artifact": "wear-release.aab",
+    "versionCode": 1000003,
+    "blocker": "…"
+  },
+  "tv": {
+    "status": "draft",
+    "artifact": "tv-release.aab",
+    "versionCode": 2000002,
+    "blocker": "…"
+  }
 }
 ```
 

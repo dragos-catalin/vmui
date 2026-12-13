@@ -82,7 +82,7 @@
         "tray"
       ],
       "whatsNew": "First Store release.",
-        "screenshots": "6 captured 2026-12-13 from the RUNNING desktop app (release build f62e1379, real LAN hub): store/graphics/windows-window-1-home-rooms.png, -2-lights.png, -3-notifications.png, -4-settings.png, -5-screens.png, -6-devices.png - each 1920x1080, 8-bit RGB PNG, IHDR-verified. 1 required, 4+ recommended, max 10; 1366x768+ landscape (1920x1080 recommended), PNG <=50 MB. Detail: store/graphics/windows-shots.md. Copy: store/listing/microsoft-store.en.json",
+      "screenshots": "6 captured 2026-12-13 from the RUNNING desktop app (release build f62e1379, real LAN hub): store/graphics/windows-window-1-home-rooms.png, -2-lights.png, -3-notifications.png, -4-settings.png, -5-screens.png, -6-devices.png - each 1920x1080, 8-bit RGB PNG, IHDR-verified. 1 required, 4+ recommended, max 10; 1366x768+ landscape (1920x1080 recommended), PNG <=50 MB. Detail: store/graphics/windows-shots.md. Copy: store/listing/microsoft-store.en.json",
       "storeLogo": "1:1 box art 1080x1080 REQUIRED for an EXE submission: store/graphics/microsoft-boxart-1080.en.png (ro: microsoft-boxart-1080.ro.png) — RENDERED 2026-12-13 by store/scripts/make-store-graphics.mjs (1080x1080, RGB, no alpha, verified from the PNG IHDR); 1:1 app tile icon 300x300 RECOMMENDED (store/graphics/microsoft-logo-300.png); 2:3 poster art 720x1080 recommended (store/graphics/microsoft-poster-720x1080.{en,ro}.png)"
     },
     "ro-ro": {
@@ -123,7 +123,7 @@
     "TODO(owner): provide the Authenticode code-signing certificate (VATRA_SIGN_THUMBPRINT); an EXE/MSI submission is NOT re-signed by the Store.",
     "TODO(owner): publish the versioned, immutable HTTPS installer URL and paste it into package.installerUrl (its SHA-256 into the winget manifest).",
     "DONE 2026-12-13: 1:1 box art 1080x1080 rendered (store/graphics/microsoft-boxart-1080.{en,ro}.png, RGB, no alpha) by store/scripts/make-store-graphics.mjs.",
-      "DONE 2026-12-13: 6 Partner Center screenshots captured from the RUNNING desktop app (release build f62e1379 built via deploy-clean, paired to the real LAN hub http://192.168.100.232:3737, English UI) - 1920x1080, 8-bit RGB PNG, IHDR-verified: store/graphics/windows-window-{1-home-rooms,2-lights,3-notifications,4-settings,5-screens,6-devices}.png. Detail: store/graphics/windows-shots.md.",
+    "DONE 2026-12-13: 6 Partner Center screenshots captured from the RUNNING desktop app (release build f62e1379 built via deploy-clean, paired to the real LAN hub http://192.168.100.232:3737, English UI) - 1920x1080, 8-bit RGB PNG, IHDR-verified: store/graphics/windows-window-{1-home-rooms,2-lights,3-notifications,4-settings,5-screens,6-devices}.png. Detail: store/graphics/windows-shots.md.",
     "TODO(owner): confirm the mailboxes support@dragoscatalin.ro and privacy@dragoscatalin.ro exist and that vatra.dragoscatalin.ro serves /privacy and /support.",
     "TODO(owner): only tick \"tested to meet accessibility guidelines\" after running the Partner Center accessibility checklist (Narrator, keyboard, 4.5:1 contrast, Inspect/AccChecker)."
   ]
