@@ -25,6 +25,11 @@ settings:
     LOCALIZATION_PREFERS_STRING_CATALOGS: YES
     SWIFT_EMIT_LOC_STRINGS: YES
     INFOPLIST_KEY_ITSAppUsesNonExemptEncryption: NO
+  configs:
+    Debug:
+      APS_ENVIRONMENT: development
+    Release:
+      APS_ENVIRONMENT: production
 packages:
   VatraCore:
     path: VatraCore
@@ -43,7 +48,7 @@ targets:
     entitlements:
       path: Vatra/Vatra.entitlements
       properties:
-        aps-environment: development
+        aps-environment: $(APS_ENVIRONMENT)
         com.apple.developer.usernotifications.time-sensitive: true
         keychain-access-groups: ["$(AppIdentifierPrefix)ro.vatra.shared"]
         com.apple.security.application-groups: [group.ro.vatra]
