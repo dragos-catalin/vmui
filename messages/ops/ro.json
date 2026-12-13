@@ -24,6 +24,17 @@
       "title": "Fișiere pe Pi",
       "description": "Răsfoiește toate sistemele de fișiere montate pe acest Pi și editează fișiere text direct. Scrierile și ștergerile se înregistrează în jurnalul de audit.",
       "up": "Sus",
+      "restore": {
+        "title": "Restaurează un depozit",
+        "description": "Adu un depozit înapoi din instantaneele acestui Pi.",
+        "hint": "Restaurează într-un director de stagiu — forge-ul viu nu e niciodată suprascris. Primești calea și vârful restaurat, ca să verifici înainte de a-l pune în loc.",
+        "placeholder": "numele depozitului, ex. vmui",
+        "run": "Restaurează",
+        "failed": "Restaurarea a eșuat.",
+        "done": "Am restaurat {repo} la {head} ({when}) în stagiu.",
+        "emptyHead": "Instantaneul a fost despachetat, dar rezultatul nu e un depozit git utilizabil — verifică calea înainte să te bazezi pe el.",
+        "swapHint": "Ca să-l faci activ: oprește forgejo, înlocuiește directorul depozitului cu acesta, fă chown -R git:git, pornește forgejo. Comenzile exacte sunt în docs/git-forge.md."
+      },
       "refresh": "Reîncarcă",
       "newFolder": "Folder nou",
       "newFolderPrompt": "Numele folderului",

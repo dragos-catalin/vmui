@@ -43,6 +43,17 @@
       "deleteFailed": "Could not delete."
     },
     "up": "Up",
+    "restore": {
+      "title": "Restore a repository",
+      "description": "Put one repository back from this Pi's snapshots.",
+      "hint": "It restores into a staging directory — the live forge is never overwritten. You get the path and the restored tip, so you can check it before swapping it in.",
+      "placeholder": "repository name, e.g. vmui",
+      "run": "Restore",
+      "failed": "The restore failed.",
+      "done": "Restored {repo} at {head} ({when}) into staging.",
+      "emptyHead": "The snapshot was unpacked but the result is not a usable git repository — inspect the path before trusting it.",
+      "swapHint": "To make it live: stop forgejo, replace the repository directory with this one, chown -R git:git it, start forgejo. The exact commands are in docs/git-forge.md."
+    },
     "down": "Down",
     "unknown": "—",
     "never": "Never",

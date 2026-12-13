@@ -5,6 +5,7 @@ import { CheckCircle2, GitBranch, HardDrive, History, Server, XCircle } from "lu
 import { getFormatter, getTranslations } from "next-intl/server";
 import Link from "next/link";
 import { MirrorButton } from "@/components/forge/mirror-button";
+import { RestorePanel } from "@/components/forge/restore-panel";
 
 export const dynamic = "force-dynamic";
 
@@ -141,6 +142,10 @@ export default async function ForgePage() {
             </li>
           ))}
         </ul>
+      </PageSection>
+
+      <PageSection title={t("restore.title")} description={t("restore.description")}>
+        <RestorePanel repos={repoList.map((r) => r.name)} />
       </PageSection>
     </PageShell>
   );
