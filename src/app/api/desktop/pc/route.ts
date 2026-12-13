@@ -15,7 +15,7 @@ export const dynamic = "force-dynamic";
 // vmui/pc/state. vmui has no MQTT client: HA is already connected, so we
 // publish through `mqtt.publish` and read the state from the MQTT sensor
 // declared in pi/ha-packages/vmui_pc.yaml (sensor.vmui_pc_agent).
-const PC_ACTIONS = ["lock", "sleep", "display_off", "volume", "mute", "unmute", "restart_tunnel", "unfreeze_vscode", "kill_runaway_renderer", "restart_ambilight", "restart_turzx", "restart_vmui"] as const;
+const PC_ACTIONS = ["lock", "sleep", "display_off", "volume", "mute", "unmute", "restart_tunnel", "unfreeze_vscode", "kill_runaway_renderer", "restart_ambilight", "restart_turzx", "restart_vmui", "forge_mirror"] as const;
 
 const body = z.union([
   z.object({ action: z.enum(PC_ACTIONS), value: z.number().int().min(0).max(100).nullish() }),

@@ -15,7 +15,7 @@ param(
     [Parameter(Mandatory)]
     [ValidateSet('lock', 'sleep', 'display_off', 'volume', 'mute', 'unmute',
                  'restart_tunnel', 'unfreeze_vscode', 'kill_runaway_renderer',
-                 'restart_ambilight', 'restart_turzx', 'restart_vmui')]
+                 'restart_ambilight', 'restart_turzx', 'restart_vmui', 'forge_mirror')]
     [string]$Action,
     [int]$Value = -1
 )
@@ -62,5 +62,9 @@ switch ($Action) {
     # schtasks /run is a no-op while the task is Running; the service script
     # kills the listener tree and respawns.
     'restart_vmui'  { & "$PSScriptRoot\vmui-service.ps1" -Restart | Out-Null }
+    # Re-run the nightly mirror now. It is the SAME task the schedule fires at 03:30,
+    # so the alerting, the heartbeat and the restic step all behave identically; /run
+    # returns immediately and the work happens in the task, not in this process.
+    'forge_mirror'  { Run-Task 'forge-maintenance' }
 }
 Write-Output "ok $Action"

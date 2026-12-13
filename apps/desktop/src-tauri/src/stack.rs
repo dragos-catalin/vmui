@@ -224,8 +224,8 @@ pub fn task_restart(name: &str) -> Result<()> {
 }
 
 /// The fixed verbs of scripts/pc-action.ps1 — never arbitrary shell.
-pub const PC_ACTIONS: [&str; 12] = [
-    "lock", "sleep", "display_off", "volume", "mute", "unmute", "restart_tunnel", "unfreeze_vscode", "kill_runaway_renderer", "restart_ambilight", "restart_turzx", "restart_vmui",
+pub const PC_ACTIONS: [&str; 13] = [
+    "lock", "sleep", "display_off", "volume", "mute", "unmute", "restart_tunnel", "unfreeze_vscode", "kill_runaway_renderer", "restart_ambilight", "restart_turzx", "restart_vmui", "forge_mirror",
 ];
 
 /// Verbs every installed copy can do itself (Win32, no script); the rest drive the developer

@@ -127,7 +127,7 @@ const lightTargetKey = (target: unknown): ScopeKey | undefined => {
 export const PC_ACTIONS = [
   "lock", "sleep", "display_off", "volume", "mute", "unmute",
   "restart_tunnel", "unfreeze_vscode", "kill_runaway_renderer",
-  "restart_ambilight", "restart_turzx", "restart_vmui",
+  "restart_ambilight", "restart_turzx", "restart_vmui", "forge_mirror",
 ] as const;
 const PC_DESTRUCTIVE = new Set<string>(["lock", "sleep", "restart_vmui"]);
 

@@ -4,6 +4,7 @@ import { forgeRepoCount, forgeDisk, forgeStatus, forgeError, forgeHealthy, forge
 import { CheckCircle2, GitBranch, HardDrive, History, Server, XCircle } from "lucide-react";
 import { getFormatter, getTranslations } from "next-intl/server";
 import Link from "next/link";
+import { MirrorButton } from "@/components/forge/mirror-button";
 
 export const dynamic = "force-dynamic";
 
@@ -38,11 +39,14 @@ export default async function ForgePage() {
         description={t("description")}
         icon={<GitBranch />}
         actions={
-          <Button asChild variant="secondary">
-            <Link href={forgePublicUrl()} target="_blank" rel="noreferrer">
-              {t("open")}
-            </Link>
-          </Button>
+          <div className="flex items-center gap-2">
+            <MirrorButton />
+            <Button asChild variant="secondary">
+              <Link href={forgePublicUrl()} target="_blank" rel="noreferrer">
+                {t("open")}
+              </Link>
+            </Button>
+          </div>
         }
       />
 

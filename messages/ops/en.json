@@ -63,6 +63,9 @@
       "description": "The nightly mirror task failed; details below."
     },
     "repos": {
+      "mirrorNow": "Re-mirror now",
+      "mirrorQueued": "Asked the PC to re-mirror — it runs the same task as the nightly one.",
+      "mirrorFailed": "Could not ask the PC to re-mirror.",
       "title": "Repositories",
       "description": "Every repo under E:\\gh is pushed here as well as to GitHub.",
       "body": "{count, plural, =0 {No repositories yet.} =1 {# repository mirrored.} other {# repositories mirrored.}}"

@@ -63,6 +63,9 @@
       "description": "Task-ul nocturn de oglindire a eșuat; detalii mai jos."
     },
     "repos": {
+      "mirrorNow": "Re-oglindește acum",
+      "mirrorQueued": "Am cerut PC-ului să re-oglindească — rulează același task ca cel nocturn.",
+      "mirrorFailed": "Nu am putut cere PC-ului să re-oglindească.",
       "title": "Repository-uri",
       "description": "Fiecare repo din E:\\gh este împins aici și pe GitHub.",
       "body": "{count, plural, =0 {Niciun repository încă.} =1 {# repository oglindit.} few {# repository-uri oglindite.} other {# de repository-uri oglindite.}}"
