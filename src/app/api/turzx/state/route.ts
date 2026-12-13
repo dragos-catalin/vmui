@@ -16,6 +16,7 @@ import { currentNutritionEvent } from "@/lib/nutrition/events";
 import { nutritionSummary, publishToHa } from "@/lib/nutrition/summary";
 import { agentSessions, batteryReadings, bnrRates, calendarEvents, coinPrices, energyReadings, fleet, haHistory, healthReadings, hourlyForecast, moonPhase, photoPool, quoteOfTheDay, syncedLyrics, weatherForecast } from "@/lib/turzx/feeds";
 import { allPcMetrics, pcMetrics, piMetrics } from "@/lib/turzx/pc-metrics";
+import { currentTurzxCmd } from "@/lib/turzx/command";
 import { loadPomodoro, loadTurzxSettings } from "@/lib/turzx/settings";
 import { desc } from "drizzle-orm";
 import { NextResponse, type NextRequest } from "next/server";
@@ -158,6 +159,9 @@ export async function GET(req: NextRequest) {
       haOnline: states.size > 0,
       haUrl: haConfig()?.url ?? null,
       settings,
+      // One-shot view nudge from the desk button (src/lib/turzx/command.ts);
+      // the renderer applies it once per `seq`.
+      cmd: currentTurzxCmd(),
       weather: pick(states, "weather.forecast_home"),
       forecast,
       hourly,

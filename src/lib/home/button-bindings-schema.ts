@@ -1,5 +1,7 @@
 import { z } from "zod";
 
+import { TURZX_VIEW_IDS } from "@/lib/turzx/catalog";
+
 /** Shared (client + server) shapes for the desk-button gesture table. */
 
 export const GESTURES = ["1", "2", "3", "4", "5", "long"] as const;
@@ -14,6 +16,7 @@ export const buttonActionSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("intercom_open") }),
   z.object({ type: z.literal("intercom_arm"), minutes: z.number().int().min(1).max(240) }),
   z.object({ type: z.literal("turzx_next") }),
+  z.object({ type: z.literal("turzx_show"), view: z.enum(TURZX_VIEW_IDS) }),
   z.object({ type: z.literal("turzx_pause") }),
   z.object({ type: z.literal("ambilight_movie") }),
   z.object({ type: z.literal("pc_wake") }),
@@ -29,9 +32,9 @@ export type ButtonBindings = z.infer<typeof buttonBindingsSchema>;
 export const BUTTON_DEFAULTS: ButtonBindings = {
   version: 1,
   gestures: {
-    "1": { type: "water_add", ml: 250 },
-    "2": { type: "water_add", ml: 100 },
-    "3": { type: "turzx_next" },
+    "1": { type: "turzx_next" },
+    "2": { type: "turzx_show", view: "pi" },
+    "3": { type: "water_add", ml: 250 },
     "4": { type: "ambilight_movie" },
     "5": { type: "intercom_arm", minutes: 45 },
     long: { type: "water_undo" },
@@ -49,6 +52,7 @@ export function describeAction(a: ButtonAction): string {
     case "intercom_open": return "intercom open";
     case "intercom_arm": return `intercom auto-open ${a.minutes} min`;
     case "turzx_next": return "turzx next view";
+    case "turzx_show": return `turzx show ${a.view}`;
     case "turzx_pause": return "turzx pause/resume";
     case "ambilight_movie": return "ambilight movie mode";
     case "pc_wake": return "PC wake-on-lan";
