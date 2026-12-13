@@ -9,7 +9,8 @@ import { ha } from "@/lib/home/ha-client";
 import { deviceText } from "@/lib/home/device-text";
 
 /** Electra IA02 intercom, wired to the office ESP32 (ring on GPIO34, two
- *  relays on GPIO16/17). One in-memory state: the current call and the
+ *  relays on GPIO17/19 — relay 1 moved off GPIO16 to free it for the
+ *  desk-button LED). One in-memory state: the current call and the
  *  auto-open arm. Survives HMR via globalThis like the other feeds. */
 export type IntercomEvent = "ring" | "end" | "opened";
 

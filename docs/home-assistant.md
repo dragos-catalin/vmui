@@ -498,33 +498,37 @@ quiet → `sensor.office_bluetooth_proxy_1_scale_weight` (verified 65.40 kg)
 and `_scale_impedance`. The Turzx `health` view uses it when Health Connect
 has no weight.
 
-### Water button (2026-09-17)
+### Desk button → Turzx screen (2026-12-13)
 
 A PC-case power switch with its LED, wired straight to the ideaspark header
-(no resistor — case LEDs carry one on the lead; tested at 3.3 V):
+(no resistor — case LEDs carry one on the lead; tested at 3.3 V). This is the
+external button that used to sit on the Pi (`desk-button.service`); it now
+lives on the office ESP32 and drives the Turzx panel:
 
 | Lead         | Pin        | Row / position                    |
 | ------------ | ---------- | --------------------------------- |
 | POWER SW (a) | **GND**    | bottom row, 2nd from left         |
 | POWER SW (b) | **GPIO13** | bottom row, 3rd from left (`D13`) |
-| POWER LED −  | **GND**    | top row, 2nd from left            |
-| POWER LED +  | **GPIO4**  | top row, 5th from left (`D4`)     |
+| POWER LED +  | **3V3**    | top row, right-hand power rail    |
+| POWER LED −  | **GPIO16** | top row (`D16`) — the GPIO sinks  |
+
+The LED is wired anode → 3V3, cathode → GPIO16, so the GPIO **sinks** the
+current and the output is `inverted: true`. GPIO16 was the intercom "Vorbire"
+relay; that relay moved to **GPIO19** to free it (see the intercom table).
 
 Avoided on purpose: `D15` (strapping, blocks boot logging when pulled low),
 `D2` (on-board LED), `D21/D22` (OLED), `RX0/TX0` (serial log).
 
-Short press → `POST /api/esp/button?btn=water&click=single` → +250 ml; hold
-≥ 1 s → `click=long` → undo the last glass. vmui replies with `led` 1/2/3
-(added / undone / nothing to undo) and the firmware blinks the switch LED
-that many times; 5 blinks = HTTP error. Every minute the board reads
-`GET /api/nutrition/water` and, while `underPace` is true (no glass for 2 h
-between 08–22 and the target unmet), pulses the LED 1 s on / 3 s off.
-Target = 35 ml/kg from the scale weight, +500 ml when Health Connect active
-kcal > 500 (2250 ml at 64.6 kg). Storage: `hydration` table; mirror
-`sensor.vmui_nutrition_water_today` in HA; `water` row on the Turzx
-`nutrition` view and the `/home?tab=nutrition` card (add/undo there too).
-Phone: `POST /api/nutrition/water {ml,source}` / `DELETE` to undo.
-Verified 2026-09-17: 4 presses → 1000 ml, 2 holds → 500 ml, all within 1 s.
+One press → `POST /api/esp/button?btn=desk&click=single` → the **next Turzx
+view**; two quick presses → `click=double` → the **Raspberry Pi stats** view
+(`pi`). The clicks go out as `btn=desk`, so the mapping is the /home
+desk-button table (`1` = next view, `2` = jump to `pi`, `long` = its long
+action); edit it at `/home?tab=settings&section=deskButton`. vmui answers with
+`led` 1/2/3/5 and the firmware blinks the button LED that many times; 5
+blinks = HTTP error. The embedded one-shot command reaches the renderer via
+`GET /api/turzx/state` → `cmd` (`src/lib/turzx/command.ts` → turzx.py
+`apply_cmd`). Water is **no longer** on this button — add/undo it from the
+`/home?tab=nutrition` card or the phone (`POST /api/nutrition/water`).
 
 ## Interfon Electra IA02 → telefon (2026-09-17, etapa 1)
 
@@ -549,11 +553,11 @@ Wiring (all mains-free, 12 V side galvanically isolated from the ESP):
 | Purpose     | Parts                                                                 | Connection                                                                                                                                                                                     |
 | ----------- | --------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Ring detect | PC817 optocoupler, 2.2 kΩ, 10 kΩ                                      | `P` → 2.2 kΩ → PC817 pin 1 (anode); pin 2 (cathode) → `MP`. Pin 4 (collector) → GPIO34 **and** 10 kΩ → 3V3; pin 3 (emitter) → ESP GND. GPIO34 has no internal pull-up, hence the external one. |
-| Talk pulse  | relay 1 of a 5 V 2-channel opto-isolated module, 4.7 kΩ, 1N4148/BA159 | module VCC ← ESP 5V, GND ← ESP GND, IN1 ← GPIO16. Relay 1: COM ← `P`, NO → 4.7 kΩ → diode (anode toward relay) → `AVP`.                                                                        |
+| Talk pulse  | relay 1 of a 5 V 2-channel opto-isolated module, 4.7 kΩ, 1N4148/BA159 | module VCC ← ESP 5V, GND ← ESP GND, IN1 ← GPIO19. Relay 1: COM ← `P`, NO → 4.7 kΩ → diode (anode toward relay) → `AVP`.                                                                        |
 | Open pulse  | relay 2, second diode                                                 | IN2 ← GPIO17. Relay 2: COM ← `P`, NO → diode → `AVP` (no resistor).                                                                                                                            |
 
 Shopping list: 2-relay 5 V module with optocouplers (low-level or high-level
-trigger — check the module, the firmware drives GPIO16/17 HIGH to close),
+trigger — check the module, the firmware drives GPIO19/17 HIGH to close),
 1× PC817, 2× 1N4148 (or BA159), resistors 4.7 kΩ / 2.2 kΩ / 10 kΩ, a strip of
 Dupont wires. The INMP441 / MAX98357A on hand are for stage 2/3 (audio).
 

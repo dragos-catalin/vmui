@@ -170,15 +170,18 @@ output:
   - platform: gpio
     pin: GPIO2
     id: blue_led
-  # Case power-switch LED (+ on GPIO4, - on GND). Case LEDs carry their own
-  # series resistor on the lead, so the GPIO drives it directly at 3.3 V.
+  # Desk-button LED: anode -> 3V3, cathode -> GPIO16, so the GPIO sinks the
+  # current (inverted). Case LEDs carry their own series resistor on the lead.
   - platform: gpio
-    pin: GPIO4
-    id: water_led
-  # Electra IA02 intercom, two relays on AVP (see docs/home-assistant.md).
-  # Relay 1 "Vorbire": P -> 4.7k -> diode -> AVP.  Relay 2 "Deschide": P -> diode -> AVP.
+    pin:
+      number: GPIO16
+      inverted: true
+    id: desk_led
+  # Electra IA02 intercom relays (see docs/home-assistant.md). Relay 1
+  # "Vorbire" moved to GPIO19 so GPIO16 is free for the button LED; relay 2
+  # "Deschide" stays on GPIO17. Relay 1: P -> 4.7k -> diode -> AVP.
   - platform: gpio
-    pin: GPIO16
+    pin: GPIO19
     id: intercom_talk
   - platform: gpio
     pin: GPIO17
@@ -211,8 +214,9 @@ script:
                 request_headers:
                   Authorization: "${auth_header}"
                 max_response_buffer_size: 128
-  # n short blinks: 1 = glass added, 2 = glass undone, 3 = nothing to undo.
-  - id: water_blink
+  # n short blinks of the desk-button LED; n is the `led` field vmui returns
+  # (1 ok, 2 undo/off, 3 nothing to do, 5 error).
+  - id: desk_blink
     mode: restart
     parameters:
       n: int
@@ -220,9 +224,9 @@ script:
       - repeat:
           count: !lambda 'return n;'
           then:
-            - output.turn_on: water_led
+            - output.turn_on: desk_led
             - delay: 120ms
-            - output.turn_off: water_led
+            - output.turn_off: desk_led
             - delay: 160ms
 
 interval:
@@ -274,37 +278,6 @@ interval:
                           ESP_LOGW("wd", "vmui says HA lost our API for 3 min - rebooting to free slots");
                           App.safe_reboot();
                         }
-  # Water pace: once a minute ask vmui whether the last glass is > 2 h old
-  # (waking hours, target not met). Drives the slow pulse on the switch LED.
-  - interval: 60s
-    then:
-      - if:
-          condition:
-            wifi.connected:
-          then:
-            - http_request.get:
-                url: "${water_url}"
-                request_headers:
-                  Authorization: "${auth_header}"
-                capture_response: true
-                max_response_buffer_size: 160
-                on_response:
-                  then:
-                    - lambda: |-
-                        if (response->status_code != 200) return;
-                        id(water_under_pace) = body.find("\"underPace\":true") != std::string::npos;
-  # Slow pulse (1 s on / 3 s off) while under pace; the click feedback script
-  # owns the LED for its ~1 s and this loop skips those ticks.
-  - interval: 4s
-    then:
-      - if:
-          condition:
-            lambda: 'return id(water_under_pace) && !id(water_blink).is_running();'
-          then:
-            - output.turn_on: water_led
-            - delay: 1s
-            - output.turn_off: water_led
-
 # ---- Display ---------------------------------------------------------------
 i2c:
   sda: ${sda}
@@ -322,9 +295,6 @@ globals:
   - id: boot_ms
     type: uint32_t
     initial_value: '0'
-  - id: water_under_pace
-    type: bool
-    initial_value: 'false'
   # OKOK burst tracking: the scale sends ~1 frame/s for ~15 s and our passive
   # 100/320 ms scan window catches only some of them (2026-09-16: 3 of ~15,
   # the locked 0x25 frame missed). So the LAST frame of a burst, published
@@ -521,13 +491,13 @@ binary_sensor:
           - component.update: frame
   - platform: status
     name: Status
-  # Case power switch (SW on GPIO13 + GND): one press = a 250 ml glass, two
-  # quick presses = a 100 ml sip, hold >= 1 s = undo the last entry. Blinks
-  # the switch LED with the reply. The single-click OFF window (300 ms) is
-  # what tells it from a double, so a glass registers ~0.3 s after release.
+  # Desk button (SW on GPIO13 + GND): one press = the next Turzx view, two
+  # quick presses = the Raspberry Pi stats view. Both go out as `btn=desk`, so
+  # the meaning is the /home desk-button table (1 = next view, 2 = jump to Pi,
+  # long = its long action). Blinks the button LED with the reply's `led` count.
   - platform: gpio
-    id: water_btn
-    name: Water button
+    id: desk_btn
+    name: Desk button
     pin:
       number: GPIO13
       inverted: true
@@ -541,9 +511,9 @@ binary_sensor:
           - ON for at most 900ms
           - OFF for at least 300ms
         then:
-          - output.turn_on: water_led   # immediate ack; the reply sets the final pattern
+          - output.turn_on: desk_led   # immediate ack; the reply sets the final pattern
           - http_request.post:
-              url: "${button_url}&node=${node}&click=single&btn=water"
+              url: "${button_url}&node=${node}&click=single&btn=desk"
               request_headers:
                 Authorization: "${auth_header}"
               capture_response: true
@@ -551,25 +521,24 @@ binary_sensor:
               on_response:
                 then:
                   - lambda: |-
-                      id(water_under_pace) = false;
                       int n = 1;
                       auto p = body.find("\"led\":");
                       if (response->status_code == 200 && p != std::string::npos) n = body[p + 6] - '0';
-                      id(water_blink).execute(n);
-                  - component.update: frame   # pull the water card now, not at the next 4 s tick
+                      id(desk_blink).execute(n);
+                  - component.update: frame   # pull the new view now
               on_error:
                 then:
-                  - output.turn_off: water_led
-                  - script.execute: { id: water_blink, n: 5 }
+                  - output.turn_off: desk_led
+                  - script.execute: { id: desk_blink, n: 5 }
       - timing:
           - ON for at most 900ms
           - OFF for at most 300ms
           - ON for at most 900ms
           - OFF for at least 100ms
         then:
-          - output.turn_on: water_led
+          - output.turn_on: desk_led
           - http_request.post:
-              url: "${button_url}&node=${node}&click=double&btn=water"
+              url: "${button_url}&node=${node}&click=double&btn=desk"
               request_headers:
                 Authorization: "${auth_header}"
               capture_response: true
@@ -577,21 +546,20 @@ binary_sensor:
               on_response:
                 then:
                   - lambda: |-
-                      id(water_under_pace) = false;
                       int n = 1;
                       auto p = body.find("\"led\":");
                       if (response->status_code == 200 && p != std::string::npos) n = body[p + 6] - '0';
-                      id(water_blink).execute(n);
+                      id(desk_blink).execute(n);
                   - component.update: frame
               on_error:
                 then:
-                  - output.turn_off: water_led
-                  - script.execute: { id: water_blink, n: 5 }
+                  - output.turn_off: desk_led
+                  - script.execute: { id: desk_blink, n: 5 }
       - timing:
           - ON for at least 1s
         then:
           - http_request.post:
-              url: "${button_url}&node=${node}&click=long&btn=water"
+              url: "${button_url}&node=${node}&click=long&btn=desk"
               request_headers:
                 Authorization: "${auth_header}"
               capture_response: true
@@ -602,11 +570,11 @@ binary_sensor:
                       int n = 2;
                       auto p = body.find("\"led\":");
                       if (response->status_code == 200 && p != std::string::npos) n = body[p + 6] - '0';
-                      id(water_blink).execute(n);
+                      id(desk_blink).execute(n);
                   - component.update: frame
               on_error:
                 then:
-                  - script.execute: { id: water_blink, n: 5 }
+                  - script.execute: { id: desk_blink, n: 5 }
 
 button:
   - platform: restart
