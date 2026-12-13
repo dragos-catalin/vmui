@@ -1,8 +1,11 @@
 # Privacy policy — Vatra apps (Android, iOS, Windows)
 
-> **DRAFT — for lawyer review, not legal advice.** Placeholders in `[brackets]` must be filled by
-> the publisher before store launch. Version 0.2, 2026-12-13. Applies to `ro.vatra.home` (Android,
-> Wear OS, Google TV), `ro.vatra.app` (iOS, watchOS) and `ro.vatra.desktop` (Windows).
+> **DRAFT — for lawyer review, not legal advice.** No fillable `[bracket]` placeholder remains in
+> this document. The two values that are still open — the postal address and the phone — are owner
+> actions listed in `docs/legal/LAWYER-CHECKLIST.md` › Owner actions, and are marked where they
+> appear; the generic `<your-hub>` / `<hubId>` forms stay generic by design. Version 0.2,
+> 2026-12-13. Applies to `ro.vatra.home` (Android, Wear OS, Google TV), `ro.vatra.app` (iOS,
+> watchOS) and `ro.vatra.desktop` (Windows).
 
 ---
 
@@ -137,7 +140,8 @@ vindem și nu partajăm date personale.
 ### 4. Terți
 
 - **Apple Push Notification service** (Apple Inc., SUA) și **Firebase Cloud Messaging** (Google
-  LLC, SUA): livrează notificările. Transferul în SUA se bazează pe EU-US Data Privacy Framework.
+  LLC, SUA): livrează notificările. Transferul în SUA se bazează pe EU-US Data Privacy Framework
+  (ambele certificate) — _avocat: de confirmat, și de reținut apelul pendinte C-703/25 P_.
 - **Distribuitorul UnifiedPush** ales de tine (Android, opțional).
 - **Vatra Cloud** (noi, Google Cloud europe-central2) — doar dacă proprietarul hubului l-a pornit.
 

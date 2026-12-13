@@ -74,6 +74,30 @@ URL + its SHA-256 into `package.installerUrl` and the winget manifest
 (`apps/desktop/store/winget/README.md`). The Store re-downloads it and re-verifies on every
 certification; it must never change afterwards (**VERIFIED**, Learn).
 
+### 1.1 The 0.4.0 installer already exists (do not rebuild unless the version moved)
+
+The release build for **0.4.0** ran on 2026-12-13 in the leased slot
+`E:\gh\.wt\vmui\release`, so the installer is **not** in the shared checkout
+(`apps/desktop/src-tauri/target/release/bundle/` is absent here) but it still exists in that slot:
+
+```
+E:\gh\.wt\vmui\release\apps\desktop\src-tauri\target\release\bundle\nsis\Vatra_0.4.0_x64-setup.exe
+```
+
+| Fact        | Value                                                                                       | How measured                        |
+| ----------- | ------------------------------------------------------------------------------------------- | ----------------------------------- |
+| Bytes       | `2 354 729`                                                                                  | `Get-Item … .Length` on 2026-12-14  |
+| SHA-256     | `FE022FC9D12CFBEBCA073B0D21025D84109EDDF4BFB45A225AF8D3FB7BA21F3DA` (uppercase)              | `Get-FileHash … -Algorithm SHA256`  |
+| mtime (UTC) | 2026-12-13 22:15:57                                                                          | file system                          |
+
+> The hash above identifies **this** build only. Recompute it from whatever file you actually upload —
+> `scripts/ops/publish-winget.ps1` computes it for you and **refuses to invent one** (it fails if the
+> installer is missing). Never paste a hash you did not compute from the uploaded bytes: the Store and
+> winget both re-verify it and reject a mismatch.
+
+Because the slot is a leased worktree it may be reclaimed; if it is gone, rebuild with §1's command
+from the pushed commit (`deploy-clean.ps1 -Ref <sha>`), never from the dirty shared clone.
+
 ---
 
 ## 2. Field → value mapping (single source of truth)
@@ -99,6 +123,14 @@ Values are read from [`apps/desktop/store/partner-center.json`](../../apps/deskt
 | Min OS (build)            | `10.0.17763.0` (Windows 10 v1809)        | `properties.systemRequirements.minOsVersion`                             |
 | Architectures             | **x64**                                  | `properties.systemRequirements.architectures`                            |
 | HW required / recommended | none / Keyboard, Mouse                   | `properties.systemRequirements.hardwareRequired` / `hardwareRecommended` |
+| WebView2                  | **Provided by the installer** (bundled offline — nothing to download on the customer's PC) | `properties.systemRequirements.webView2` |
+
+Vatra is a Tauri app, so it renders in **WebView2**. `tauri.store.conf.json` sets
+`windows.webviewInstallMode = offlineInstaller`, which bundles the Evergreen Standalone Installer so
+setup downloads nothing — the Store requires a **standalone/offline** installer for an EXE submission
+(**VERIFIED**, `apps/desktop/src-tauri/tauri.store.conf.json`). There is therefore no separate WebView2
+download and no WebView2 system requirement placed on the customer; the line above is documentation
+only. (**VERIFIED**, [App package requirements](https://learn.microsoft.com/en-us/windows/apps/publish/publish-your-app/msix/app-package-requirements) — "must be standalone".)
 
 **Why `Lifestyle › Home + garden`** and not `Utilities + tools`: Vatra is a home/lifestyle companion
 (lights, rooms, scenes, ambilight), so _Home + garden_ is where customers browsing home apps actually
@@ -130,6 +162,17 @@ action** (see §7) before this box may be ticked.
 Paste `certificationNotes`. It must include: the app **requires a Vatra hub**; the reviewer demo hub
 and the reviewer credentials; the silent-install switch `/S`; and how to reach the tray window
 (`Ctrl+Alt+V`). **VERIFIED** — [Product declarations](https://learn.microsoft.com/en-us/windows/apps/publish/publish-your-app/msi/product-declarations) (Notes for certification).
+
+The field is titled **Notes for certification** (an earlier UI calls it **Additional testing
+instructions**, under *Submission options*). Paste exactly this (the value of `certificationNotes`):
+
+```
+Vatra needs a Vatra hub. Reviewer demo hub: https://vatra-demo-oouyuce4fq-lm.a.run.app (resets nightly, P10-04; reviewer review@vatra.dragoscatalin.ro, password in the submission notes). On first start choose 'I have a Vatra account' and sign in with those credentials; or open the QR invite link from the demo hub's Add device page. Silent install: /S. The app runs in the tray; Ctrl+Alt+V opens the window.
+```
+
+> The reviewer credentials (`review@vatra.dragoscatalin.ro` + password) are **not** stored in the repo
+> — the owner provides the password in the submission. `scripts/ops/partner-center-payload.mjs`
+> enforces the 2000-char cap on this field.
 
 ### Package (Packages page)
 
@@ -197,21 +240,70 @@ The gate `store/scripts/check-limits.mjs` enforces every limit (run it after any
 - Guidance: keep visuals in the top two-thirds (an overlay may cover the bottom third); no added
   logos/marketing text inside the shot.
 
-Suggested set (4–6): **Casă · Lumini · Notificări · Ambilight · Setup (pairing)**.
+Six screenshots are captured, present and measured (pixels + colour read from the PNG `IHDR` in Node;
+MD5-unique, so none is a duplicate):
+
+| # | File                                                 | Pixels    | Bytes   | MD5 (prefix)                       | Shows                                               |
+| - | ---------------------------------------------------- | --------- | ------- | ---------------------------------- | --------------------------------------------------- |
+| 1 | `store/graphics/windows-window-1-home-rooms.png`     | 1920×1080 | 162 546 | `8b09fdd9474577fc5bed144565e4fd29` | Home — room switcher, device tiles, scenes row      |
+| 2 | `store/graphics/windows-window-2-lights.png`         | 1920×1080 | 199 217 | `f9d9a8aa3f6efd4bfd0c1b1e1f26ca8e` | Lights — grouped by room, all-on/off/undo, day-night |
+| 3 | `store/graphics/windows-window-3-notifications.png`  | 1920×1080 | 166 161 | `00cfa5c4b726523a5e787c22d1016973` | Notifications — active/history/settings, action cards |
+| 4 | `store/graphics/windows-window-4-settings.png`       | 1920×1080 | 190 121 | `056e3764da02b5ad0d1220a9fc7bd256` | Settings — language, theme, start-with-Windows, hub, version |
+| 5 | `store/graphics/windows-window-5-screens.png`        | 1920×1080 | 228 418 | `59db8e788ac4f4cd23f8458b0de46f08` | Screens — Nest Hub and Turzx display settings        |
+| 6 | `store/graphics/windows-window-6-devices.png`        | 1920×1080 | 120 321 | `21fc3380d9164ab904d898cd09b27613` | Devices — flat light registry with per-device controls |
+
+Provenance: `store/graphics/windows-shots.md` (release build `f62e1379`, the real LAN hub
+`http://192.168.100.232:3737`, English UI, captured 2026-12-13). Upload all six — 1 required, 4+
+recommended, max 10; the first four are the required/recommended set.
 
 **Store logos** — **VERIFIED** (same page; for an MSI/EXE submission **1:1 box art is required**,
-2:3 poster recommended):
+2:3 poster recommended). All present, 8-bit **RGB, no alpha**, and measured:
 
-| Asset                           | Size                       | Status in this repo                                    |
-| ------------------------------- | -------------------------- | ------------------------------------------------------ |
-| **1:1 box art** (REQUIRED)      | 1080 × 1080 or 2160 × 2160 | **MISSING** — `store/graphics/` has no 1:1 1080 tile   |
-| 1:1 app tile icon (recommended) | 300 × 300                  | `store/graphics/microsoft-logo-300.png`                |
-| 2:3 poster art (recommended)    | 720 × 1080 or 1440 × 2160  | `store/graphics/microsoft-poster-720x1080.{en,ro}.png` |
+| Asset            | Required?       | Size                       | File                                                    | Bytes   | Pixels    |
+| ---------------- | --------------- | -------------------------- | ------------------------------------------------------- | ------- | --------- |
+| 1:1 box art (EN) | **REQUIRED**    | 1080 × 1080 or 2160 × 2160 | `store/graphics/microsoft-boxart-1080.en.png`           | 24 113  | 1080×1080 |
+| 1:1 box art (RO) | **REQUIRED**    | 1080 × 1080                | `store/graphics/microsoft-boxart-1080.ro.png`           | 23 277  | 1080×1080 |
+| 1:1 app tile icon| recommended     | 300 × 300                  | `store/graphics/microsoft-logo-300.png`                 | 2 754   | 300×300   |
+| 2:3 poster (EN)  | recommended     | 720 × 1080 or 1440 × 2160  | `store/graphics/microsoft-poster-720x1080.en.png`       | 31 071  | 720×1080  |
+| 2:3 poster (RO)  | recommended     | 720 × 1080                 | `store/graphics/microsoft-poster-720x1080.ro.png`       | 30 557  | 720×1080  |
 
-> `store/graphics/microsoft-poster-720x1080.*.png` is **2:3**, not the **1:1 box art** Partner Center
-> requires for an EXE submission. The 1:1 (1080×1080) box art is therefore a **gap** to close —
-> rendered from `brand/` via `store/scripts/make-store-graphics.mjs` (the SVGs already exist for the
-> poster; a 1:1 variant must be added to the generator).
+Rendered from `brand/` by `node store/scripts/make-store-graphics.mjs`; never hand-edit the PNGs
+(change the generator and re-run, then re-verify the `IHDR`). Every file above was read back on
+2026-12-14: dimensions and colour type match the table and there is no alpha channel (the Store
+rejects transparency on the box art).
+
+---
+
+### 3.1 Legal / support URLs — which host to submit with (DECISION — owner)
+
+The listing points its privacy / support / website URLs at `https://vatra.dragoscatalin.ro` (the
+intended product domain, `package.urls.*`), which **does not resolve yet** (measured 2026-12-14:
+`curl.exe -I https://vatra.dragoscatalin.ro/privacy` → *curl: (6) Could not resolve host*, exit 6;
+only the zone SOA is returned). The **live** alternative is the demo hub
+`https://vatra-demo-oouyuce4fq-lm.a.run.app`, which answers **200** on `/privacy` and `/legal` today
+and is the host the Google Play + Apple listings already use.
+
+| Option | Host | Resolves today | Cost / risk |
+| ------ | ---- | -------------- | ----------- |
+| A — product domain | `https://vatra.dragoscatalin.ro` | **No** (dead) | "Real" product URL, already in these files — but a **store form rejects a URL that does not resolve**, and a reviewer opening a dead privacy link is a rejection risk. Only submit with it once `docs/runbooks/vatra-product-domain.md` (Path A or B) has the host answering **200**. |
+| B — demo hub | `https://vatra-demo-oouyuce4fq-lm.a.run.app` | **Yes** (200) | Accepted today, but the product is advertised under a throw-away `*.a.run.app` URL and every store must be moved together once the domain is live. |
+
+**Which one to submit with.** If the product domain can be deployed first (one DNS record + a Cloud
+Run mapping — an owner action, ~10 min, runbook above), submit with `vatra.dragoscatalin.ro`: it is
+already the value in these files and it avoids a later bulk move. If the domain cannot be deployed
+before the review window, point **every** store-visible URL at the **live demo hub** for this first
+submission — this listing, `apps/desktop/store/partner-center.json`, the winget locale manifest, and
+(its owner) `apps/android/store/play.json` — then flip them all back together when the domain serves.
+**Do not switch silently**: the two hosts must never drift, which is exactly what the gate below
+catches.
+
+The gate `node scripts/ci/check-legal-urls.mjs` reads the ONE allowed base from
+`src/lib/legal/config.ts` (`DEFAULT_PUBLIC_URL`, currently the demo hub, overridable by
+`VATRA_PUBLIC_URL`). It **exits 1 today** on 14 findings: every URL in the Microsoft files
+(`store/listing/microsoft-store.{en,ro}.json`, `apps/desktop/store/partner-center.json`, the winget
+`Vatra.Vatra.locale.en-US.yaml`) names `vatra.dragoscatalin.ro` while the base is the demo hub. It
+goes green only when the listing and `config.ts` agree — either the product domain serves and
+`DEFAULT_PUBLIC_URL` moves to it, or these files move to the demo hub. Edit both together.
 
 ---
 
@@ -241,6 +333,13 @@ certificate is issued by Partner Center; do not hard-code a rating in the app.
 
 ## 5. Step-by-step (Partner Center UI)
 
+**Console click path (exact):** `partner.microsoft.com` → sign in → **Apps and games** (left rail) →
+**Vatra** → **Submissions** → **Start submission** (the first one; later ones are **Update**). The
+submission opens with a section list down the left; fill them in order — **Properties** → **Age
+ratings** → **Packages** → **Store listings** → **Pricing and availability** → **Submission options**
+— then **Review and submit**. The installer goes under **Packages → Add package → App type: EXE or
+MSI → Package URL**. (The toggle is literally labelled **EXE or MSI**; pick **EXE**.)
+
 1. **Reserve the name.** Partner Center → Apps and games → **New product** → **MSIX or EXE/MSI** →
    reserve **Vatra** (owner action). Copy the assigned product id back into `partner-center.json`.
 2. **Start the submission.** Fill **Properties** from §2 (category, declarations, support info, system
@@ -248,8 +347,8 @@ certificate is issued by Partner Center; do not hard-code a rating in the app.
 3. **Packages.** Add one package: **App type EXE**, paste the **Package URL** (§1), **x64**,
    languages `en-us`+`ro-ro`, **Installer parameters `/S`**; optionally the **return codes** from §2.
 4. **Store listings.** For **each** language (en-us, ro-ro) paste title/short description/description/
-   keywords/what's new from `store/listing/*.json`, upload the screenshots (§3) and the store logos
-   (§3). Upload the 1:1 box art and the screenshots once they exist.
+  keywords/what's new from `store/listing/microsoft-store.{en,ro}.json` (the canonical copy), upload
+  the 6 screenshots and the store logos (box art + poster + tile icon) from §3.
 5. **Pricing and availability.** **Free**, all markets (§2).
 6. **Notes for certification.** Paste `certificationNotes` (§2).
 7. **Submit.** Certification typically re-downloads the installer URL and runs the silent install.
@@ -273,10 +372,25 @@ These cannot be done from the repo and must be done by the owner:
 1. **Reserve the app name "Vatra"** in Partner Center and copy the product id back.
 2. **Code-signing certificate** (`VATRA_SIGN_THUMBPRINT`) — an EXE submission is **not** re-signed by
    the Store, so a CA-issued Authenticode cert (Microsoft Trusted Root Program) is mandatory.
-3. **Publish the versioned installer** at `https://vatra.dragoscatalin.ro/download/windows/Vatra_0.4.0_x64-setup.exe`
-   and paste the URL + its SHA-256 into `package.installerUrl` and the winget manifest.
-4. **Render the marketing assets that are missing:** the **1:1 1080×1080 box art** (required) and the
-   **1366×768+ screenshots** (1 required, 4+ recommended).
+3. **Host the versioned installer** and fill the two placeholders. Upload the built
+   `Vatra_0.4.0_x64-setup.exe` to `https://vatra.dragoscatalin.ro/download/windows/Vatra_0.4.0_x64-setup.exe`
+   (or your chosen host), then:
+
+   ```powershell
+   # dry run (default): prints the real SHA-256 and the files it WOULD write — writes nothing
+   pwsh -NoProfile -File scripts/ops/publish-winget.ps1 `
+     -InstallerPath E:\gh\.wt\vmui\release\apps\desktop\src-tauri\target\release\bundle\nsis\Vatra_0.4.0_x64-setup.exe `
+     -Url "https://vatra.dragoscatalin.ro/download/windows/Vatra_0.4.0_x64-setup.exe"
+   # then add -Apply to write the winget manifests, and:
+   #   winget validate --manifest apps\desktop\store\winget\manifests\v\Vatra\Vatra\0.4.0
+   ```
+
+   `publish-winget.ps1` computes the SHA-256 from the file and **refuses to invent one** (it exits
+   non-zero if the installer or the URL is missing). Paste the same URL into `package.installerUrl`
+   in `apps/desktop/store/partner-center.json`, replacing the `${version}` token.
+4. **Marketing assets — already done.** The 1:1 1080×1080 box art (EN + RO) and the six 1920×1080
+   screenshots are present and measured (§3). Nothing to produce; just upload them in the Store
+   listings step.
 5. **Legal URLs live:** `https://vatra.dragoscatalin.ro/privacy` and `/support` must answer 200, and the
    mailboxes `support@dragoscatalin.ro` + `privacy@dragoscatalin.ro` must exist.
 6. **Accessibility checklist** (§2) before ticking "tested to meet accessibility guidelines".
@@ -292,11 +406,22 @@ These cannot be done from the repo and must be done by the owner:
 node scripts/ops/partner-center-payload.mjs            # validate the submission payload
 node store/scripts/check-limits.mjs                    # copy limits for every listing
 node store/scripts/make-store-graphics.mjs             # (re)render graphics from brand/
+winget validate --manifest apps\desktop\store\winget\manifests\v\Vatra\Vatra\0.4.0   # winget schema
+node scripts/ci/check-legal-urls.mjs                   # one allowed base host across every store file
 ```
 
 The payload generator reads `partner-center.json` + the two Microsoft Store listings and **fails
 loudly** on any missing required field, so `RESULT: PASS` is the go/no-go before opening Partner
 Center.
+
+Current status of each (measured 2026-12-14):
+
+| Gate | Result | Note |
+| ---- | ------ | ---- |
+| `partner-center-payload.mjs` | **exit 0 · PASS** | one warning: `installerUrl` still has the `${version}` token (owner action, §6.3) |
+| `check-limits.mjs` | **exit 0 · PASS** | 8 files, 0 failures |
+| `winget validate` | **exit non-zero** | fails **only** on the two installer tokens still present (`InstallerUrl` / `InstallerSha256`); everything else validates clean — fill them (§6.3) |
+| `check-legal-urls.mjs` | **exit 1 · 14 findings** | the URL-host decision (§3.1): these files name the dead product domain while the base is the demo hub |
 
 ---
 

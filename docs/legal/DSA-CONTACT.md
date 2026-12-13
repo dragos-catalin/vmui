@@ -42,6 +42,7 @@ own services to its household.
 **Furnizor:** Dragos Catalin Vladulescu, dezvoltator persoană fizică, România.
 **Adresă poștală:** nu este publicată încă — proprietarul trebuie să o furnizeze înainte de
 lansarea în magazine (`docs/legal/LAWYER-CHECKLIST.md` › Owner actions).
+**Telefon:** nepublicat (opțional conform DSA, dar magazinele pot cere unul ca date de contact de comerciant).
 
 | Scop                                                                                                   | Contact                   | Limbi           |
 | ------------------------------------------------------------------------------------------------------ | ------------------------- | --------------- |

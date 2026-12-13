@@ -71,6 +71,42 @@ a URL + hash mismatch is reported as `Error-Hash-Mismatch`.
 > manifests currently assume the `vatra.dragoscatalin.ro` host; change it in one
 > place (the script's `-Url` and `apps/desktop/store/winget/manifests/.../Vatra.Vatra.locale.en-US.yaml`).
 
+### 1.1 The 0.4.0 installer already exists (no rebuild needed for this release)
+
+The 0.4.0 release build ran 2026-12-13 in the leased slot `E:\gh\.wt\vmui\release`, so the installer
+is absent from the shared checkout but present there:
+
+```
+E:\gh\.wt\vmui\release\apps\desktop\src-tauri\target\release\bundle\nsis\Vatra_0.4.0_x64-setup.exe
+```
+
+| Fact | Value | How |
+| ---- | ----- | --- |
+| Bytes | `2 354 729` | `Get-Item … .Length`, 2026-12-14 |
+| SHA-256 | `FE022FC9D12CFBEBCA073B0D21025D84109EDDF4BFB45A225AF8D3FB7BA21F3DA` | `Get-FileHash -Algorithm SHA256` |
+
+The two commands that finish the manifest, once the file is hosted at the URL you will submit with:
+
+```powershell
+# 1) dry run — prints the real SHA-256 and the four files it would write, writes nothing
+pwsh -NoProfile -File scripts/ops/publish-winget.ps1 `
+  -InstallerPath E:\gh\.wt\vmui\release\apps\desktop\src-tauri\target\release\bundle\nsis\Vatra_0.4.0_x64-setup.exe `
+  -Url "https://vatra.dragoscatalin.ro/download/windows/Vatra_0.4.0_x64-setup.exe"
+
+# 2) apply — writes Vatra.Vatra.yaml + .installer.yaml + locale.en-US + locale.ro-RO
+pwsh -NoProfile -File scripts/ops/publish-winget.ps1 `
+  -InstallerPath E:\gh\.wt\vmui\release\apps\desktop\src-tauri\target\release\bundle\nsis\Vatra_0.4.0_x64-setup.exe `
+  -Url "https://vatra.dragoscatalin.ro/download/windows/Vatra_0.4.0_x64-setup.exe" -Apply
+```
+
+**Host decision (same one as the Microsoft Store — see
+`microsoft-store-submission.md` §3.1).** `-Url` must serve the **byte-identical** file over HTTPS and
+come **directly** from the publisher (a redirector/vanity URL fails `Validation-Indirect-URL`). The
+product domain `vatra.dragoscatalin.ro` does **not resolve yet** (measured 2026-12-14), so until it
+serves the installer under `/download/windows/`, the manifest cannot be completed. The
+`winget-submission` PR cannot be opened before the URL answers with the exact bytes; keep the two
+tokens in place meanwhile (that is why `winget validate` fails today — it is the ONLY failure).
+
 ## 2. Validate locally (required before submitting)
 
 ```powershell

@@ -37,14 +37,38 @@ curl.exe -s -o NUL -w "demo=%{http_code}`n"  --max-time 20 https://vatra-demo-oo
 
 ## Where the URLs come from (one switch)
 
-The public URL is a **single value**, `VATRA_PUBLIC_URL`, read by `src/lib/legal/config.ts`
-(`legalConfig().publicUrl` → `supportUrl`). The default in code is already
-`DEFAULT_PUBLIC_URL = "https://vatra.dragoscatalin.ro"` (`src/lib/legal/config.ts`).
+The public URL is a **single value**, read by `src/lib/legal/config.ts`: the code default is
+`DEFAULT_PUBLIC_URL = "https://vatra-demo-oouyuce4fq-lm.a.run.app"` (the **demo hub** — VERIFIED
+2026-12-14; it is what the served legal pages point at today), overridden by `VATRA_PUBLIC_URL` when
+set (`legalConfig().publicUrl` → `supportUrl`). The product domain lives in the separate constant
+`PRODUCT_DOMAIN = "https://vatra.dragoscatalin.ro"`, which today is only a reference (it flips
+`publicUrlPlaceholder`), **not** the served base.
 
-- **The switch is `VATRA_PUBLIC_URL`** (the hub env var, `.env.example` "Network"): when set it wins,
-  and the code default (the product domain) is the fallback.
+- **The switch is `VATRA_PUBLIC_URL`** (the hub env var, `.env.example` "Network"): when set it wins
+  over `DEFAULT_PUBLIC_URL`. Neither is the product domain today — no `VATRA_PUBLIC_URL` is set in
+  `.env`, in `.env.example` (commented out) or in the `vatra-demo` Cloud Run env (VERIFIED
+  2026-12-14) — so the deployed pages serve the **demo** host.
 - The store listing files under `store/listing/*.json` are **static** and must be edited together
   once the domain serves (they are not derived from the env var at runtime).
+
+**The gate** `scripts/ci/check-legal-urls.mjs` enforces that every legal/store-visible URL names the
+ONE allowed base (read from this file / the same env var). It exits 1, printing `path:line`, when a
+listing points at a different host — so the two hosts cannot drift again.
+
+---
+
+## What the host must serve (the store-visible paths)
+
+A store accepts the listing only if the host answers **200** on every legal path without an account.
+In the app these are the `(legal)` routes, and `src/proxy.ts` already allows them unauthenticated:
+**`/privacy`**, **`/legal`**, **`/licenses`**, **`/support`**, **`/account/delete`** and
+`/.well-known/security.txt` (VERIFIED in `src/proxy.ts` `PUBLIC_PREFIXES`). There is **no `/terms`
+route** — the terms page is `/legal`. Whichever host terminates the domain (Cloud Run in Path A, or
+`homepi`'s Caddy in Path B) must route the whole vhost to the app — the hub on `127.0.0.1:<port>`
+for Path B — with a real TLS certificate, and must **not** place a gate of its own in front of those
+paths; the app then serves them 200. On the demo hub today `/privacy`, `/legal` and `/account/delete`
+answer 200, but `/support` answers **307 → `/sign-in`**, because the deployed image predates the
+`/support` allowlist commit; a redeploy of the current image makes `/support` 200.
 
 ---
 
@@ -163,27 +187,39 @@ Same as A.3 (`curl.exe -I https://vatra.dragoscatalin.ro/privacy` → 200, Vatra
 
 ---
 
-## Step 3 — switching the code default (conditional)
+## Step 3 — switching the code default + the store URLs (conditional)
 
-`src/lib/legal/config.ts` already defaults to `https://vatra.dragoscatalin.ro`
-(`DEFAULT_PUBLIC_URL`), and `VATRA_PUBLIC_URL` overrides it. **The code was NOT changed in this
-round**, because item 3 of the task is conditional on the DNS already resolving — and it does not
-(re-measure above). No edit is needed anyway: the product domain is already the default and the
-env var already wins.
+`src/lib/legal/config.ts` defaults to the **demo hub**, not the product domain (VERIFIED 2026-12-14),
+and `VATRA_PUBLIC_URL` overrides it. **Nothing was switched in this round**, because the product
+domain does not resolve (re-measure above) — so the demo URLs are left in place.
+
+The single command that does the DNS mapping **and** moves the static base URLs together is
+`scripts/ops/map-vatra-domain.ps1`; its **step 4** rewrites the demo host to the product domain in
+every owned static file (dry-run by default, `-Apply` to write):
+
+- `src/lib/legal/config.ts` — `DEFAULT_PUBLIC_URL`
+- `store/listing/google-play.{en,ro}.json` — `privacyPolicyUrl`, `supportUrl`, `dataDeletionUrl`,
+  `dataDeletionRequest`, `marketingUrl`
+- `store/listing/apple-appstore.*`, `store/listing/apple-macos.*` — `privacyPolicyUrl`,
+  `supportUrl`, `accountDeletionUrl`
+
+It does **not** edit `apps/android/store/play.json` (another agent owns it): that file still carries
+the **demo** host (`website` line 8, `privacyPolicyUrl` line 11, `webUrl` line 87) and must be
+switched by its owner — report, do not edit.
 
 Once the domain serves (A.3 / B.3 green), do these **together, one value**:
 
-1. Set `VATRA_PUBLIC_URL=https://vatra.dragoscatalin.ro` on the hub / demo service (it is the
-   switch — `.env.example`, "Network").
-2. Move the store listing base URLs off the demo hub (they are static files):
-   - `store/listing/google-play.{en,ro}.json` → replace `https://vatra-demo-oouyuce4fq-lm.a.run.app`
-     with `https://vatra.dragoscatalin.ro` in `privacyPolicyUrl`, `supportUrl`, `dataDeletionUrl`,
-     `dataDeletionRequest`, `marketingUrl`; delete the `TODO(owner)` "switch the legal URLs" line.
-   - `store/listing/apple-appstore.*`, `apple-macos.*`, `microsoft-store.*`,
-     `apps/android/store/play.json`, `apps/desktop/store/partner-center.json` already use the
-     product domain — leave them.
-   - Re-run the copy gate `node store/scripts/check-limits.mjs` (URLs are ≤ limits).
-3. Re-enter the URLs in each store console (the static JSON is the source you paste from).
+1. `pwsh -NoProfile -File scripts/ops/map-vatra-domain.ps1 -Apply` — creates the mapping and rewrites
+  the static files above.
+2. Set `VATRA_PUBLIC_URL=https://vatra.dragoscatalin.ro` on the hub / demo service (the runtime
+  switch — `.env.example`, "Network"). The script already rewrote `DEFAULT_PUBLIC_URL`, so a hub
+  with no env var also serves the product domain.
+3. `apps/android/store/play.json` (owner) → replace the three demo-hub URLs (lines 8, 11, 87).
+4. Tidy the prose that still calls the demo hub the host: this file, `store/README.md` ("Interim
+  host"), `docs/legal/LAWYER-CHECKLIST.md`, `docs/runbooks/appstore-connect-submission.md`.
+5. Re-run `node store/scripts/check-limits.mjs` **and** `node scripts/ci/check-legal-urls.mjs`
+  (both must exit 0).
+6. Re-enter the URLs in each store console (the static JSON is the source you paste from).
 
 ---
 

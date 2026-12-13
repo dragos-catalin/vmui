@@ -84,6 +84,41 @@ when it is unblocked.
 The form-factor block is **informational only**: it never changes the exit code. Exit stays **1**
 only when a legal URL cannot be reached at all, exactly as described above.
 
+## Form-factor assets (offline — no network)
+
+The same run also proves, from files alone, that the **graphics each form factor's listing needs
+exist in the repo and are usable**. It reads the assets declared in
+[`apps/android/store/form-factors.json`](../../apps/android/store/form-factors.json) — the free-text
+`screenshots` string for `tv` (e.g. `store/graphics/androidtv-{…}.png + store/graphics/tv-banner-1280x720.{en,ro}.png`),
+or a `screenshots`/`graphics` array/object — and, for a factor with no declaration, falls back to the
+convention glob (`store/graphics/phone-*.png`, `…/wear-*.png`, `…/androidtv-*.png` +
+`…/tv-banner-1280x720.*.png`). For every file it reads the PNG `IHDR` (no image library) and checks
+Play's rule for that slot, plus MD5 uniqueness within a group:
+
+| Group                          | Rule                                                     |
+| ------------------------------ | -------------------------------------------------------- |
+| phone / Wear screenshots       | square **or** 16:9, every side 320–3840 px                |
+| Android TV screenshots         | landscape 16:9, **≥ 1366×768**                            |
+| Android TV banner              | **exactly** 1280×720                                      |
+
+```powershell
+node scripts/ops/watch-vatra-submissions.mjs        # the block prints after "Form factors"
+pnpm store:status                                    # same thing
+node scripts/ops/watch-vatra-submissions.mjs --json  # the same data as the formFactorAssets key
+```
+
+The block prints one line per factor, `<id>: <ok>/<max(found, need)> <kind> [ + … ] <verdict>`, and
+each bad file on a line of its own with its reason. The verdicts mean:
+
+- **`OK`** — every required graphic is present, correctly sized and unique.
+- **`missing`** — a group has fewer files than the listing requires (none at all, or short of the
+  minimum); the parenthetical names the pattern that found nothing.
+- **`invalid`** — files were found but at least one fails a rule (wrong dimensions, a duplicate, or
+  not a PNG); each offender is listed with its exact reason.
+
+This block is **informational only**, like the form-factor summary above: a `missing`/`invalid`
+asset **never** changes the exit code.
+
 ## What it CANNOT see (needs the signed-in console)
 
 The review/approval queue is behind authentication and has **no public API without credentials**:

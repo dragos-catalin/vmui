@@ -90,6 +90,10 @@ constraint for the Romanian list (diacritics `ă â î ș ț` are 2 bytes each).
 > `CURRENT_PROJECT_VERSION: 1`; the brief said iOS is 0.4.0. The version you type into ASC must equal
 > the built app’s `CFBundleShortVersionString`. Decide the number and set it in `project.yml` before
 > archiving.
+> **iOS version — verified 2026-12-14.** `apps/ios/project.yml` sets `MARKETING_VERSION: "0.4.0"` /
+> `CURRENT_PROJECT_VERSION: "1"` (lines 19–20); the earlier note that it was still `0.1.0` is stale.
+> The version typed into ASC must equal the built app’s `CFBundleShortVersionString` (**0.4.0**) —
+> it now matches the Tauri macOS version, so both records ship as **0.4.0**.
 
 ### 2.3 In-app **account deletion** (App Review 5.1.1(v))
 
@@ -312,13 +316,38 @@ smoke test, not a submission artifact.
 
 ## 9. After the app record exists
 
-> **This section cannot run end-to-end today.** `GET /v1/apps?filter[bundleId]=ro.vatra.app` returns
-> `total: 0` — the app record does not exist yet (the owner is creating it). **Do not run `--apply`
-> until the record exists.**
+> **Re-verified 2026-12-14 — no record exists yet.** Through the shared helper the key authenticates
+> (`node ~/.copilot/bin/apple-asc.mjs whoami` → HTTP 200, team `S6D533QSV2`) and both lookups return
+> `meta.paging.total: 0`:
 >
-> **The app record itself is a web-UI-only step.** Apple exposes **no API endpoint** for creating an
-> app record, so it must be created by hand in App Store Connect (**Apps → + → New App**, choosing the
-> Bundle ID `ro.vatra.app`). Everything below assumes that record now exists.
+> - `GET /v1/apps?filter[bundleId]=ro.vatra.app` → **total 0**
+> - `GET /v1/apps?filter[bundleId]=ro.vatra.desktop` → **total 0**
+>
+> Neither bundle id is among the account’s 13 existing apps. **Do not run `--apply` until a record
+> exists** — the push exits 1 with the verbatim message in §9.3.
+>
+> **Creating the app record is a web-UI-only step.** Apple exposes **no API endpoint** for it, so it
+> must be created by hand in App Store Connect. The record(s) do **not** exist yet.
+
+### 9.0 Owner checklist — create the record(s) (console, one per bundle id)
+
+Do this once per record (iOS and macOS are **two** records — §1). Repeat steps 1–8 for the macOS row.
+
+1. Sign in at <https://appstoreconnect.apple.com> as **Account Holder** and accept any pending
+  agreements (Business → Agreements, Tax, and Banking) — a record cannot be created until they are
+  active.
+2. **My Apps → ＋ → New App.**
+3. **Platforms**: tick **iOS** (the iOS record also carries iPadOS + watchOS). For the second record
+  tick **macOS**.
+4. **Name**: `Vatra` (≤ 30 chars; if already taken, use `Vatra — Home` and fix the name in step 8).
+5. **Primary Language**: `English (U.S.)`.
+6. **Bundle ID**: select `ro.vatra.app` (iOS) / `ro.vatra.desktop` (macOS) from the dropdown — it
+  appears only after the bundle id exists in Certificates, Identifiers & Profiles (owner-gated, §7).
+7. **SKU**: `vatra-ios` (iOS) / `vatra-macos` (macOS). Any unique private string works.
+8. **User Access**: leave **Full Access**, then **Create**.
+9. Back in the repo: re-run the dry-run (`§9.1`), confirm it reads clean, then `--apply` per record.
+
+Only after step 8 does the record exist, and the API can then fill the listing copy (§9.2).
 
 Once the record exists, the local listing JSONs are pushed into App Store Connect with
 `scripts/ops/apple-push-metadata.mjs`. It **spawns the shared JWT transport**
@@ -371,6 +400,29 @@ Notes that matter:
   (Read path verified 2026-12-13: `/v1/appCategories` returns 57 entries including `LIFESTYLE` and
   `UTILITIES`.)
 
+### 9.2.1 The exact values it writes (measured from `store/listing/`, 2026-12-14)
+
+Two records × two locales = four listing files. The push writes the **same field shape** for both
+surfaces; only the copy differs. `meta.bundleId` selects the file, `meta.locale` the locale.
+
+| Push field (ASC object)                        | iOS `ro.vatra.app` (en-US / `ro`)               | macOS `ro.vatra.desktop` (en-US / `ro`)       | Source key                          |
+| ---------------------------------------------- | ----------------------------------------------- | --------------------------------------------- | ----------------------------------- |
+| `name` (appInfoLocalization)                   | `Vatra`                                         | `Vatra`                                       | `name`                              |
+| `subtitle` (appInfoLocalization)               | `Home & machines` / `Casă și mașini`            | `Home & machines` / `Casă și mașini`          | `subtitle`                          |
+| `privacyPolicyUrl` (appInfoLocalization)       | `…/privacy`                                     | `…/privacy`                                   | `urls.privacyPolicyUrl`             |
+| `primaryCategory` + `secondaryCategory` (appInfos, one write) | `LIFESTYLE` + `UTILITIES`        | `UTILITIES` + `LIFESTYLE`                     | `availability.category` / `.secondaryCategory` |
+| `description` (appStoreVersionLocalization)    | 1541 / 1705 chars                               | 1284 / 1384 chars                             | `description`                       |
+| `keywords` (appStoreVersionLocalization)       | 89 / 95 bytes                                   | 96 / 91 bytes                                 | `keywords`                          |
+| `supportUrl` (appStoreVersionLocalization)     | `…/legal`                                       | `…/legal`                                     | `urls.supportUrl`                   |
+| `promotionalText` (appStoreVersionLocalization)| 128 / 113 chars                                 | 124 / 107 chars                               | `promotionalText`                   |
+| `marketingUrl`                                 | **omitted** (`null`)                            | **omitted** (`null`)                          | `urls.marketingUrl`                 |
+
+The push writes **9 fields** (`marketingUrl` deliberately omitted). Apple-required of those: `name`,
+`subtitle`, `description`, `keywords`, `supportUrl`, `privacyPolicyUrl`. **Not** covered by the push
+(console-only): the app icon, screenshots, age rating, App Privacy answers and pricing/availability
+(§9.4, §9.5). Field lengths are gated by `scripts/ops/apple-submission-payload.mjs` (§3.1) — currently
+**PASS** for all 4 listings.
+
 ### 9.3 Verify each push with a GET
 
 The push is done in three independent objects; confirm each one by reading it back through the same
@@ -402,10 +454,42 @@ web-console step, because there is no API (or it is IARC/legal-gated):
 | **App Privacy answers**                       | The privacy questionnaire (data-collection declarations) is console-only.                                                              |
 | **Pricing** and **Availability**              | Territory pricing / availability are set in the console (no push here).                                                                |
 | **Screenshots** (iPhone / iPad / Watch / Mac) | Require the Simulator or real devices on a Mac with Metal — impossible on this Windows host (§7).                                      |
+| **App icon** (1024 × 1024)                    | Console upload; the source is `store/graphics/apple-icon-1024.png` (§9.5).                                                             |
 | **"What's New"** per version                  | Build/version-specific; not part of the listing JSONs.                                                                                 |
 | **Encryption / export-compliance**            | Answered per build (`ITSAppUsesNonExemptEncryption = NO`), confirmed in the console (§6).                                              |
 | **TestFlight + App Review submission**        | Build upload + submission are console/Xcode steps (§5, §6).                                                                            |
 
-> **Do not run `--apply` today.** The app record does not exist yet; the only safe invocation now is
-> `node scripts/ops/apple-push-metadata.mjs --dry-run`, which prints the no-record message above and
-> sends nothing.
+### 9.5 App icon + screenshots (console uploads — the push does NOT set these)
+
+The push writes **copy only**. The app icon and every screenshot are uploaded by hand in the console.
+
+**App icon (required).** `store/graphics/apple-icon-1024.png` — measured **1024 × 1024** PNG (Apple’s
+exact App Store icon requirement; no alpha channel). Upload it under the iOS record’s **App Store →
+App Icon**. The macOS record takes no separate 1024 icon (its icon comes from the built `.app`).
+
+**Screenshots (required).** No accepted Apple screenshots exist in the repo. `store/graphics/` holds
+only Android / TV / Windows / Wear art — `wear-*` are **480 × 480** (and owned by another agent; a
+watch-app preview, **not** an accepted Apple Watch screenshot size), `androidtv-*` / `windows-*` /
+`play-*` / `microsoft-*` belong to other stores. **None matches an accepted Apple size**, so every
+required Apple screenshot size is still missing:
+
+| Class                     | Accepted sizes (Apple, §4)                                            | On disk                                   | Status      |
+| ------------------------- | --------------------------------------------------------------------- | ----------------------------------------- | ----------- |
+| iPhone (Dynamic Island)   | 1398 × 2034 · 2007 × 2853                                             | none                                      | **MISSING** |
+| iPhone 6.9″ / 6.5″        | 1260 × 2736 · 1290 × 2796 · 1320 × 2868                               | none                                      | **MISSING** |
+| iPad 13″                  | 2064 × 2752 · 2048 × 2732                                             | none                                      | **MISSING** |
+| Apple Watch               | 422 × 514 · 410 × 502 · 416 × 496 · 396 × 484 · 368 × 448 · 312 × 390 | `wear-*` are 480 × 480 (not accepted)     | **MISSING** |
+| Mac                       | 1280 × 800 · 1440 × 900 · 2560 × 1600 · 2880 × 1800                   | none                                      | **MISSING** |
+
+**Blocker (VERIFIED 2026-12-14).** iPhone / iPad / Watch screenshots are produced only by the iOS
+Simulator or real devices; Mac screenshots only by a Mac. This host is Windows, and the one available
+mac (`vmui-mac`) has **no Metal** (§7). **What would unblock it:** an Apple-silicon build host (a
+GitHub `macos-26` runner or a Scaleway Mac mini) to run the Simulator, or real iPhone / iPad / Watch
+hardware. Screenshots must show the app **in use** (Guideline 2.3.3), not mockups.
+
+----
+
+> **Do not run `--apply` today (re-verified 2026-12-14).** No record exists for either bundle id. The
+> only safe invocation now is `node scripts/ops/apple-push-metadata.mjs --dry-run`, which prints the
+> no-record message above and sends nothing. Once the owner creates the record(s) (§9.0), re-run the
+> dry-run — it must read clean — then `--apply` per record (§9.1).

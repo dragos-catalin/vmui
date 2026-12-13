@@ -1,7 +1,8 @@
 # Lawyer checklist — Vatra (P11-01)
 
 > **DRAFT — for lawyer review, not legal advice.** Prepared 2026-11-07; factual gaps closed
-> 2026-12-13 (see "Closed 2026-12-13" below). Documents in this folder: PRIVACY-APPS.md,
+> 2026-12-13 and re-verified by an agent pass 2026-12-14 (see the two "Closed" sections below).
+> Documents in this folder: PRIVACY-APPS.md,
 > PRIVACY-CLOUD.md, TERMS-CLOUD-DRAFT.md, DSA-CONTACT.md, AI-DISCLOSURE.md, license-policy.md;
 > hub pages `/privacy`, `/legal`, `/licenses`, `/support`, `/account/delete`; repo `SECURITY.md`,
 > `public/.well-known/security.txt`, `LICENSE` (AGPL-3.0), `NOTICE.md`.
@@ -78,3 +79,93 @@ Replaced with the value that is true today, discovered from the repo:
   the legal texts match the 2026-12-13 Play submission.
 - **Retention:** audit log 30 days (`src/lib/audit-retention.ts`), sessions 30 days
   (`src/lib/auth.ts` `SESSION_DAYS`) — the numbers stated are the code's.
+
+## Closed 2026-12-14 (agent pass — drafting, verification, URL/page proofs)
+
+Not legal advice. This pass only did work that is drafting, making two documents agree, filling a
+verifiable fact, or proving a page/URL works. Every legal interpretation or sign-off is still in
+**Lawyer questions** (L1–L16) and is untouched.
+
+### A1–A8 classification
+
+No A-item needs a lawyer; most need the owner because the value does not exist yet. The honest split:
+
+| #   | Owner action                                     | Classification                    | What is true today / what remains                                                                                                                                  |
+| --- | ------------------------------------------------ | --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| A1  | postal address (+ optional phone)                | **OWNER-ONLY** (unknown fact)     | No value exists to fill. Already a visible placeholder on `/legal` and named once in every doc; do NOT invent one.                                                   |
+| A2  | deploy `vatra.dragoscatalin.ro`, move base URLs  | **OWNER-ONLY** (deploy)           | Domain is dead (**NXDOMAIN**, measured 2026-12-14). Legal URLs correctly stay on the demo hub; no doc claims it is live (re-checked).                               |
+| A3  | set Cloud Logging retention to 30 days           | **OWNER-ONLY** (console)          | Docs already state 30 days; only the `dragos-devcloud` log-bucket value remains.                                                                                    |
+| A4  | confirm the public source repository name        | **AGENT-VERIFIED** (part)         | `github.com/dragos-catalin/vmui` agrees in `config.ts`, `license-policy.md`, `security.txt` `Policy` and `NOTICE`. Making it *reachable* (public) is OWNER — AGPL §13. |
+| A5  | renew `security.txt` `Expires`                   | **OWNER-ONLY** (yearly)           | Current value `2027-11-07T00:00:00.000Z` is valid today; only a calendar reminder remains.                                                                          |
+| A6  | version/commit for `/licenses`                   | **AGENT-PARTIAL**                 | `VATRA_VERSION` is wired (`next.config.ts` reads `package.json`); `VATRA_COMMIT` is **read but set nowhere** (`config.ts:72`), so the page shows "not recorded". One-line build-config fix remains (outside this pass's file set). |
+| A7  | provision the mailboxes                          | **OWNER-ONLY** (mail hosting)     | Values are fixed and consistent across pages, docs and listings; inbound delivery is not verifiable from the repo.                                                  |
+| A8  | store-account items                              | **OUT OF SCOPE**                  | Not a legal-document gap (Play/App Store accounts, keystores, Authenticode cert).                                                                                   |
+
+### Page probes — demo hub `https://vatra-demo-oouyuce4fq-lm.a.run.app` (VERIFIED 2026-12-14)
+
+| Route                     | Status | Note                                                                                     |
+| ------------------------- | ------ | ---------------------------------------------------------------------------------------- |
+| `/privacy`                | 200    | store privacy-policy URL                                                                 |
+| `/legal`                  | 200    | DSA contact page                                                                         |
+| `/licenses`               | 200    |                                                                                          |
+| `/account/delete`         | 200    | store account-deletion URL                                                               |
+| `/.well-known/security.txt`| 200   | RFC 9116                                                                                 |
+| `/support`                | 307    | **live hub predates the allow-list entry** → redirects to `/sign-in`. The repo (`src/proxy.ts`) already allows `/support`; the next demo-hub deploy serves it. |
+| `/terms`                  | 307    | **no such page** (redirects to `/sign-in` because it is not public) — consistent with `docs/runbooks/vatra-product-domain.md`. |
+| `/`                       | 307    | app shell requires a session (expected)                                                   |
+
+**Proxy allow-list verdict (VERIFIED):** `PUBLIC_PREFIXES` in `src/proxy.ts` covers exactly the
+store-visible legal paths — `/privacy`, `/legal`, `/licenses`, `/support`, `/account/delete` and
+`/.well-known/security.txt` — so a fresh build serves all of them without a session.
+
+### EN/RO parity (VERIFIED)
+
+`node .copilot-tmp/parity.mjs` (flattens both files): `messages/legal/en.json` **151 keys** =
+`messages/legal/ro.json` **151 keys**, **0** keys only in one locale, **0** shape mismatches
+(`PARITY: OK`). No user-visible legal string is hard-coded: the `(legal)` pages and
+`legal-bits.tsx` / `delete-account-card.tsx` render only `t()` / `getTranslations()` values.
+
+### Legal/store URL gate — **FAILS** (VERIFIED)
+
+`node scripts/ci/check-legal-urls.mjs` → exit **1**, **14 findings**. The allowed base
+(`DEFAULT_PUBLIC_URL` = the demo hub) disagrees with the host named by:
+
+- `store/listing/microsoft-store.en.json` + `.ro.json` (privacy / support / marketing)
+- `apps/desktop/store/partner-center.json` (privacy / support / website / installer)
+- `apps/desktop/store/winget/manifests/v/Vatra/Vatra/0.4.0/Vatra.Vatra.locale.en-US.yaml` (Publisher / Support / Privacy / Package)
+
+All name the **un-deployed** product domain `vatra.dragoscatalin.ro`. These files are **another
+agent's** (read-only here) — reported, not edited. Fix: switch them together
+(`scripts/ops/map-vatra-domain.ps1`) or deploy the domain; do not edit one listing.
+
+### Contradictions found (all outside this pass's file set — reported, not edited)
+
+1. **Google Play Data safety disagrees with itself.** `apps/android/store/play.json` declares
+   location (approximate + precise) and `deviceOrOtherIDs` as **collected: true**; the mirror
+   `store/listing/google-play.en.json` declares the same rows **collected: false** (with
+   `deviceOrOtherIDs.shared: true`). Play treats "shared" as a subset of "collected", so the mirror
+   is the likely-wrong side. Owner to reconcile; `play.json` is the declared source of truth.
+2. **App disclosure string still promises background location.** `apps/android/app/src/main/res/values/strings.xml`
+   (and `apps/ios/Shared/Localizable.xcstrings`) say the app "uses your location **in the background,
+   even when the app is closed**", while the manifest ships **no** `ACCESS_BACKGROUND_LOCATION` and
+   `PRIVACY-APPS.md` §3 / `play.json` say foreground-only. The privacy docs, not the strings, match
+   the code. Owner to correct the strings (or re-introduce the permission — a lawyer/product call).
+
+**Android privacy facts re-verified against the code:** `AndroidManifest.xml` requests CAMERA,
+POST_NOTIFICATIONS, USE_FULL_SCREEN_INTENT, NFC, ACCESS_COARSE/FINE_LOCATION — **no**
+`ACCESS_BACKGROUND_LOCATION`; `PRIVACY-APPS.md` §3 states exactly this.
+
+### Edits made in this pass
+
+- `PRIVACY-APPS.md` — corrected the stale "fillable `[brackets]`" header line (none remain); mirrored
+  the EN transfer-mechanism lawyer note (EU-US DPF certified, pending appeal C-703/25 P) into the RO
+  section so the two halves of the policy agree.
+- `DSA-CONTACT.md` — added the "Telefon" line to the RO half (the EN half already had it).
+- `store/README.md` — added a "Current state (2026-12-14)" note: the served base is the demo hub, the
+  MS/winget files name the dead product domain, and the gate fails on them.
+
+### Still open for a lawyer (unchanged, exact questions in "Lawyer questions")
+
+L1–L16. The most store-submission-critical: **L11** (is a web `/account/delete` URL — no in-app
+delete button — acceptable for Play's in-app deletion path and Apple 5.1.1(v)?) and **L2** (CRA
+product class). Neither is answerable by an agent.

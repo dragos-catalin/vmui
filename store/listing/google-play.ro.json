@@ -22,7 +22,7 @@
   "shortDescription": "Controlează-ți casa de pe telefon, ceas și TV.",
   "fullDescription": "Vatra este telecomanda pentru propriul tău hub Vatra — un calculator din casa ta (un Raspberry Pi, un mini PC sau add-on-ul Home Assistant). Totul rămâne privat și local: hubul, nu aplicația, păstrează datele gospodăriei.\n\nAsociezi o singură dată și casa e în buzunar\n• Scanezi codul QR afișat de hub, introduci codul din 4 cifre sau te autentifici cu contul hubului.\n• Tokenul de asociere este păstrat în depozitul securizat al telefonului; aplicația nu citește nimic altceva.\n\nControl\n• Lumini, camere și scene — aprinzi o cameră, rulezi o scenă, anulezi ultima schimbare.\n• Notificările casei cu butoanele de acțiune trimise de hub: răspunzi la ușă, deschizi poarta, oprești o alertă.\n• Citești și scrii etichete cu acțiuni ale casei prin NFC (opțional).\n\nFăcută pentru fiecare ecran pe care îl ai\n• Telefon: widget pe ecranul principal și o placă în Setările rapide.\n• Wear OS: o placă pe ceas și complicații pentru apă și lumini, asociate prin cod de aprobare.\n• Google TV: un aspect leanback potrivit pentru canapea.\n\nAjungi acasă, pleci de acasă\n• Prezență opțională: aplicația calculează „acasă” sau „plecat” pe dispozitiv și trimite doar acel cuvânt hubului tău — niciodată poziția ta. Se poate retrage oricând din setările sistemului.\n\nConfidențialitatea ta\n• Fără reclame, fără SDK de analiză, fără serviciu de raportare a erorilor. Nu vindem și nu partajăm datele tale personale.\n• Datele ajung pe hubul tău; Apple și Google sunt folosite doar pentru livrarea notificărilor.\n• Română și engleză, temă luminoasă și întunecată.\n\nNecesită un hub Vatra în rețeaua ta sau accesibil prin internet. Software-ul hubului (Linux) este gratuit și open source (AGPL-3.0).",
   "dataSafety": {
-    "$comment": "Schelet pentru Play Console > Data safety. Confirmă fiecare rând în consolă înainte de trimitere; varianta corectă implicită este „nu se colectează” oriunde datele nu ajung la noi (dezvoltatorul).",
+    "$comment": "Schelet pentru Play Console > Data safety. Confirmă fiecare rând în consolă înainte de trimitere. „Colectat” urmează definiția Play (date transmise în afara dispozitivului) și se citește împotriva AndroidManifest.xml și docs/legal/PRIVACY-APPS.md. Hubul Vatra este serverul propriu al utilizatorului, dar Play nu are o excepție pentru server propriu, deci datele trimise către hub se declară colectate și se explică. Reconciliat cu sursa de adevăr apps/android/store/play.json.",
     "overview": {
       "collectsData": true,
       "sharesData": true,
@@ -36,29 +36,29 @@
       {
         "category": "Locație",
         "type": "Locație aproximativă",
-        "collected": false,
+        "collected": true,
         "shared": false,
         "optional": true,
         "purposes": ["Funcționarea aplicației"],
-        "note": "Prezență opțională. Doar cuvântul „acasă”/„plecat” părăsește telefonul; e calculat pe dispozitiv și trimis hubului propriu. Nu se trimit coordonate nicăieri."
+        "note": "Prezență opțională: opt-in, cu o notificare vizibilă. Doar valoarea derivată „acasă”/„plecat” părăsește telefonul și ajunge la hubul propriu; poziția brută se calculează pe dispozitiv și nu este trimisă. Declarat colectat pentru că Play nu are o excepție pentru server propriu, chiar dacă datele merg doar la hubul utilizatorului (se potrivește cu apps/android/store/play.json)."
       },
       {
         "category": "Locație",
         "type": "Locație precisă",
-        "collected": false,
+        "collected": true,
         "shared": false,
         "optional": true,
         "purposes": ["Funcționarea aplicației"],
-        "note": "v1 declară doar ACCESS_FINE_LOCATION (împreună cu permisiunea aproximativă) pentru verificarea opțională „acasă”/„plecat” calculată pe dispozitiv, citită cât timp aplicația e folosită. ACCESS_BACKGROUND_LOCATION a fost eliminată pe 2026-12-13 (decizia owner-ului), iar întrebarea din Play despre locația în fundal are răspunsul Nu. Poziția precisă nu părăsește dispozitivul."
+        "note": "ACCESS_FINE_LOCATION este cerut împreună cu permisiunea aproximativă pentru același geofence calculat pe dispozitiv; poziția precisă nu părăsește dispozitivul. ACCESS_BACKGROUND_LOCATION a fost eliminată pe 2026-12-13 (decizia owner-ului), deci locația e citită doar cât timp aplicația e în uz, iar întrebarea din Play despre locația în fundal are răspunsul Nu. Declarat colectat pentru a se potrivi cu apps/android/store/play.json."
       },
       {
         "category": "Identificatori de dispozitiv sau alți identificatori",
         "type": "Token de notificare (endpoint FCM / UnifiedPush)",
-        "collected": false,
+        "collected": true,
         "shared": true,
         "optional": false,
         "purposes": ["Funcționarea aplicației"],
-        "note": "Partajat cu Google (Firebase Cloud Messaging) sau cu distribuitorul UnifiedPush ales de utilizator, pentru a livra notificările trimise de hubul propriu."
+        "note": "Token de notificare (tokenul FCM pe varianta play, sau endpointul UnifiedPush pe varianta foss). Partajat cu Google (Firebase Cloud Messaging) sau cu distribuitorul UnifiedPush ales de utilizator doar pentru a livra notificările trimise de hubul propriu; trimis și hubului propriu; nu se citește niciun ID de publicitate. shared:true înseamnă că Play îl consideră colectat (se potrivește cu apps/android/store/play.json)."
       },
       {
         "category": "Activitate în aplicație",

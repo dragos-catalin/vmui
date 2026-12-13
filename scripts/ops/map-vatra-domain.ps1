@@ -151,6 +151,41 @@ if ($dry) {
 }
 
 Write-Host ''
+Write-Step '4. Switch the static store / legal base URLs (demo host -> product domain)'
+# The mapping above makes the domain reach the service; these static files still carry the DEMO
+# host and must move together, or a store keeps a dead URL. Idempotent: a file already on the
+# product host is left alone. The files owned elsewhere (apps/android/store/play.json) are only
+# NAMED, never edited here.
+$DemoHost = 'https://vatra-demo-oouyuce4fq-lm.a.run.app'
+$TargetBase = "https://$Domain"
+$SwitchFiles = @(
+  'src/lib/legal/config.ts',            # DEFAULT_PUBLIC_URL (the served legal pages' base)
+  'store/listing/google-play.en.json',
+  'store/listing/google-play.ro.json',
+  'store/listing/apple-appstore.en.json',
+  'store/listing/apple-appstore.ro.json',
+  'store/listing/apple-macos.en.json',
+  'store/listing/apple-macos.ro.json'
+)
+$RepoRoot = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path
+foreach ($rel in $SwitchFiles) {
+  $p = Join-Path $RepoRoot $rel
+  if (-not (Test-Path -LiteralPath $p)) { Write-Note "missing (skipped): $rel"; continue }
+  $txt = Get-Content -Raw -LiteralPath $p
+  if ($txt -notmatch [regex]::Escape($DemoHost)) { Write-Note "already on the product host: $rel"; continue }
+  if ($dry) {
+    Write-Note "dry run: would rewrite $rel ($DemoHost -> $TargetBase)"
+  } elseif ($PSCmdlet.ShouldProcess($rel, "replace $DemoHost -> $TargetBase")) {
+    Set-Content -LiteralPath $p -Value ($txt.Replace($DemoHost, $TargetBase)) -NoNewline -Encoding utf8
+    Write-Ok "rewrote $rel"
+  }
+}
+Write-Note 'Already on the product host (leave): store/listing/microsoft-store.*, apps/desktop/store/partner-center.json, apps/desktop/store/winget/*.'
+Write-Note 'Still on the demo host but NOT edited here (owned by another agent — report only): apps/android/store/play.json.'
+Write-Note 'After switching, tidy the prose that still calls the demo hub the host: src/lib/legal/config.ts header comment, store/README.md ("Interim host"), docs/legal/LAWYER-CHECKLIST.md, docs/runbooks/*.'
+Write-Note 'Then run the gate: node scripts/ci/check-legal-urls.mjs  (expect exit 0).'
+
+Write-Host ''
 Write-Step 'Next (owner, DNS write)'
 Write-Note "Add the record above in the Brivio DNS console for zone dragoscatalin.ro."
 Write-Note "Then verify: curl.exe -I https://$Domain/privacy  (expect HTTP/2 200 and the Vatra page)."

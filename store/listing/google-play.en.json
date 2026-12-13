@@ -22,7 +22,7 @@
   "shortDescription": "Control your home from your phone, watch and TV.",
   "fullDescription": "Vatra is the remote control for your own Vatra hub — a computer in your home (a Raspberry Pi, a mini PC or the Home Assistant add-on). Everything stays private and local-first: the hub, not the app, holds your household's data.\n\nPair once and your home is in your pocket\n• Scan the QR code your hub shows, type the 4-digit code, or sign in with your hub account.\n• The pairing token is kept in the phone's secure keystore; the app reads nothing else.\n\nControl\n• Lights, rooms and scenes — switch a room, run a scene, undo the last change.\n• Your house notifications with the action buttons the hub sent: answer the door, open the gate, silence an alert.\n• Read and write house-action stickers with NFC (optional).\n\nBuilt for every screen you own\n• Phone: home-screen widget and a Quick Settings tile.\n• Wear OS: a watch tile and complications for water and lights, paired by approval code.\n• Google TV: a leanback layout sized for the couch.\n\nArrive home, leave home\n• Optional presence: the app computes \"home\" or \"away\" on the device and sends only that word to your hub — never your position. Revocable in the system settings at any time.\n\nYour privacy\n• No advertising, no analytics SDK, no crash-reporting service. We never sell or share your personal data.\n• Data goes to your own hub; Apple and Google are used only to deliver notifications.\n• Romanian and English, light and dark theme.\n\nRequires a Vatra hub on your network or reachable over the internet. The Linux hub software is free and open source (AGPL-3.0).",
   "dataSafety": {
-    "$comment": "Skeleton for Play Console > Data safety. Confirm each row in the console before submitting; the honest default is 'not collected' wherever data never reaches us (the developer).",
+    "$comment": "Skeleton for Play Console > Data safety. Confirm each row in the console before submitting. 'Collected' follows Play's definition (data transmitted off the device) and is read against AndroidManifest.xml and docs/legal/PRIVACY-APPS.md. The Vatra hub is the user's own server, but Play has no 'self-hosted' exemption, so data sent to the hub is declared collected and explained. Reconciled with the source of truth apps/android/store/play.json.",
     "overview": {
       "collectsData": true,
       "sharesData": true,
@@ -36,29 +36,29 @@
       {
         "category": "Location",
         "type": "Approximate location",
-        "collected": false,
+        "collected": true,
         "shared": false,
         "optional": true,
         "purposes": ["App functionality"],
-        "note": "Optional presence. Only the word 'home'/'away' leaves the phone; it is computed on the device and sent to the user's own hub. No coordinates are sent anywhere."
+        "note": "Optional presence: opt-in, behind a prominent disclosure. Only the derived 'home'/'away' boolean leaves the phone and it goes to the user's own hub; the raw position is computed on-device and never sent. Declared collected because Play has no self-hosted exemption for data sent to the user's own server (matches apps/android/store/play.json)."
       },
       {
         "category": "Location",
         "type": "Precise location",
-        "collected": false,
+        "collected": true,
         "shared": false,
         "optional": true,
         "purposes": ["App functionality"],
-        "note": "v1 declares ACCESS_FINE_LOCATION only (with the coarse permission) for the optional on-device 'home'/'away' geofence, read while the app is in use. ACCESS_BACKGROUND_LOCATION was removed on 2026-12-13 (owner decision) and the Play background-location question is answered No. The precise position never leaves the device."
+        "note": "ACCESS_FINE_LOCATION is requested together with the coarse permission for the same on-device geofence; the precise fix never leaves the device. ACCESS_BACKGROUND_LOCATION was removed on 2026-12-13 (owner decision), so location is read only while the app is in use and the Play background-location question is answered No. Declared collected to match apps/android/store/play.json."
       },
       {
         "category": "Device or other IDs",
         "type": "Push token (FCM / UnifiedPush endpoint)",
-        "collected": false,
+        "collected": true,
         "shared": true,
         "optional": false,
         "purposes": ["App functionality"],
-        "note": "Shared with Google (Firebase Cloud Messaging) or the user's chosen UnifiedPush distributor to deliver notifications sent by the user's hub."
+        "note": "Push registration token (the FCM token on the play flavour, or the UnifiedPush endpoint on the foss flavour). Shared with Google (Firebase Cloud Messaging) or the user's chosen UnifiedPush distributor only to deliver notifications sent by the user's hub; sent to the user's hub; no advertising ID is read. shared:true means Play counts it as collected (matches apps/android/store/play.json)."
       },
       {
         "category": "App activity",

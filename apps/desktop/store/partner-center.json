@@ -1,5 +1,5 @@
 {
-  "$comment": "Microsoft Store (Partner Center) submission for the Vatra desktop app (P9-02). Win32 app via an NSIS installer URL. Fields map 1:1 to Partner Center > Apps and games > Vatra. Ready: identity, category, URLs, package, properties, IARC answers and notes. Owner actions (see _ownerActions at the end): reserve the app name, provide the Authenticode certificate, host the versioned installer URL, render the 1:1 box art + screenshots. Validate with `node scripts/ops/partner-center-payload.mjs`; mapping + Learn sources in docs/runbooks/microsoft-store-submission.md.",
+  "$comment": "Microsoft Store (Partner Center) submission for the Vatra desktop app (P9-02). Win32 app via an NSIS installer URL. Fields map 1:1 to Partner Center > Apps and games > Vatra. Ready: identity, category, listing copy (store/listing/microsoft-store.{en,ro}.json is canonical), graphics (1:1 box art 1080x1080 + 6 screenshots in store/graphics/), package, properties, IARC answers and notes. Owner actions (see _ownerActions at the end): reserve the app name, provide the Authenticode certificate, HOST the versioned installer URL, confirm the support mailbox and that the legal URLs answer 200. Validate with `node scripts/ops/partner-center-payload.mjs`; mapping + Learn sources in docs/runbooks/microsoft-store-submission.md.",
   "product": {
     "reservedName": "Vatra",
     "type": "EXE",
@@ -49,7 +49,8 @@
       "architectures": ["x64"],
       "hardwareRequired": [],
       "hardwareRecommended": ["Keyboard", "Mouse"],
-      "network": "a Vatra hub on the same network or reachable over the internet"
+      "network": "a Vatra hub on the same network or reachable over the internet",
+      "webView2": "WebView2 Runtime (backend for the Tauri webview). The Store bundle provides it: tauri.store.conf.json sets windows.webviewInstallMode = offlineInstaller, so setup bundles the Evergreen Standalone Installer and downloads nothing during install - the Store requires this for an EXE submission (the installer must be standalone/offline). No separate WebView2 download or system requirement is placed on the customer."
     },
     "productDeclarations": {
       "accessibilityTested": true,

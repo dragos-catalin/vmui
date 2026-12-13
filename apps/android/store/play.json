@@ -9,6 +9,7 @@
     "phone": "<owner to fill — E.164, may be required by Play as a DSA trader contact>"
   },
   "privacyPolicyUrl": "https://vatra-demo-oouyuce4fq-lm.a.run.app/privacy",
+  "$urlsComment": "The three store-visible URLs — contactDetails.website, privacyPolicyUrl and dataSafety.dataDeletionRequest.webUrl — still name the demo hub vatra-demo-oouyuce4fq-lm.a.run.app because the product domain vatra.dragoscatalin.ro does not resolve yet (measured 2026-12-14); switch all three together once it does.",
   "listings": {
     "en-US": {
       "title": "Vatra",
@@ -47,13 +48,25 @@
     "check": "node scripts/ops/print-release-notes.mjs"
   },
   "tracks": {
-    "$comment": "Play Developer API model: an Edit contains a track, a release (status + versionCodes) and release notes. The owner chose DIRECT-TO-PRODUCTION (no staged rollout, no closed test wanted). NOTE: a personal developer account created after Nov 2023 must first run a closed test with >=12 testers for >=14 days before production can be enabled — verify at the time of submission; if it applies, use the `closed` track below instead of `production`.",
+    "$comment": "Play Developer API model: an Edit contains a track, a release (status + versionCodes) and release notes. The owner chose DIRECT-TO-PRODUCTION (no staged rollout, no closed test wanted). MEASURED 2026-12-14: the account took a direct production submission without the >=12-tester gate — production release `1 (0.4.0)` (versionCode 2) is In review, and a saved DRAFT release `3 (0.4.0)` (see draftRelease) holds the newer phone bundle (versionCode 3) plus the TV bundle (2000002). The `closed` track is unused.",
     "production": {
       "track": "production",
       "status": "completed",
+      "reviewState": "in review",
       "userFraction": 1.0,
-      "releaseName": "Vatra 0.4.0",
-      "versionCodes": ["<VATRA_VERSION_CODE>"],
+      "releaseName": "1 (0.4.0)",
+      "versionCodes": ["2"],
+      "releaseNotes": {
+        "en-US": "First release of Vatra.\n\nPair with your hub: scan the QR code, type the 4-digit code, or sign in with your hub account.\n\nControl lights, rooms and scenes, and get house notifications with the action buttons your hub sent. Read/write NFC house-action stickers (optional).\n\nAlso: home-screen widget, Quick Settings tile, Wear OS tile and complications, Google TV leanback. Optional presence sends only \"home\"/\"away\" from your device, never your position.\n\nRomanian and English, light and dark.",
+        "ro-RO": "Prima versiune Vatra.\n\nAsociezi hubul o dată: scanezi codul QR, tastezi codul din 4 cifre sau intri cu contul hubului.\n\nControlezi lumini, camere și scene și primești notificările casei cu butoanele de acțiune ale hubului. Etichete NFC cu acțiuni (opțional).\n\nÎn plus: widget, placă Setări rapide, placă Wear OS cu complicații și aspect leanback pentru Google TV. Prezența opțională trimite doar „acasă”/„plecat” de pe dispozitiv, niciodată poziția.\n\nRomână și engleză, temă deschisă și închisă."
+      }
+    },
+    "draftRelease": {
+      "$comment": "Saved in Play Console as a DRAFT (release `3 (0.4.0)`), not submitted: it carries the newer phone bundle (versionCode 3) and the TV bundle (2000002). Its 'What's new' is already filled in both languages with the same text as releaseNotes.files / listings.*.releaseNotes. Send it for review once the in-review release 1 is published (the in-flight review restarts, which Play warns about).",
+      "track": "production",
+      "status": "draft",
+      "releaseName": "3 (0.4.0)",
+      "versionCodes": ["3", "2000002"],
       "releaseNotes": {
         "en-US": "First release of Vatra.\n\nPair with your hub: scan the QR code, type the 4-digit code, or sign in with your hub account.\n\nControl lights, rooms and scenes, and get house notifications with the action buttons your hub sent. Read/write NFC house-action stickers (optional).\n\nAlso: home-screen widget, Quick Settings tile, Wear OS tile and complications, Google TV leanback. Optional presence sends only \"home\"/\"away\" from your device, never your position.\n\nRomanian and English, light and dark.",
         "ro-RO": "Prima versiune Vatra.\n\nAsociezi hubul o dată: scanezi codul QR, tastezi codul din 4 cifre sau intri cu contul hubului.\n\nControlezi lumini, camere și scene și primești notificările casei cu butoanele de acțiune ale hubului. Etichete NFC cu acțiuni (opțional).\n\nÎn plus: widget, placă Setări rapide, placă Wear OS cu complicații și aspect leanback pentru Google TV. Prezența opțională trimite doar „acasă”/„plecat” de pe dispozitiv, niciodată poziția.\n\nRomână și engleză, temă deschisă și închisă."
@@ -218,7 +231,7 @@
     "Confirm the >=12-tester / 14-day closed-test rule for this account before enabling production.",
     "Final privacy policy URL + the account-deletion web URL (lawyer questions L11).",
     "A phone (E.164) if Play requires one as a trader contact.",
-    "<VATRA_VERSION_CODE>: the integer versionCode of the uploaded AAB (from CI env VATRA_VERSION_CODE).",
+    "<VATRA_VERSION_CODE>: the integer versionCode of the uploaded AAB (from CI env VATRA_VERSION_CODE). MEASURED 2026-12-14: phone 3, wear 1000003, tv 2000002; the in-review production release 1 is versionCode 2.",
     "Screenshots, 512 app icon, the 1024x500 feature graphic and the 1280x720 TV banner (rendered from brand/).",
     "Full-screen-intent declaration COMPLETED (Other + no pre-grant). Background location no longer applies (permission removed)."
   ]
