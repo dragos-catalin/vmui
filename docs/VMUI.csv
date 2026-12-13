@@ -250,7 +250,7 @@ DC-054,macOS customers: GH macos-26 + Scaleway M4 + Tart provider,todo,F4,,,2026
 DC-055,Tailscale OAuth client in Secret Manager + ephemeral tagged nodes,todo,F4,,,2026-11-30T14:59:28.672Z,
 DC-063,Windows warm workspace ws-vitals-win for Windows-only agentq gates (vitals Rust/Tauri/verify.ps1),done,F4,,,2026-11-30T14:59:28.674Z,
 DC-071,Flutter Windows pool image (win-flutter) + caelia on the devcloud pool,in-progress,F4,,,2026-11-30T14:59:28.674Z,
-DC-072,Pool images: one source (images.json) + a freshness and integrity sentinel,in-progress,F4,,,2026-11-30T14:59:28.675Z,
+DC-072,Pool images: one source (images.json) + a freshness and integrity sentinel,done,F4,,,2026-12-13T13:58:17.736Z,
 DC-060,vmui UI/API/MCP: pools images jobs metrics,todo,F5,,,2026-11-30T14:59:28.672Z,
 DC-061,codai production: CDE adopts job contract; admin-only Mac option,todo,F5,,,2026-11-30T14:59:28.673Z,
 DC-062,Cost safety: idle stop / max-run-duration / daily cost report via Brivio mail,done,F5,,,2026-11-30T14:59:28.673Z,
