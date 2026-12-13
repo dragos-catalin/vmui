@@ -1,4 +1,34 @@
 {
+  "forge": {
+    "title": "Forge Git",
+    "description": "Forgejo self-hosted de pe acest Pi oglindește fiecare repository (Pi + GitHub + restic).",
+    "open": "Deschide Forgejo",
+    "up": "Activ",
+    "down": "Căzut",
+    "unknown": "—",
+    "never": "Niciodată",
+    "stats": {
+      "service": "Serviciu",
+      "serviceHint": "Endpoint-ul de sănătate Forgejo",
+      "repos": "Repository-uri",
+      "reposHint": "Oglindite pe forge",
+      "disk": "Disc de date",
+      "diskValue": "{free} GB liberi din {total} GB",
+      "diskHint": "microSD la /srv/data",
+      "lastMirror": "Ultima oglindire",
+      "lastMirrorHint": "{pushed} împinse · {failed} eșuate · {s}s",
+      "lastMirrorHintNone": "Nicio rulare încă"
+    },
+    "lastError": {
+      "title": "Ultima oglindire a raportat erori",
+      "description": "Task-ul nocturn de oglindire a eșuat; detalii mai jos."
+    },
+    "repos": {
+      "title": "Repository-uri",
+      "description": "Fiecare repo din E:\\gh este împins aici și pe GitHub.",
+      "body": "{count, plural, =0 {Niciun repository încă.} =1 {# repository oglindit.} few {# repository-uri oglindite.} other {# de repository-uri oglindite.}}"
+    }
+  },
   "logViewer": {
     "lines": "{count, plural, =1 {# linie} few {# linii} other {# de linii}}",
     "matches": "{count, plural, =0 {nicio potrivire} =1 {# potrivire} few {# potriviri} other {# de potriviri}}",
