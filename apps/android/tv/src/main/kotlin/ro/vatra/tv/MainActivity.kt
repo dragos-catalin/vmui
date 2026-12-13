@@ -45,6 +45,8 @@ import ro.vatra.core.model.Lights
 import ro.vatra.core.model.LightsOp
 import ro.vatra.core.net.ApiResult
 import ro.vatra.core.net.HubClient
+import ro.vatra.core.net.HubError
+import ro.vatra.core.net.hubError
 import ro.vatra.core.pairing.PairState
 import ro.vatra.core.pairing.Pairing
 import ro.vatra.ui.VatraDark
@@ -166,8 +168,8 @@ private fun TvHome(client: HubClient, name: String) {
 }
 
 @Composable
-private fun hubErrorText(refusedCode: String?): String = when (refusedCode) {
-    "not_bound" -> stringResource(R.string.tv_unbound)
-    null -> stringResource(R.string.offline)
-    else -> stringResource(R.string.tv_refused)
+private fun hubErrorText(refusedCode: String?): String = when (hubError(refusedCode)) {
+    HubError.Unbound -> stringResource(R.string.tv_unbound)
+    HubError.Offline -> stringResource(R.string.offline)
+    HubError.Refused -> stringResource(R.string.tv_refused)
 }

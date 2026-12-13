@@ -16,8 +16,9 @@ describe("bindingFor: who a newly approved device acts as", () => {
   });
 
   it("leaves any other device unbound when the approver has no identity", () => {
-    expect(bindingFor("android", null, "owner-1")).toBeNull();
+    // `android` is now a Vatra app platform (bound to the owner); a real appliance stays unbound
     expect(bindingFor("esp32", null, "owner-1")).toBeNull();
+    expect(bindingFor("appliance:esp32", null, "owner-1")).toBeNull();
   });
 
   it("leaves a Vitals app unbound when there is no owner to bind to", () => {

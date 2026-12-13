@@ -3,13 +3,13 @@
 Five 1920x1080 PNGs captured from the **Vatra Android TV app on real hardware**, for the Play
 Console "Android TV screenshots for all store listings" slot.
 
-| File | Screen | Bytes |
-| --- | --- | --- |
-| `androidtv-1-rooms.png` | Dashboard, top (header + Bedroom row, Living Room, Kitchen) | 68,081 |
-| `androidtv-2-device-focus.png` | Bedroom row scrolled, device card focused (D-pad ring) | 78,365 |
-| `androidtv-3-living-room.png` | Living Room / Kitchen rows with a focused card | 73,981 |
-| `androidtv-4-kitchen-office.png` | Kitchen + Office rows | 78,707 |
-| `androidtv-5-join-a-home.png` | Pairing screen ("Join a home") | 38,876 |
+| File                             | Screen                                                      | Bytes  |
+| -------------------------------- | ----------------------------------------------------------- | ------ |
+| `androidtv-1-rooms.png`          | Dashboard, top (header + Bedroom row, Living Room, Kitchen) | 68,081 |
+| `androidtv-2-device-focus.png`   | Bedroom row scrolled, device card focused (D-pad ring)      | 78,365 |
+| `androidtv-3-living-room.png`    | Living Room / Kitchen rows with a focused card              | 73,981 |
+| `androidtv-4-kitchen-office.png` | Kitchen + Office rows                                       | 78,707 |
+| `androidtv-5-join-a-home.png`    | Pairing screen ("Join a home")                              | 38,876 |
 
 All five are landscape 16:9 at 1920x1080 (the device's display override), unique images, RGB, no
 alpha — accepted by the Play "Android TV screenshots" slot.
@@ -32,14 +32,16 @@ adb -s 192.168.100.31:44871 shell monkey -p ro.vatra.home -c android.intent.cate
 ## Pairing a TV against a hub (the part that bites)
 
 `src/lib/devices/pairing.ts` `bindingFor` binds a device approved **through the shared desktop
-token** only for the `vitals-*` platforms. Every other platform — including `vatra-tv` — is left
-`user_id = NULL`, and the app API then answers `403 not_bound` on every `/api/v1/app/*` call while
-the TV UI renders "Can't reach the hub." (it cannot tell a refusal from a dead network).
+token** for the `vitals-*` **and** the Vatra app platforms (`vatra-tv`, `vatra-wear`,
+`vatra-android`, `vatra-ios`, `vatra-watchos`, legacy `android`). (Before 2026-12-13 only the
+`vitals-*` platforms bound, so a `vatra-tv` row stayed `user_id = NULL`, the app API answered
+`403 not_bound` on every `/api/v1/app/*` call and the TV UI rendered "Can't reach the hub." — it
+cannot tell a refusal from a dead network.)
 
-So a TV paired by approving the code from the owner's PC reads nothing until the device row is
-bound to a member. For these screenshots that was done on the hub (`/srv/homepi/vmui/vmui.db`):
-`UPDATE paired_devices SET user_id = <owner id> WHERE id = <tv device id>;` — the same effect as
-re-binding the device in the hub's Family → Devices card.
+So a TV paired today by approving the code from the owner's PC reads the home straight away. For
+these screenshots (captured before the fix) the row was bound on the hub
+(`/srv/homepi/vmui/vmui.db`): `UPDATE paired_devices SET user_id = <owner id> WHERE id = <tv device
+id>;` — the same effect as re-binding the device in the hub's Family → Devices card.
 
 Re-capturing:
 

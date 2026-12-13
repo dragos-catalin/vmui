@@ -52,7 +52,8 @@ export async function POST(req: NextRequest) {
   if (!p.success) return NextResponse.json({ ok: false, error: "invalid" }, { status: 400 });
   switch (p.data.op) {
     case "approve": {
-      // The shared token is the owner's PC: a Vitals app approved from it acts as the owner (bindingFor).
+      // The shared token is the owner's PC: an app approved from it acts as the owner — the Vitals
+      // apps and every Vatra app platform (bindingFor); appliances stay unbound on purpose.
       const owner = who.userId ? null : await ownerActor();
       const r = await approveDevice(p.data.id, p.data.code, by, who.userId, owner && owner.userId !== "solo" ? owner.userId : null);
       if (r.ok) return NextResponse.json(r);

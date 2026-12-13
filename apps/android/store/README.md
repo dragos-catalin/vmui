@@ -167,18 +167,21 @@ owner's real Bedroom TV — a Chromecast with Google TV (`sabrina_prod_stable`, 
 screenshots + a generated `tv-banner-1280x720.{en,ro}.png` live in `store/graphics/`
 (`store/graphics/androidtv-shots.md` describes the capture and the pairing traps). Two things to know:
 
-- **A TV whose code was approved from the owner's PC reads nothing.** `bindingFor`
-   (`src/lib/devices/pairing.ts`) binds an approval made through the shared desktop token only for
-   `vitals-*` platforms, so a `vatra-tv` row stays `user_id = NULL`, every `/api/v1/app/*` call answers
-   `403 not_bound`, and the app used to print "Can't reach the hub." Link the device to a member
-   (hub → Family → Devices) and the dashboard appears on the next poll. The apps now show the refusal
-   for what it is (`tv_unbound` / `tv_refused` strings in `apps/android/{tv,wear}`).
+- **A TV whose code was approved from the owner's PC now binds to the owner.** `bindingFor`
+  (`src/lib/devices/pairing.ts`) binds an approval made through the shared desktop token for the
+  `vitals-*` **and** the Vatra app platforms (`vatra-tv`, `vatra-wear`, `vatra-android`, `vatra-ios`,
+  `vatra-watchos`, and the legacy `android`), so a `vatra-tv` row gets `user_id = <owner>` and
+  `/api/v1/app/*` answers instead of `403 not_bound`. (Until 2026-12-13 such a row stayed
+  `user_id = NULL` and the app printed "Can't reach the hub.") The apps still show a genuine refusal
+  for what it is (`tv_unbound` / `tv_refused` strings in `apps/android/{tv,wear}`).
 - Play's **"Upload Android TV screenshots for all store listings"** opens the default store listing
-   editor (Step 1 Assets → Step 2 Review, which also asks the AI-asset declaration). The asset library
-   attaches an upload to the slot that opened it, so the banner must be removed from *screenshots* and
-   re-attached in the *TV banner* field. Save on step 2, then **Publishing overview → Submit changes for
-   review**; the opt-in unlocks right after and the form factor turns Active.
+  editor (Step 1 Assets → Step 2 Review, which also asks the AI-asset declaration). The asset library
+  attaches an upload to the slot that opened it, so the banner must be removed from _screenshots_ and
+  re-attached in the _TV banner_ field. Save on step 2, then **Publishing overview → Submit changes for
+  review**; the opt-in unlocks right after and the form factor turns Active.
 
-**Consequence to remember:** the 0.4.0 production release carries only `:app`. Until the Wear and TV
-bundles are attached on their own tracks, the listing promises Wear OS and Google TV without
-delivering an artifact for them.
+**Consequence to remember:** the in-review production release `1 (0.4.0)` carries only `:app`
+(versionCode 2). The newer phone bundle (versionCode 3) and the TV bundle (2000002) wait in the saved
+draft release `3 (0.4.0)`, and the Wear bundle `1000003` is published to the Wear-OS-only internal
+testing track — so Wear and TV are delivered from their own track/draft, not from the in-review
+phone release.

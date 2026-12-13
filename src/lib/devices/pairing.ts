@@ -124,16 +124,32 @@ export async function redeemPairingInvite(code: string, name: string, platform: 
 export const VITALS_PLATFORMS = new Set(["vitals-desktop", "vitals-ios", "vitals-android"]);
 
 /**
- * Who a newly approved device acts as. The approver's own member when known.
- * An approval through the shared desktop token has no identity: a Vitals app
- * is then bound to the household owner, because the token lives on the
- * owner's PC and an unbound Vitals device can never read its Health page
- * (S23-14, live test 2026-10-28: approved, then 401). Every other platform
- * stays unbound until rebound in the family card, as before.
+ * Platforms of the Vatra apps: the native Android phone / Wear / TV apps, the iOS and
+ * watchOS apps, plus the legacy `android` value older installs (and the Tauri mobile
+ * build) still send. They read the household's own home (`/api/v1/app/*`).
+ */
+export const VATRA_APP_PLATFORMS = new Set(["vatra-android", "vatra-wear", "vatra-watchos", "vatra-tv", "vatra-ios", "android"]);
+
+/**
+ * Who a newly approved device acts as: the approver's own member when the approval carries
+ * an identity.
+ *
+ * An approval through the shared house token (header `x-esp-token`, POST /api/devices
+ * {"op":"approve"} — the owner's PC) has NO identity, so the device would stay unbound
+ * (`paired_devices.user_id = NULL`) and every `/api/v1/app/*` call would answer 403
+ * `not_bound`. For the app platforms in {@link VITALS_PLATFORMS} and {@link VATRA_APP_PLATFORMS}
+ * the approval therefore binds to the household owner: the token lives on the owner's PC, and
+ * an unbound app can never read its own surface (S23-14 Vitals, live test 2026-10-28; Vatra
+ * Android TV approved from the PC, measured 2026-12-13).
+ *
+ * This is an ALLOW-LIST of app platforms, not "bind everything". Appliances (ESP32, Nest Hub,
+ * HA, desk button, turzx, pcAgent — `appliance:*`) and every other platform keep today's
+ * behaviour and stay unbound: a guest who approves an appliance from the owner's PC must not
+ * silently hand that hardware the owner's rights.
  */
 export function bindingFor(platform: string, approverUserId: string | null, ownerUserId: string | null): string | null {
   if (approverUserId) return approverUserId;
-  return VITALS_PLATFORMS.has(platform) ? ownerUserId : null;
+  return VITALS_PLATFORMS.has(platform) || VATRA_APP_PLATFORMS.has(platform) ? ownerUserId : null;
 }
 
 /** `userId` = the family member this device will act as (lib/home/access.ts); the approver binds it to themselves by default. `ownerUserId` is used only by `bindingFor`. */

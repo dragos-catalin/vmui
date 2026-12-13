@@ -41,8 +41,8 @@
     <string name="push_generic_body">Deschide Vatra ca să vezi detaliile.</string>
     <string name="presence_title">Sosire și plecare de acasă</string>
     <string name="presence_body">Anunță hubul când ajungi sau pleci, ca automatizările să aprindă sau să stingă luminile.</string>
-    <string name="presence_disclosure">Vatra folosește locația în fundal, chiar și cu aplicația închisă, doar ca să observe când ajungi sau pleci din această casă. Hubul primește doar „acasă” sau „plecat”, niciodată poziția ta. Poți opri oricând din Setări.</string>
-    <string name="presence_background">Pe ecranul următor alege „Permite tot timpul”, altfel Vatra nu poate observa când ajungi.</string>
+    <string name="presence_disclosure">Vatra folosește locația cât timp aplicația e în uz, doar ca să observe când ajungi sau pleci din această casă. Hubul primește doar „acasă” sau „plecat”, niciodată poziția ta. Poți opri oricând din Setări.</string>
+    <string name="presence_background">Pe ecranul următor alege „Cât timp folosești aplicația”, altfel Vatra nu poate observa când ajungi.</string>
     <string name="continue_">Continuă</string>
     <string name="not_now">Nu acum</string>
     <string name="nfc_title">Etichete NFC</string>

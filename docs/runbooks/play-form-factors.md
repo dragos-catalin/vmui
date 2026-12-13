@@ -33,11 +33,11 @@ A Wear bundle uploaded to the phone track is refused verbatim with:
 - **phone** — `3 (0.4.0)` attached to production release **2**, saved as **Draft** (release `1 (0.4.0)`
   is the one In review). Nothing to build.
 - **tv** — `2000002 (0.4.0)` attached to that SAME draft release. The track's device set already reads
-   "Phones, Tablets, Android TV, Desktop, Android XR". **Form factor now 2 of 2**: the 5 Android TV
-   screenshots + the 1280x720 TV banner are uploaded (captured on the owner's Bedroom TV, a
-   Chromecast with Google TV) and **Android TV is opted in** — "Android TV set to opted-in in
-   Advanced settings" sits in the Publishing overview change list. Both were sent for review on
-   2026-12-13 (the in-flight review restarted, which Play warned about).
+  "Phones, Tablets, Android TV, Desktop, Android XR". **Form factor now 2 of 2**: the 5 Android TV
+  screenshots + the 1280x720 TV banner are uploaded (captured on the owner's Bedroom TV, a
+  Chromecast with Google TV) and **Android TV is opted in** — "Android TV set to opted-in in
+  Advanced settings" sits in the Publishing overview change list. Both were sent for review on
+  2026-12-13 (the in-flight review restarted, which Play warned about).
 - **wear** — `wear-release.aab` `1000003 (0.4.0)` **published to the Wear-OS-only internal testing
   track** ("Available to internal testers"), tester list "Vatra internal". Play reports
   **"Wear OS 1 of 3 complete"**: the artifact step is done, screenshots and the opt-in are not.
@@ -62,6 +62,7 @@ disabled while a listing is in review, and the Wear step 1 link leads straight i
    table.
 
 ## Resume: Android TV (steps 1 and 2 remain)
+
 ## Android TV — DONE 2026-12-13 (kept as the recipe)
 
 1. **Real device, network debugging on** — no emulators. On the TV: Settings → System → About →
@@ -79,13 +80,13 @@ disabled while a listing is in review, and the Wear step 1 link leads straight i
    `store/graphics/androidtv-shots.md`.
 4. **Form factors → Android TV → "Upload Android TV screenshots for all store listings"** — this
    opens the default store listing editor on a 2-step wizard (Assets → Review). Open the asset
-   library, upload, then attach: mind that files uploaded from the *screenshots* slot are attached
-   there, so the banner has to be removed and re-attached in the *TV banner* slot. Finish with
+   library, upload, then attach: mind that files uploaded from the _screenshots_ slot are attached
+   there, so the banner has to be removed and re-attached in the _TV banner_ slot. Finish with
    **Save** on step 2 (the step-2 AI-asset declaration must be answered — "Don't label assets", the
    assets are device captures and script-generated SVGs, not model output) and then
    **Publishing overview → Submit N changes for review**. The step then reads
    **"1 of 2 complete"** with the opt-in unlocked.
-5. **"Opt-in to Android TV and agree to the review policy"** → *Opt-in and go to overview*. Play then
+5. **"Opt-in to Android TV and agree to the review policy"** → _Opt-in and go to overview_. Play then
    shows an **Opt-out** button for the form factor (the proof the opt-in stuck).
 6. Update `apps/android/store/form-factors.json` (`tv.status`).
 
@@ -101,22 +102,24 @@ so the console text and the files cannot drift.
 
 ## Known traps (each one cost time)
 
-- **Pairing a TV whose code was approved from the owner's PC leaves the app dead.** `bindingFor`
-   (`src/lib/devices/pairing.ts`) binds an approval made through the shared desktop token only for
-   `vitals-*` platforms, so a `vatra-tv` row stays `user_id = NULL` and every `/api/v1/app/*` call
-   answers `403 not_bound` — while the TV UI prints "Can't reach the hub.", which sends you hunting a
-   network fault. Bind the row to a member to move on (what the hub's Family → Devices card does):
-   `UPDATE paired_devices SET user_id = <member id> WHERE id = <device id>;` on the hub's
-   `vmui.db`, then the dashboard appears on the next 5 s poll. The app-side fix (refusal vs network
-   failure) is in the TV and Wear apps: `tv_unbound` / `tv_refused` strings.
+- **Pairing a TV by approving the code from the owner's PC used to leave the app dead.** Before
+   2026-12-13 `bindingFor` (`src/lib/devices/pairing.ts`) bound an approval made through the shared
+   desktop token only for `vitals-*` platforms, so a `vatra-tv` row stayed `user_id = NULL` and every
+   `/api/v1/app/*` call answered `403 not_bound` — while the TV UI printed "Can't reach the hub.",
+   which sent you hunting a network fault. The Vatra app platforms (`vatra-tv`, `vatra-wear`,
+   `vatra-android`, `vatra-ios`, `vatra-watchos`, legacy `android`) now bind to the owner too, so a
+   fresh approval works; an already-dead row is fixed by binding it to a member (the hub's
+   Family → Devices card, or `UPDATE paired_devices SET user_id = <member id> WHERE id = <device id>;`
+   on the hub's `vmui.db`) and the dashboard appears on the next 5 s poll. The app-side refusal strings
+   (`tv_unbound` / `tv_refused` in the TV and Wear apps) still tell a refusal from a network failure.
 - **A Compose text field on TV swallows the D-pad**: after typing the hub address in "Join a home",
-   `input keyevent 20` moves the caret, not the focus, and an injected touch tap
-   (`input tap x y`) does not fire the button. `input keyevent 61` (TAB) moves the focus onto the
-   button and `23` (center) clicks it. `uiautomator dump` + `focused="true"` is the way to see where
-   the focus actually is.
+  `input keyevent 20` moves the caret, not the focus, and an injected touch tap
+  (`input tap x y`) does not fire the button. `input keyevent 61` (TAB) moves the focus onto the
+  button and `23` (center) clicks it. `uiautomator dump` + `focused="true"` is the way to see where
+  the focus actually is.
 - Approving from the PC needs an actor the hub accepts: the shared `ESP_DISPLAY_TOKEN`
-   (`x-esp-token`) works on `/api/devices` (the app API refuses it), and the 4-digit code shown on the
-   TV must match the pending row — `POST /api/devices {"op":"approve","id":…,"code":…}`.
+  (`x-esp-token`) works on `/api/devices` (the app API refuses it), and the 4-digit code shown on the
+  TV must match the pending row — `POST /api/devices {"op":"approve","id":…,"code":…}`.
 - The release-notes field takes the language tags **only** in the interleaved form the field itself
   shows (`<en-US>…</en-US>` then `<ro>…</ro>`). A single misplaced or unclosed tag is rejected as
   `Line 1: tag not closed for en-US>`. Setting the textarea's value and dispatching `input` works;
