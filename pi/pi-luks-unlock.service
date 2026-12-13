@@ -1,0 +1,17 @@
+[Unit]
+Description=Unlock and mount the encrypted data partition (/srv/data)
+Documentation=https://github.com/codai-ro/vmui/blob/main/docs/git-forge.md
+After=network-online.target
+Wants=network-online.target
+Before=docker.service
+
+[Service]
+Type=oneshot
+RemainingAfterExit=yes
+ExecStart=/usr/local/bin/luks-unlock
+# Short: if the PC is off we do not want to stall the boot for minutes. The partition can be
+# unlocked by hand afterwards, and `systemctl restart pi-luks-unlock` retries the keyserver.
+TimeoutStartSec=120
+
+[Install]
+WantedBy=multi-user.target
