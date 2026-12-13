@@ -19,9 +19,17 @@ remote on the forge, so **nothing depends on a single provider**.
  copy 2  homepi     Forgejo bare repos /srv/data/forge           (microSD, other machine)
  copy 3  GitHub     all 98 repos        (offsite)                (cloud)
  copy 4  H:         restic snapshots   H:\restic\gh              (USB HDD, local)
- copy 5  USB stick  restic snapshots   (unplugged after each run)(offsite by separation)
+copy 5  USB stick  restic snapshots   F:\restic-gh: the 98 forge repos + E:\gh\codai
+                                      (unplugged after each run) (offsite by separation)
  copy 6  R2/B2      restic snapshots   (offsite, independent)    (cloud) [optional]
 ```
+
+**Why the stick does not hold all of `E:\gh`:** it was measured at **~385 GB** (2026-12-13,
+`.copilot-tmp-archive` alone is 128.8 GB, `.wt` 34.6 GB, `.scratch` 20.4 GB), which does not
+fit a 118 GB stick — and those directories are re-creatable. What the stick carries is what
+cannot be re-created: **the forge's git data** (98 bare repositories, ~3.3 GB, full history)
+and **`E:\gh\codai`** (~62 GB, including the local training artifacts). Everything else can be
+re-cloned from the forge or GitHub.
 
 ## Components
 
@@ -35,7 +43,7 @@ remote on the forge, so **nothing depends on a single provider**.
 | `scripts/forge-install-tasks.ps1` | host                                               | register the `forge-maintenance` scheduled task   |
 | `scripts/forge-integrity.ps1`     | host                                               | `git fsck` over the forge + repo-count check      |
 | `scripts/forge-restic.ps1`        | host+Pi                                            | restic snapshots (Pi card, H:, offsite)           |
-| `scripts/forge-weekly-stick.ps1`  | host                                               | the hidden-stick weekly backup                    |
+| `scripts/forge-weekly-stick.ps1`  | host                                               | the unplugged-stick weekly copy (forge git data + `E:\gh\codai`) |
 
 ## Access
 
