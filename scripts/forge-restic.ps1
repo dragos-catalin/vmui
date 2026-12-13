@@ -1,0 +1,108 @@
+#  restic snapshots (point-in-time versioning) for the git assets — the layer the
+#  git mirror does NOT give you: protection against a force-push, an accidental repo
+#  delete, or corruption, and a copy that does not depend on GitHub.
+#
+#    -Local   : Pi  -> /srv/data/restic     (the forge bare repos + DB)
+#               H:  -> H:\restic\gh         (E:\gh working trees + .git, minus build junk)
+#    -Offsite : -> the R2/B2 repo from .private/forge.env (independent of GitHub & the Pi)
+#    -Status  : list snapshots
+#    -Check   : restic check (structure + data subset)
+#    -Restore : -Snapshot <id> -Target <dir>
+#
+#  pwsh -NoProfile -File scripts/forge-restic.ps1 -Local
+#  pwsh -NoProfile -File scripts/forge-restic.ps1 -Status
+[CmdletBinding()]
+param(
+  [string] $Root = 'E:\gh',
+  [string] $Pi = 'homepi',
+  [string] $PiRepo = '/srv/data/restic',
+  [string] $PiSource = '/srv/data/forge',
+  [string] $HostRepo = 'H:\restic\gh',
+  [string] $OffsiteRepo = $null,
+  [switch] $Local,
+  [switch] $Offsite,
+  [switch] $Status,
+  [switch] $Check,
+  [switch] $Restore,
+  [string] $Snapshot,
+  [string] $Target,
+  [string[]] $Exclude = @(
+    '**/node_modules', '**/.next', '**/.turbo', '**/.venv', '**/venv',
+    '**/dist', '**/build', '**/target', '**/obj', '**/.pnpm-store',
+    '**/__pycache__', '**/.pytest_cache', '**/coverage', '**/test-results',
+    '**/.copilot-tmp', '**/bin/Debug', '**/bin/Release'
+  )
+)
+$ErrorActionPreference = 'Stop'
+$root = Split-Path $PSScriptRoot -Parent
+$cfgFile = Join-Path $root '.private\forge.env'
+$passFile = Join-Path $root '.private\restic-pass'
+$cfg = @{}
+if (Test-Path $cfgFile) { Get-Content $cfgFile | ForEach-Object { if ($_ -match '^([^=]+)=(.*)$') { $cfg[$matches[1]] = $matches[2] } } }
+$keep = @('--keep-daily', '7', '--keep-weekly', '4', '--keep-monthly', '6', '--keep-yearly', '1')
+
+# 1. password (shared across all repos); also place it on the Pi for its local repo.
+if (-not (Test-Path $passFile)) {
+  New-Item -ItemType Directory -Force (Split-Path $passFile) | Out-Null
+  (-join ((48..57) + (65..90) + (97..122) | Get-Random -Count 40 | ForEach-Object { [char]$_ })) | Set-Content -NoNewline -Encoding ascii $passFile
+  Write-Host 'generated .private/restic-pass (save it — without it the snapshots are unrecoverable)'
+}
+$env:RESTIC_PASSWORD_FILE = $passFile
+$pass = Get-Content $passFile -Raw
+# mirror the password to the Pi once
+$piPassExists = (ssh -o BatchMode=yes $Pi 'test -f /srv/data/.restic-pass && echo yes || echo no').Trim()
+if ($piPassExists -ne 'yes') { $pass | ssh -o BatchMode=yes $Pi 'cat > /srv/data/.restic-pass && chmod 600 /srv/data/.restic-pass' }
+
+$restic = (Get-Command restic -ErrorAction Stop).Source
+
+function Restic([string[]]$a) { & $restic @a; if ($LASTEXITCODE -ne 0) { throw "restic $($a[0..1] -join ' ') failed ($LASTEXITCODE)" } }
+
+if ($Status) {
+  Write-Host '== host repo (H:) =='; if (Test-Path $HostRepo) { Restic @('-r', $HostRepo, 'snapshots', '--compact') } else { Write-Host 'not created yet' }
+  Write-Host "== pi repo ==`n$(ssh -o BatchMode=yes $Pi "RESTIC_PASSWORD_FILE=/srv/data/.restic-pass restic -r $PiRepo snapshots --compact 2>&1 | tail -20")"
+  if ($OffsiteRepo) { Restic @('-r', $OffsiteRepo, 'snapshots', '--compact') }
+  return
+}
+if ($Check) {
+  Write-Host '== check host =='; Restic @('-r', $HostRepo, 'check')
+  Write-Host '== check pi =='; ssh -o BatchMode=yes $Pi "RESTIC_PASSWORD_FILE=/srv/data/.restic-pass restic -r $PiRepo check 2>&1 | tail -5"
+  if ($LASTEXITCODE -ne 0) { throw 'pi restic check failed' }
+  return
+}
+if ($Restore) {
+  if (-not $Snapshot -or -not $Target) { throw '-Restore needs -Snapshot <id> -Target <dir>' }
+  Restic @('-r', $HostRepo, 'restore', $Snapshot, '--target', $Target)
+  Write-Host "restored $Snapshot -> $Target"
+  return
+}
+
+if ($Local) {
+  # Pi: forge bare repos + DB (versioned on the card; a copy also goes offsite below).
+  Write-Host '== restic: Pi forge -> /srv/data/restic =='
+  $ex = ($Exclude | ForEach-Object { "--exclude `"$_`"" }) -join ' '
+  ssh -o BatchMode=yes $Pi "set -e; export RESTIC_PASSWORD_FILE=/srv/data/.restic-pass; restic -r $PiRepo init 2>/dev/null || true; restic -r $PiRepo backup $PiSource --host homepi --tag forge $ex; restic -r $PiRepo forget --prune --keep-daily 7 --keep-weekly 4 --keep-monthly 6 --keep-yearly 1" 2>&1 | Select-Object -Last 8
+  if ($LASTEXITCODE -ne 0) { throw 'pi restic backup failed' }
+
+  # Host: E:\gh working trees + .git -> H: (the local layer that survives a PC disk loss).
+  Write-Host '== restic: E:\gh -> H:\restic\gh =='
+  New-Item -ItemType Directory -Force $HostRepo | Out-Null
+  try { Restic @('-r', $HostRepo, 'cat', 'config') } catch { Restic @('-r', $HostRepo, 'init') }
+  $exArgs = @(); foreach ($e in $Exclude) { $exArgs += @('--exclude', $e) }
+  Restic (@('-r', $HostRepo, 'backup', $Root, '--host', $env:COMPUTERNAME, '--tag', 'gh') + $exArgs)
+  Restic (@('-r', $HostRepo, 'forget', '--prune') + $keep)
+}
+
+if ($Offsite) {
+  if (-not $OffsiteRepo) { $OffsiteRepo = $cfg['RESTIC_REPOSITORY_OFFSITE'] }
+  if (-not $OffsiteRepo) { throw 'no offsite repo: set RESTIC_REPOSITORY_OFFSITE in .private/forge.env (e.g. s3:https://<account>.r2.cloudflarestorage.com/<bucket>)' }
+  foreach ($k in 'AWS_ACCESS_KEY_ID', 'AWS_SECRET_ACCESS_KEY') {
+    if (-not (Get-Item "env:$k" -ErrorAction SilentlyContinue) -and $cfg[$k]) { Set-Item "env:$k" $cfg[$k] }
+  }
+  Write-Host "== restic offsite -> $OffsiteRepo =="
+  try { Restic @('-r', $OffsiteRepo, 'cat', 'config') } catch { Restic @('-r', $OffsiteRepo, 'init') }
+  $exArgs = @(); foreach ($e in $Exclude) { $exArgs += @('--exclude', $e) }
+  Restic (@('-r', $OffsiteRepo, 'backup', $Root, '--host', $env:COMPUTERNAME, '--tag', 'gh-offsite') + $exArgs)
+  Restic (@('-r', $OffsiteRepo, 'forget', '--prune') + $keep)
+}
+
+if (-not ($Local -or $Offsite -or $Status -or $Check -or $Restore)) { Write-Host 'nothing to do: pass -Local / -Offsite / -Status / -Check / -Restore' }

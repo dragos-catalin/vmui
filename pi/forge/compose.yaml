@@ -1,0 +1,64 @@
+# homepi: self-hosted git forge (Forgejo) — the private git server + mirror of every repo.
+#
+# Data lives on the microSD "data" disk (/srv/data, see pi/sd-as-data.sh), independent of
+# the root USB SSD, so a root-disk failure does not take the forge with it.
+#
+# Deploy / update:  pwsh -NoProfile -File scripts/forge-deploy.ps1
+# Reachable at:     http://homepi.taild1532d.ts.net:3000/   (LAN + Tailscale)
+# git over SSH:     ssh://git@homepi.taild1532d.ts.net:2222/<owner>/<repo>.git
+#
+# Config keys use the FORGEJO__<section>__<KEY> form (INI section/key, lowercase section).
+name: forgejo
+
+services:
+  forgejo:
+    image: codeberg.org/forgejo/forgejo:17.0.3
+    container_name: forgejo
+    restart: unless-stopped
+    environment:
+      TZ: Europe/Bucharest
+      # Files land as dragos (uid/gid 1000) on the data disk.
+      USER_UID: "1000"
+      USER_GID: "1000"
+      # --- server ---
+      FORGEJO__server__ROOT_URL: "http://homepi.taild1532d.ts.net:3000/"
+      FORGEJO__server__DOMAIN: "homepi.taild1532d.ts.net"
+      FORGEJO__server__HTTP_PORT: "3000"
+      FORGEJO__server__SSH_DOMAIN: "homepi.taild1532d.ts.net"
+      FORGEJO__server__SSH_PORT: "2222"
+      # The official image already runs an OpenSSH server on :22 for git; the BUILT-IN
+      # SSH server must stay OFF or the two fight over the port and the container crash-loops.
+      FORGEJO__server__START_SSH_SERVER: "false"
+      FORGEJO__server__OFFLINE_MODE: "true"
+      # --- security: locked-down single-user instance ---
+      FORGEJO__security__INSTALL_LOCK: "true"
+      FORGEJO__service__DISABLE_REGISTRATION: "true"
+      FORGEJO__service__REQUIRE_SIGNIN_VIEW: "true"
+      # --- database / repos ---
+      FORGEJO__database__DB_TYPE: "sqlite3"
+      FORGEJO__repository__DEFAULT_BRANCH: "main"
+      FORGEJO__repository__DEFAULT_PRIVATE: "private"
+      # `git push` to a not-yet-existing repo creates it (used by the mirror script).
+      FORGEJO__repository__ENABLE_PUSH_CREATE_USER: "true"
+      # --- git LFS (marcai/titi/scrin use it) ---
+      FORGEJO__server__LFS_START_SERVER: "true"
+      FORGEJO__lfs__PATH: "/data/git/lfs"
+      # --- no CI for now (alert-on-failure is done host-side) ---
+      FORGEJO__actions__ENABLED: "false"
+      # Housekeeping: keep packs tidy on the tiny Pi.
+      FORGEJO__cron__ENABLED: "true"
+      FORGEJO__cron__GIT_GC_REPOS: "@midnight"
+      FORGEJO__repository__GC_ARGS: "--auto"
+    ports:
+      - "3000:3000" # web UI + HTTP git
+      - "2222:22" # git over SSH (host 22 is the Pi's sshd)
+    volumes:
+      - /srv/data/forge:/data
+      - /etc/timezone:/etc/timezone:ro
+      - /etc/localtime:/etc/localtime:ro
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:3000/api/healthz"]
+      interval: 30s
+      timeout: 5s
+      retries: 5
+      start_period: 60s
