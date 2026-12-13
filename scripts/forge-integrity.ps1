@@ -29,7 +29,8 @@ n=0; bad=0
 for d in "$base"/*/*.git; do
   [ -d "$d" ] || continue
   n=$((n+1))
-  out=$(git -C "$d" fsck --connectivity-only --no-progress 2>&1 || true)
+  # 'dangling' objects are normal after a forced mirror push; only real errors count.
+  out=$(git -C "$d" fsck --connectivity-only --no-progress 2>&1 | grep -v '^dangling ' || true)
   if [ -n "$out" ]; then echo "PROBLEM $(basename "$d")"; echo "$out" | head -5; bad=$((bad+1)); fi
 done
 echo "FORGE_REPOS=$n"
