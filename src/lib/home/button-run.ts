@@ -7,6 +7,7 @@ import { ha } from "@/lib/home/ha-client";
 import { armAutoOpen, openDoor } from "@/lib/home/intercom";
 import { wakePc } from "@/lib/home/wol";
 import { drinkGlass, undoGlass } from "@/lib/nutrition/water-actions";
+import { turzxNext, turzxShow } from "@/lib/turzx/command";
 import { type ButtonAction, type Gesture, loadButtonBindings } from "./button-bindings";
 
 export interface ButtonRunResult {
@@ -57,8 +58,14 @@ export async function runButtonAction(action: ButtonAction, source: string): Pro
       return { action, result: `intercom armed ${action.minutes} min`, led: 1 };
     }
     case "turzx_next": {
-      const views = listNodes().map((n) => `${n.name}:${nextView(n.name)}`);
-      return { action, result: `view ${views.join(",")}`, led: 1 };
+      turzxNext();
+      // also keep the ESP OLED frame gallery moving, as this action always did
+      const oled = listNodes().map((n) => `${n.name}:${nextView(n.name)}`);
+      return { action, result: oled.length ? `turzx next · oled ${oled.join(",")}` : "turzx next", led: 1 };
+    }
+    case "turzx_show": {
+      turzxShow(action.view);
+      return { action, result: `turzx show ${action.view}`, led: 1 };
     }
     case "turzx_pause": {
       const paused = listNodes().map((n) => togglePause(n.name));

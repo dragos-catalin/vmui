@@ -506,6 +506,7 @@ class Renderer:
         self.order: list[str] = []  # enabled ids in order
         self.base_order: list[str] = []  # from settings, before pc fan-out
         self.idx = 0
+        self.cmd_seq = 0  # last view nudge applied (src/lib/turzx/command.ts)
         self.dwell_t = time.perf_counter()
         self.trans: tuple[Image.Image, float, str] | None = None
         self.prev: Image.Image | None = None
@@ -619,6 +620,43 @@ class Renderer:
                 return
         self.idx = (self.idx + 1) % n
 
+    def apply_cmd(self, data: dict) -> None:
+        """One-shot view nudge from vmui (desk button). The state payload carries
+        `cmd` with a monotonic `seq`; apply it on the poll where the seq first
+        appears and ignore any it has already handled (so it fires once, not
+        every poll). `next` advances to the next enabled view; `show` jumps to a
+        named view, adding it to the rotation if it was disabled so the button
+        always lands somewhere."""
+        cmd = data.get("cmd")
+        if not isinstance(cmd, dict):
+            return
+        try:
+            seq = int(cmd.get("seq") or 0)
+        except (TypeError, ValueError):
+            return
+        if seq <= self.cmd_seq:
+            return
+        self.cmd_seq = seq
+        mode, vid = cmd.get("mode"), cmd.get("view")
+        if mode == "show" and vid:
+            if vid == "pc":
+                vid = next((o for o in self.order if o.startswith("pc:")), vid)
+            if vid not in self.views:
+                log(f"cmd: show {vid} ignored (unknown view)")
+                return
+            if vid not in self.order:
+                self.order = [*self.order, vid]
+            self.idx = self.order.index(vid)
+        else:
+            if len(self.order) < 2:
+                return
+            self.idx = (self.idx + 1) % len(self.order)
+        self.dwell_t = time.perf_counter()
+        self.trans = None
+        self.full_push_pending = True
+        self.enter_view(data, self.dwell_t)
+        log(f"cmd: {mode} -> {self.current().id}")
+
     def enter_view(self, data: dict, now: float) -> None:
         v = self.current()
         v.enter()
@@ -692,6 +730,8 @@ class Renderer:
         data = self.st.snapshot()
         self.apply_settings(data.get("settings") or {})
         self.sync_pc_hosts(data)
+        # a desk-button nudge wins over the dwell timer this frame
+        self.apply_cmd(data)
         v = self.current()
         due = now - self.dwell_t >= self.dwell_of(v.id, data)
         # a view that became invisible mid-dwell (pomodoro stopped) leaves early

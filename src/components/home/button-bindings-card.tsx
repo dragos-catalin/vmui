@@ -5,6 +5,7 @@ import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Field, SettingsPanel } from "@/components/ui/settings-panel";
 import { GESTURES, type ButtonAction, type ButtonBindings, type Gesture } from "@/lib/home/button-bindings-schema";
+import { TURZX_VIEW_IDS } from "@/lib/turzx/catalog";
 import { saveButtonBindingsAction, testButtonGestureAction } from "@/server/actions/button-bindings";
 import { CirclePlay, MousePointerClick, Save } from "lucide-react";
 import { useTranslations } from "next-intl";
@@ -12,7 +13,7 @@ import * as React from "react";
 import { useHomeAction } from "./use-home-action";
 
 type Kind = ButtonAction["type"];
-const KINDS = ["none", "water_add", "water_undo", "ha_script", "ha_service", "intercom_open", "intercom_arm", "turzx_next", "turzx_pause", "ambilight_movie", "pc_wake"] as const satisfies readonly Kind[];
+const KINDS = ["none", "water_add", "water_undo", "ha_script", "ha_service", "intercom_open", "intercom_arm", "turzx_next", "turzx_show", "turzx_pause", "ambilight_movie", "pc_wake"] as const satisfies readonly Kind[];
 
 function defaultFor(kind: Kind): ButtonAction {
   switch (kind) {
@@ -20,6 +21,7 @@ function defaultFor(kind: Kind): ButtonAction {
     case "ha_script": return { type: kind, script: "" };
     case "ha_service": return { type: kind, service: "light.toggle", entityId: "" };
     case "intercom_arm": return { type: kind, minutes: 45 };
+    case "turzx_show": return { type: kind, view: "pi" };
     default: return { type: kind } as ButtonAction;
   }
 }
@@ -28,6 +30,7 @@ function defaultFor(kind: Kind): ButtonAction {
  *  `POST /api/esp/button?btn=desk`, so what you save here is what the button does. */
 export function ButtonBindingsCard({ initial, scripts, defaultOpen = false }: { initial: ButtonBindings; scripts: string[]; defaultOpen?: boolean }) {
   const t = useTranslations("devices.buttons");
+  const tv = useTranslations("turzx");
   const [b, setB] = React.useState<ButtonBindings>(initial);
   const [busy, setBusy] = React.useState<string | null>(null);
   const saveAction = useHomeAction(saveButtonBindingsAction, { success: t("saved"), refresh: true });
@@ -113,6 +116,14 @@ export function ButtonBindingsCard({ initial, scripts, defaultOpen = false }: { 
                     <Input className="min-w-0" placeholder={t("servicePlaceholder")} value={a.service} aria-label={t("serviceAria")} onChange={(e) => set(g, { ...a, service: e.target.value })} />
                     <Input className="min-w-0" placeholder={t("entityPlaceholder")} value={a.entityId ?? ""} aria-label={t("entityAria")} onChange={(e) => set(g, { ...a, entityId: e.target.value })} />
                   </div>
+                )}
+                {a.type === "turzx_show" && (
+                  <Select value={a.view} onValueChange={(v) => set(g, { type: "turzx_show", view: v as (typeof TURZX_VIEW_IDS)[number] })}>
+                    <SelectTrigger className="min-w-0" aria-label={t("viewAria")}><SelectValue /></SelectTrigger>
+                    <SelectContent>
+                      {TURZX_VIEW_IDS.map((id) => <SelectItem key={id} value={id} className="truncate">{tv(`views.${id}.label`)}</SelectItem>)}
+                    </SelectContent>
+                  </Select>
                 )}
               </div>
             </li>

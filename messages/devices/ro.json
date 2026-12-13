@@ -3,7 +3,7 @@
     "title": "Butonul de birou",
     "summaryEmpty": "niciun gest configurat",
     "summaryItem": "{gesture}: {kind}",
-    "intro": "Ce face fiecare gest. Implicit: 1 click = un pahar de apă. Fereastra între clickuri e 400 ms; apăsarea lungă ≥ 1 s.",
+    "intro": "Ce face fiecare gest. Implicit: 1 click = view-ul următor pe Turzx, 2 clickuri = ecranul Raspberry Pi (statistici). Fereastra între clickuri e 400 ms; apăsarea lungă ≥ 1 s.",
     "save": "Salvează",
     "saved": "Butonul a fost reconfigurat",
     "test": "Test",
@@ -18,6 +18,7 @@
     "servicePlaceholder": "light.toggle",
     "entityAria": "entitate",
     "entityPlaceholder": "light.birou (opțional)",
+    "viewAria": "view-ul ecranului",
     "gesture": {
       "1": "1 click",
       "2": "2 clickuri",
@@ -35,6 +36,7 @@
       "intercom_open": "Interfon: deschide",
       "intercom_arm": "Interfon auto (min)",
       "turzx_next": "Turzx: view următor",
+      "turzx_show": "Turzx: salt la un view",
       "turzx_pause": "Turzx: pauză/continuă",
       "ambilight_movie": "Ambilight: movie mode",
       "pc_wake": "PC: pornește (WoL)"
@@ -48,6 +50,7 @@
       "intercom_open": "Deschide ușa cât timp sună interfonul.",
       "intercom_arm": "Deschide automat ușa pentru următoarele N minute (curier, musafir).",
       "turzx_next": "Trece ecranul Turzx la view-ul următor.",
+      "turzx_show": "Sare direct ecranul Turzx la un anumit view (ex. Raspberry Pi pentru statistici).",
       "turzx_pause": "Pune pe pauză sau reia rotația Turzx.",
       "ambilight_movie": "Comută movie mode pe Ambilight.",
       "pc_wake": "Pornește PC-ul prin Wake-on-LAN."
