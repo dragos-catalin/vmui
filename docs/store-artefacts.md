@@ -13,9 +13,8 @@ Regenerate the graphics with `node store/scripts/make-store-graphics.mjs`; gate 
 | Store / field                                   | Needed file                                                                   | Why it is missing                                                                                                        |
 | ----------------------------------------------- | ----------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
 | Google Play — phone screenshots                 | 2–8 per locale (not a repo file)                                              | Not stored in the repo. Captured on the **Galaxy S25 from the live demo hub** and uploaded straight to Play Console.     |
-| Google Play — Android TV screenshots            | 1–10 landscape ≥1366×768                                                      | Needs a **real Android TV device with network debugging**; none reachable on the LAN (`form-factors.json` `tv.blocker`). |
 | Google Play — Wear OS screenshots               | 1–10 square (1:1)                                                             | Blocked while the store listing is **In review** (asset editing disabled) (`form-factors.json` `wear.blocker`).          |
-| Google Play — TV banner                         | `store/graphics/` 1280×720 TV banner                                          | **Not generated** — no TV banner PNG exists in `store/graphics/`.                                                        |
+| Google Play — TV banner                         | `store/graphics/tv-banner-1280x720.{en,ro}.png`                               | **Delivered 2026-12-13** by `store/scripts/make-store-graphics.mjs` and uploaded.                                        |
 | Microsoft Store — installer                     | `apps/desktop/src-tauri/target/release/bundle/nsis/Vatra_0.4.0_x64-setup.exe` | **Absent**: the release build ran in a leased `deploy-clean` slot, so the NSIS bundle is not in the shared checkout.     |
 | Microsoft Store / winget — installer URL + hash | `Vatra.Vatra.installer.yaml` `InstallerUrl` / `InstallerSha256`               | Still the `$`-placeholder tokens; they can only be filled from the built installer above.                                |
 | Apple App Store — iOS/iPad/Watch screenshots    | iPhone 1320×2868 · iPad 2064×2752 · Watch 416×496                             | Need the **Simulator or a real device** — no Mac with Metal on this machine.                                             |
@@ -40,7 +39,9 @@ Listing/graphic files (measured):
 | Full Play config     | `apps/android/store/play.json`                | 16 750 | —        | source of truth: copy, tracks, Data safety, content rating |
 | Release notes (EN)   | `apps/android/store/release-notes.en.txt`     | 492    | —        | "What's new", en-US (≤500 chars, plain text)               |
 | Release notes (RO)   | `apps/android/store/release-notes.ro.txt`     | 533    | —        | "What's new", ro-RO (≤500 chars, plain text)               |
-| Form-factor state    | `apps/android/store/form-factors.json`        | 598    | —        | hand-maintained phone/wear/tv status + versionCodes        |
+| Android TV shots (5) | `store/graphics/androidtv-{1-rooms,2-device-focus,3-living-room,4-kitchen-office,5-join-a-home}.png` | 68 081 / 78 365 / 73 981 / 78 707 / 38 876 | 1920×1080 | Play Android TV screenshots (real Bedroom TV, 2026-12-13)  |
+| TV banner (EN/RO)    | `store/graphics/tv-banner-1280x720.{en,ro}.png` | 18 840 / 18 660 | 1280×720 | Play "TV banner" for the Android TV form factor           |
+| Form-factor state    | `apps/android/store/form-factors.json`        | 855    | —        | hand-maintained phone/wear/tv status + versionCodes        |
 
 > The `store/graphics/windows-window-*.png` files are **Microsoft Store** screenshots — do not count
 > them under Play.

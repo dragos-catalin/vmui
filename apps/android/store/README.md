@@ -159,8 +159,25 @@ factor → Wear OS** (Android TV is the same page):
 State measured on 2026-12-13: `:wear` form factor added, tester list "Vatra internal" created, and
 `1000003 (0.4.0)` **published to the Wear-only internal testing track** ("Available to internal
 testers") → Play reports **"Wear OS 1 of 3 complete"**. `:tv` form factor added and `tv-release.aab`
-built, but step 1 there needs a real Android TV device (none is available and emulators are not used
-on this machine), so TV is blocked on hardware.
+built.
+
+**Android TV is DONE (2026-12-13, Play now shows the form factor "Active").** It was captured on the
+owner's real Bedroom TV — a Chromecast with Google TV (`sabrina_prod_stable`, Android 14, leanback,
+1920x1080 override, network debugging on `adb connect 192.168.100.31:44871`). Five 1920x1080
+screenshots + a generated `tv-banner-1280x720.{en,ro}.png` live in `store/graphics/`
+(`store/graphics/androidtv-shots.md` describes the capture and the pairing traps). Two things to know:
+
+- **A TV whose code was approved from the owner's PC reads nothing.** `bindingFor`
+   (`src/lib/devices/pairing.ts`) binds an approval made through the shared desktop token only for
+   `vitals-*` platforms, so a `vatra-tv` row stays `user_id = NULL`, every `/api/v1/app/*` call answers
+   `403 not_bound`, and the app used to print "Can't reach the hub." Link the device to a member
+   (hub → Family → Devices) and the dashboard appears on the next poll. The apps now show the refusal
+   for what it is (`tv_unbound` / `tv_refused` strings in `apps/android/{tv,wear}`).
+- Play's **"Upload Android TV screenshots for all store listings"** opens the default store listing
+   editor (Step 1 Assets → Step 2 Review, which also asks the AI-asset declaration). The asset library
+   attaches an upload to the slot that opened it, so the banner must be removed from *screenshots* and
+   re-attached in the *TV banner* field. Save on step 2, then **Publishing overview → Submit changes for
+   review**; the opt-in unlocks right after and the form factor turns Active.
 
 **Consequence to remember:** the 0.4.0 production release carries only `:app`. Until the Wear and TV
 bundles are attached on their own tracks, the listing promises Wear OS and Google TV without
