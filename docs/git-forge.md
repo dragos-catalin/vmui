@@ -96,6 +96,31 @@ FORGE_ALERT_NTFY=https://ntfy.sh/<your-topic>                 # or a self-hosted
 The vmui alert system already supports discord/slack/ntfy/webhook/smtp
 (`src/lib/alert-channels.ts`) — point `FORGE_ALERT_WEBHOOK` at one of those.
 
+**ntfy is self-hosted on the Pi** (`pi/ntfy/compose.yaml`, port 8080). Subscribe in the
+ntfy phone app to `http://homepi.taild1532d.ts.net:8080/vatra-alerts-<suffix>` (the exact
+URL is `FORGE_ALERT_NTFY` in `.private/forge.env`). On the LAN/Tailscale the topic name is
+the only secret; add auth (`NTFY_AUTH_DEFAULT_ACCESS=deny-all` + a user) before exposing it
+on a public hostname.
+
+## Offsite setup (Cloudflare R2 or Backblaze B2)
+
+1. Cloudflare dashboard → **R2** → *Create bucket* (e.g. `vatra-backup`). Note the
+  **S3 endpoint** (`https://<account_id>.r2.cloudflarestorage.com`).
+2. R2 → **Manage R2 API Tokens** → *Create API token* → permissions **Object Read & Write**,
+  scoped to that bucket. Copy the **Access Key ID** and **Secret Access Key** (shown once).
+3. Put them in `.private/forge.env`:
+  ```
+  RESTIC_REPOSITORY_OFFSITE=s3:https://<account_id>.r2.cloudflarestorage.com/vatra-backup
+  AWS_ACCESS_KEY_ID=<access key id>
+  AWS_SECRET_ACCESS_KEY=<secret>
+  ```
+4. Init + first run: `pwsh -NoProfile -File scripts/forge-restic.ps1 -Offsite`
+  (retention 7 daily / 4 weekly / 6 monthly / 1 yearly). It is also wired into the weekly
+  block, so it runs by itself after that.
+
+Backblaze B2 is identical with the S3-compatible endpoint
+`s3:https://s3.<region>.backblazeb2.com/<bucket>`.
+
 ## Disaster recovery
 
 Everything is reproducible from `E:\gh` because each repo has all three remotes.

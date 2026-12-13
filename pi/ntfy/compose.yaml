@@ -1,0 +1,26 @@
+# homepi: ntfy — push notifications to the phone for backups/alerts (3-2-1 monitoring).
+# Reachable on LAN + Tailscale at http://homepi.taild1532d.ts.net:8080/<topic>.
+# The topic NAME is the secret on a private network; add auth before exposing it publicly.
+# Deploy: scp this to /srv/homepi/ntfy/ and `docker compose up -d`.
+name: ntfy
+
+services:
+  ntfy:
+    image: binwiederhier/ntfy:v2.38.4
+    container_name: ntfy
+    restart: unless-stopped
+    command: serve
+    environment:
+      TZ: Europe/Bucharest
+      NTFY_BASE_URL: "http://homepi.taild1532d.ts.net:8080"
+      NTFY_LISTEN_HTTP: ":80"
+      NTFY_CACHE_FILE: "/var/cache/ntfy/cache.db"
+      NTFY_CACHE_DURATION: "72h"
+      NTFY_BEHIND_PROXY: "true"
+      # private network for now (LAN + tailnet); switch to deny-all + a user before a public host
+      NTFY_AUTH_DEFAULT_ACCESS: "read-write"
+    ports:
+      - "8080:80"
+    volumes:
+      - /srv/data/ntfy:/var/cache/ntfy
+      - /etc/localtime:/etc/localtime:ro
