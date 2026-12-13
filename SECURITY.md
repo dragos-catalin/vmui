@@ -1,7 +1,7 @@
 # Security policy
 
 > DRAFT — for lawyer review, not legal advice. The safe-harbour wording in particular needs review.
-> `security@dragoscatalin.ro` is a placeholder the publisher may change; keep it in sync with
+> `security@dragoscatalin.ro` is the published security contact; keep it in sync with
 > `public/.well-known/security.txt` and `VATRA_SECURITY_EMAIL`.
 
 Vatra is a self-hosted smart-home hub that can open doors, control heating and run commands on
@@ -21,7 +21,7 @@ machines. We take reports seriously and thank everyone who reports responsibly.
 
 ## Reporting a vulnerability
 
-- Email **security@dragoscatalin.ro** (placeholder). English or Romanian.
+- Email **security@dragoscatalin.ro**. English or Romanian.
 - Or use GitHub private vulnerability reporting on the repository, once it is public.
 - Please include: affected component and version, steps to reproduce, impact, and whether it is
   already public. Do not include other people's personal data.

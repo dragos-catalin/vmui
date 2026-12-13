@@ -28,7 +28,7 @@
       "sharesData": true,
       "encryptedInTransit": true,
       "usersCanRequestDeletion": true,
-      "dataDeletionUrl": "https://vatra.dragoscatalin.ro/account/delete",
+      "dataDeletionUrl": "https://vatra-demo-oouyuce4fq-lm.a.run.app/account/delete",
       "committedToPlayFamiliesPolicy": false,
       "note": "The app is a remote for the user's own hub. Household data lives on the hub (the user's own device), not with us. The rows below describe what leaves the phone and where it goes."
     },
@@ -49,7 +49,7 @@
         "shared": false,
         "optional": true,
         "purposes": ["App functionality"],
-        "note": "ACCESS_FINE_LOCATION / ACCESS_BACKGROUND_LOCATION are declared only so the 'home'/'away' check can run when the screen is off. The precise position never leaves the device."
+        "note": "v1 declares ACCESS_FINE_LOCATION only (with the coarse permission) for the optional on-device 'home'/'away' geofence, read while the app is in use. ACCESS_BACKGROUND_LOCATION was removed on 2026-12-13 (owner decision) and the Play background-location question is answered No. The precise position never leaves the device."
       },
       {
         "category": "Device or other IDs",
@@ -102,7 +102,7 @@
     "securityPractices": {
       "dataEncryptedInTransit": true,
       "dataEncryptedAtRest": true,
-      "dataDeletionRequest": "https://vatra.dragoscatalin.ro/account/delete",
+      "dataDeletionRequest": "https://vatra-demo-oouyuce4fq-lm.a.run.app/account/delete",
       "note": "TLS to the hub; per-device AES-256-GCM key for end-to-end-encrypted notification content in Vatra Cloud."
     },
     "permissionsDeclared": [
@@ -110,19 +110,21 @@
       "android.permission.POST_NOTIFICATIONS — house notifications",
       "android.permission.USE_FULL_SCREEN_INTENT — a full-screen alert for calls/intercom from the hub",
       "android.permission.NFC — read/write house-action stickers",
-      "android.permission.ACCESS_COARSE_LOCATION / ACCESS_FINE_LOCATION / ACCESS_BACKGROUND_LOCATION — optional presence only"
+      "android.permission.ACCESS_COARSE_LOCATION / ACCESS_FINE_LOCATION — optional presence only (foreground; no ACCESS_BACKGROUND_LOCATION in v1)"
     ],
     "_ownerActions": [
-      "TODO(owner): complete the Data safety form in Play Console using this skeleton as the source.",
-      "TODO(owner): declare the foreground-service and full-screen-intent types Play now requires.",
-      "TODO(owner): provide a Play account, the upload keystore + App Signing, and the 12-tester / 14-day closed test.",
-      "TODO(owner): publish the hosted account-deletion page at /account/delete and the privacy policy at /privacy before submitting."
+      "DONE 2026-12-13: Data safety form completed in Play Console (App content shows no items needing attention).",
+      "DONE 2026-12-13: full-screen-intent declaration submitted (core functionality = Other, pre-grant = No); background-location question answered No after the permission was removed.",
+      "DONE 2026-12-13: upload keystore generated at .private/vatra-upload.jks (alias vatra-upload) and AAB 0.4.0 (versionCode 2) uploaded to the production track, 30 countries.",
+      "DONE 2026-12-13: /privacy, /legal and /account/delete answer 200 on the demo hub; the URLs above are the ones entered in Play.",
+      "TODO(owner): deploy https://vatra.dragoscatalin.ro and switch the legal URLs to it (the demo hub is the current host)."
     ]
   },
   "urls": {
-    "privacyPolicyUrl": "https://vatra.dragoscatalin.ro/privacy",
-    "supportUrl": "https://vatra.dragoscatalin.ro/support",
-    "marketingUrl": "https://vatra.dragoscatalin.ro",
+    "$comment": "These are the URLs actually entered in Play Console (the demo hub answers 200). Switch them to https://vatra.dragoscatalin.ro/* once that domain is deployed and serving the app.",
+    "privacyPolicyUrl": "https://vatra-demo-oouyuce4fq-lm.a.run.app/privacy",
+    "supportUrl": "https://vatra-demo-oouyuce4fq-lm.a.run.app/legal",
+    "marketingUrl": "https://vatra-demo-oouyuce4fq-lm.a.run.app",
     "supportEmail": "support@dragoscatalin.ro"
   },
   "categorization": {

@@ -25,7 +25,6 @@ export default async function SupportPage() {
         <LegalText>{t("contact.body")}</LegalText>
         <p className="mt-2 text-sm">
           <MailLink email={c.supportEmail} />
-          <Placeholder show={c.supportEmailPlaceholder} label={tl("todoOwner")} />
         </p>
         <p className="mt-1 text-xs text-fg-muted">{t("contact.languages")}</p>
       </PageSection>

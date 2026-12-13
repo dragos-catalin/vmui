@@ -1,100 +1,99 @@
 # winget manifest — Vatra.Vatra
 
-The scoop/winget package manifest for the Vatra Windows desktop app (Tauri 2, NSIS
-installer, per-user). Package identifier `Vatra.Vatra`; `winget install --id Vatra.Vatra -e`
-(or `winget install vatra` via the `Moniker`).
+The winget package manifest for the Vatra Windows desktop app (Tauri 2, NSIS
+installer, per-user). Package identifier `Vatra.Vatra`;
+`winget install --id Vatra.Vatra -e` (or `winget install vatra` via the Moniker).
+
+The full submission procedure is in
+[`docs/runbooks/winget-submission.md`](../../../../docs/runbooks/winget-submission.md).
 
 This folder mirrors the exact layout the winget-pkgs repository expects:
 
 ```
 manifests/v/Vatra/Vatra/0.4.0/
-├── Vatra.Vatra.yaml               # version manifest
-├── Vatra.Vatra.installer.yaml     # installer manifest
-├── Vatra.Vatra.locale.en-US.yaml  # default locale (en-US)
-└── Vatra.Vatra.locale.ro-RO.yaml  # additional locale (ro-RO)
+├── Vatra.Vatra.yaml                # version manifest
+├── Vatra.Vatra.installer.yaml      # installer manifest
+├── Vatra.Vatra.locale.en-US.yaml   # default locale (en-US)
+└── Vatra.Vatra.locale.ro-RO.yaml   # additional locale (ro-RO)
 ```
 
-Schema: **1.6.0** (`ManifestVersion: "1.6.0"`), the current multi-file manifest scheme
-(<https://github.com/microsoft/winget-cli/tree/master/schemas/JSON/manifests>).
+Schema: **1.12.0** (`ManifestVersion: 1.12.0`) — the current multi-file manifest
+scheme shipped with Windows Package Manager 1.12 and validated by winget-pkgs.
 
 ## Facts this manifest encodes
 
-| Field                 | Value                                                                       | Source                                                       |
-| --------------------- | --------------------------------------------------------------------------- | ------------------------------------------------------------ |
-| PackageIdentifier      | `Vatra.Vatra`                                                               | fixed                                                        |
-| PackageVersion         | `0.4.0`                                                                     | `apps/desktop/src-tauri/tauri.conf.json` `version`           |
-| InstallerType          | `nullsoft`                                                                  | Tauri NSIS bundle — **winget's enum value is `nullsoft`, there is no `nsis`** |
-| Architecture           | `x64`                                                                       | `partner-center.json` `package.architecture`                 |
-| Scope                  | `user`                                                                      | `partner-center.json` `package.installScope`                 |
-| Silent switch          | `/S` (Silent + SilentWithProgress)                                          | `partner-center.json` `package.silentInstallArgs`            |
-| MinimumOSVersion       | `10.0.17763.0` (Windows 10 1809+)                                           | `partner-center.json` `properties.systemRequirements.os`     |
-| Publisher              | `Dragos Catalin Vladulescu`                                                 | `partner-center.json` / legal docs                           |
-| License                | `AGPL-3.0` (repo `package.json` declares the SPDX `AGPL-3.0-only`)          | `NOTICE.md`, `LICENSE`                                       |
-| Moniker                | `vatra`                                                                     | product name                                                 |
-| Locales                | `en-US` (default), `ro-RO`                                                  | app ships Romanian + English                                 |
+| Field                  | Value                                    | Source                                                                       |
+| ---------------------- | ---------------------------------------- | ---------------------------------------------------------------------------- |
+| PackageIdentifier      | `Vatra.Vatra`                            | verified unused (`winget search --id Vatra.Vatra -e` → "No package found")   |
+| PackageVersion         | `0.4.0`                                  | `apps/desktop/src-tauri/tauri.conf.json` `version`                           |
+| InstallerType          | `nullsoft`                               | Tauri NSIS bundle — winget's enum has no `nsis` value                        |
+| Architecture           | `x64`                                    | `partner-center.json` `package.architecture`                                 |
+| Scope                  | `user`                                   | `tauri.conf.json` `bundle.windows.nsis.installMode = "currentUser"`          |
+| Silent switch          | `/S`                                     | Nullsoft default                                                             |
+| MinimumOSVersion       | `10.0.17763.0` (Windows 10 1809+)        | `partner-center.json` `properties.systemRequirements.os`                     |
+| ReleaseDate            | `2026-10-18`                             | `CHANGELOG.md` 0.4.0                                                         |
+| AppsAndFeaturesEntries | `DisplayName: Vatra`, `Publisher: Vatra` | ARP values written by NSIS (`productName` / `bundle.publisher`)              |
+| Publisher              | `Vatra`                                  | matches ARP and the `Vatra.Vatra` identifier                                 |
+| License                | `AGPL-3.0-only`                          | root `package.json` `license`                                                |
+| Moniker                | `vatra`                                  | product name                                                                 |
+| Locales                | `en-US` (default), `ro-RO`               | app ships Romanian + English                                                 |
+| ElevationRequirement   | **omitted on purpose**                   | fixed per-user, non-elevating installer — no enum value fits; see note below |
 
-## Step 1 — fill the two placeholders (release workflow / owner)
+**Why `ElevationRequirement` is omitted.** The installer is per-user
+(`installMode: currentUser`) and never requests elevation. Of winget's three
+values, `elevationRequired` is false, `elevatesSelf` is false (there is no
+runtime elevation logic), and `elevationProhibited` would make winget refuse the
+install when run from an elevated shell (and can fail the repository's admin
+install scan). `Scope: user` is the correct, sufficient signal.
 
-`Vatra.Vatra.installer.yaml` carries two template tokens that a real submission needs
-substituted (they are intentionally invalid until then — see the note below):
+## The two release-time tokens
 
-- `InstallerUrl` → the versioned, immutable HTTPS URL of the shipped `Vatra_0.4.0_x64-setup.exe`,
-  e.g. `https://<product-domain>/download/windows/Vatra_0.4.0_x64-setup.exe`
-  (same URL pattern as `partner-center.json` `package.installerUrl`).
-- `InstallerSha256` → the SHA-256 of that exact file (64 lowercase hex chars).
+`Vatra.Vatra.installer.yaml` carries two tokens that only exist once the installer
+is built and served:
 
-The easy way is to let wingetcompute it:
+- `InstallerUrl` → the versioned HTTPS URL of the shipped installer
+- `InstallerSha256` → the SHA-256 of that exact file (64 hex chars, uppercase)
 
-```powershell
-# Recomputes InstallerUrl + InstallerSha256 from the live URL and bumps the version.
-wingetcreate update Vatra.Vatra --version 0.4.0 --urls "https://<product-domain>/download/windows/Vatra_0.4.0_x64-setup.exe" --submit
-```
-
-Or compute the hash locally and paste it:
-
-```powershell
-(Get-FileHash .\Vatra_0.4.0_x64-setup.exe -Algorithm SHA256).Hash.ToLower()
-```
-
-> **Why the placeholders do not validate as-is.** `wingetvalidate` requires `InstallerUrl` to
-> match `^https?://.+` and `InstallerSha256` to be 64 hex characters, so the schema flags the two
-> `${...}` tokens until Step 1 is done. The files still parse as YAML; only the schema check
-> complains. This is deliberate: the URL and hash only exist after the installer is built and
-> uploaded, and hard-coding a stale hash is worse than a loud placeholder.
-
-## Step 2 — validate locally
+`winget validate` fails while they are present (and **only** then — everything
+else validates clean). Fill them with the release script, which computes the real
+hash from the built installer and writes all four files:
 
 ```powershell
-# winget ships with App Installer; wingetcreate via: winget install Microsoft.WingetCreate
-winget validate --manifest .\manifests\v\Vatra\Vatra\0.4.0
-# or
-wingetcreate validate .\manifests\v\Vatra\Vatra\0.4.0
+# dry run (default): prints the hash and the files it would write
+pwsh -NoProfile -File scripts/ops/publish-winget.ps1 `
+  -InstallerPath apps/desktop/src-tauri/target/release/bundle/nsis/Vatra_0.4.0_x64-setup.exe `
+  -Url "https://vatra.dragoscatalin.ro/download/windows/Vatra_0.4.0_x64-setup.exe"
+
+# add -Apply to write the files
 ```
 
-`winget validate` must exit 0 **after** Step 1. It will report the two pattern errors before.
-
-## Step 3 — submit
-
-Two equivalent routes:
+Or let wingetcreate recompute both from the live URL:
 
 ```powershell
-# A) wingetcreate builds the PR for you (needs a GitHub PAT with public_repo on a fork of microsoft/winget-pkgs)
-wingetcreate submit --token <GITHUB_PAT> .\manifests\v\Vatra\Vatra\0.4.0
+wingetcreate update Vatra.Vatra --version 0.4.0 `
+  --urls "https://vatra.dragoscatalin.ro/download/windows/Vatra_0.4.0_x64-setup.exe" `
+  --submit --token $env:GITHUB_PAT
 ```
 
-```text
-# B) Manual fork + PR to https://github.com/microsoft/winget-pkgs
-1. Fork microsoft/winget-pkgs.
-2. Copy this folder to manifests/v/Vatra/Vatra/0.4.0/ on a branch.
-3. Open a PR titled: New version: Vatra.Vatra version 0.4.0
-   The automated moderation pipeline validates the manifest, downloads the installer,
-   verifies the SHA-256 and (for an NSIS installer) inspects the silent install.
+## Validate locally
+
+```powershell
+winget validate --manifest apps\desktop\store\winget\manifests\v\Vatra\Vatra\0.4.0
 ```
+
+Expected once the tokens are filled: `Manifest validation succeeded.` (exit 0).
+(wingetcreate v1.12.x has no `validate` verb — use `winget validate`.)
+
+## Submit
+
+See [`docs/runbooks/winget-submission.md`](../../../../docs/runbooks/winget-submission.md)
+for the `wingetcreate submit` route, the manual `gh` fork + branch + PR route, the
+CLA requirement, the CI pipeline and how to verify the PR passed.
 
 ## What the owner must provide
 
-1. **The product domain** (`<product-domain>`) and the versioned HTTPS download URL it serves.
-2. **The installer hash** (or run `wingetcreate update …`).
-3. **A GitHub account/PAT** for the `wingetcreate submit` route (the winget-pkgs PR is public).
-4. Optional: confirm `vatra.dragoscatalin.ro` (or the chosen domain) is the Publisher/Privacy/Support
-   URL host used above.
+1. The download host that serves the versioned HTTPS installer URL (the manifests
+   currently assume `vatra.dragoscatalin.ro`; change it in the publish script's
+   `-Url` and in `Vatra.Vatra.locale.en-US.yaml`).
+2. A GitHub PAT with the `public_repo` scope for the automated route, and the
+   signed Microsoft CLA (first submission only).

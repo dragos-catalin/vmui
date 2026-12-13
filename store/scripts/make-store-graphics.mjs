@@ -8,6 +8,7 @@
 //   play-feature-1024x500.{en,ro}.png   Google Play feature graphic 1024x500  (PNG, no alpha)
 //   microsoft-logo-300.png           Microsoft Store 1:1 logo        300x300   (PNG, no alpha)
 //   microsoft-poster-720x1080.{en,ro}.png Microsoft Store 2:3 poster  720x1080  (PNG, no alpha)
+//   microsoft-boxart-1080.{en,ro}.png  Microsoft Store 1:1 box art   1080x1080 (PNG, no alpha)
 //   apple-icon-1024.png              App Store icon                  1024x1024 (PNG, no alpha)
 //   svg/<name>.svg                   the same art as vector source (edit these)
 //
@@ -129,6 +130,24 @@ function microsoftPoster(locale) {
     y += 62;
   }
   return canvas(720, 1080, parts.join("\n"));
+}
+
+// Partner Center asks for a 1:1 1080x1080 box art on the EXE/Win32 submission.
+// Deliberately sparse: the mark, the wordmark and one line — box art is shown small.
+function microsoftBoxArt(locale) {
+  const isRo = locale === "ro";
+  const tagline = isRo ? "casă și mașini" : "home & machines";
+  const line = isRo
+    ? "Lumini, scene și notificările casei"
+    : "Lights, scenes and house notifications";
+  const parts = [
+    mark(540, 396, 400),
+    text(540, 700, "Vatra", { size: 150, tracking: -0.045 }),
+    text(540, 768, tagline, { size: 46, fill: EMBER, weight: 600 }),
+    `<rect x="480" y="818" width="120" height="5" rx="2.5" fill="${EMBER}" opacity="0.9"/>`,
+    text(540, 886, line, { size: 32, fill: MUTED, weight: 400, family: UI_STACK, tracking: 0 }),
+  ];
+  return canvas(1080, 1080, parts.join("\n"));
 }
 
 // ---- image encode / decode (pure Node, no deps) -------------------------------------
@@ -307,6 +326,8 @@ const ASSETS = [
   { name: "play-feature-1024x500.ro", w: 1024, h: 500, svg: featureGraphic("ro") },
   { name: "microsoft-poster-720x1080.en", w: 720, h: 1080, svg: microsoftPoster("en") },
   { name: "microsoft-poster-720x1080.ro", w: 720, h: 1080, svg: microsoftPoster("ro") },
+  { name: "microsoft-boxart-1080.en", w: 1080, h: 1080, svg: microsoftBoxArt("en") },
+  { name: "microsoft-boxart-1080.ro", w: 1080, h: 1080, svg: microsoftBoxArt("ro") },
 ];
 
 async function main() {

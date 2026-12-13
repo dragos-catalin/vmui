@@ -8,13 +8,13 @@ plugins {
 val keystorePath: String? = System.getenv("ANDROID_KEYSTORE_PATH")
 
 android {
-    namespace = "ro.vatra.app"
+    namespace = "ro.vatra.home"
     compileSdk = 37
 
     defaultConfig {
         // Shared with :wear (the Data Layer only connects apps with one id + signing key)
         // and :tv (another artefact of the same Play listing).
-        // Play package name (ro.vatra.app is taken on Google Play); namespace stays ro.vatra.app.
+        // ro.vatra.app was taken on Google Play, so both applicationId and namespace use ro.vatra.home.
         applicationId = "ro.vatra.home"
         minSdk = 29
         targetSdk = 36

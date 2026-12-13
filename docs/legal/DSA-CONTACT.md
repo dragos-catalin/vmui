@@ -1,22 +1,22 @@
 # Digital Services Act — points of contact
 
 > **DRAFT — for lawyer review, not legal advice.** Published on every hub at `/legal`
-> (`messages/legal/*`, `src/app/(legal)/legal/page.tsx`). Version 0.1, 2026-11-07.
+> (`messages/legal/*`, `src/app/(legal)/legal/page.tsx`). Version 0.2, 2026-12-13.
 
 ---
 
 ## English
 
 **Provider:** Dragos Catalin Vladulescu, individual developer, Romania.
-**Postal address:** [P.O. box — owner to fill before store launch]
-**Phone:** [P.O. box — owner to fill before store launch] _(placeholder; a phone number is optional
-under DSA, but stores may ask for one)_
+**Postal address:** not published yet — the owner must supply one before store launch
+(`docs/legal/LAWYER-CHECKLIST.md` › Owner actions).
+**Phone:** not published (optional under the DSA, but stores may ask for one as a trader contact).
 
-| Purpose                                                                                                     | Contact                                   | Languages         |
-| ----------------------------------------------------------------------------------------------------------- | ----------------------------------------- | ----------------- |
-| Single point of contact for Member State authorities, the Commission and the Board (Reg. 2022/2065 art. 11) | privacy@dragoscatalin.ro _(placeholder)_  | English, Romanian |
-| Single point of contact for recipients of the service (art. 12)                                             | privacy@dragoscatalin.ro _(placeholder)_  | English, Romanian |
-| Security vulnerabilities                                                                                    | security@dragoscatalin.ro _(placeholder)_ | English, Romanian |
+| Purpose                                                                                                     | Contact                   | Languages         |
+| ----------------------------------------------------------------------------------------------------------- | ------------------------- | ----------------- |
+| Single point of contact for Member State authorities, the Commission and the Board (Reg. 2022/2065 art. 11) | privacy@dragoscatalin.ro  | English, Romanian |
+| Single point of contact for recipients of the service (art. 12)                                             | privacy@dragoscatalin.ro  | English, Romanian |
+| Security vulnerabilities                                                                                    | security@dragoscatalin.ro | English, Romanian |
 
 **Legal representative (art. 13):** not required — the provider is established in the EU (Romania).
 
@@ -40,13 +40,14 @@ own services to its household.
 ## Română
 
 **Furnizor:** Dragos Catalin Vladulescu, dezvoltator persoană fizică, România.
-**Adresă poștală:** [P.O. box — owner to fill before store launch]
+**Adresă poștală:** nu este publicată încă — proprietarul trebuie să o furnizeze înainte de
+lansarea în magazine (`docs/legal/LAWYER-CHECKLIST.md` › Owner actions).
 
-| Scop                                                                                                   | Contact                                  | Limbi           |
-| ------------------------------------------------------------------------------------------------------ | ---------------------------------------- | --------------- |
-| Punct unic de contact pentru autoritățile statelor membre, Comisie și Comitet (Reg. 2022/2065 art. 11) | privacy@dragoscatalin.ro _(provizoriu)_  | engleză, română |
-| Punct unic de contact pentru destinatarii serviciului (art. 12)                                        | privacy@dragoscatalin.ro _(provizoriu)_  | engleză, română |
-| Vulnerabilități de securitate                                                                          | security@dragoscatalin.ro _(provizoriu)_ | engleză, română |
+| Scop                                                                                                   | Contact                   | Limbi           |
+| ------------------------------------------------------------------------------------------------------ | ------------------------- | --------------- |
+| Punct unic de contact pentru autoritățile statelor membre, Comisie și Comitet (Reg. 2022/2065 art. 11) | privacy@dragoscatalin.ro  | engleză, română |
+| Punct unic de contact pentru destinatarii serviciului (art. 12)                                        | privacy@dragoscatalin.ro  | engleză, română |
+| Vulnerabilități de securitate                                                                          | security@dragoscatalin.ro | engleză, română |
 
 **Reprezentant legal (art. 13):** nu este necesar — furnizorul este stabilit în UE (România).
 

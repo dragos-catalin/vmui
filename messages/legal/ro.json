@@ -1,7 +1,7 @@
 {
   "draft": "Ciornă pentru verificare juridică. Nu este consultanță juridică.",
-  "placeholder": "Valoare provizorie: editorul trebuie să o confirme înainte de lansarea în magazine.",
-  "todoOwner": "TODO(owner)",
+  "placeholder": "Acțiune owner: editorul trebuie să o completeze înainte de lansarea în magazine.",
+  "todoOwner": "Acțiune owner",
   "updated": "Ultima actualizare: {date}",
   "nav": {
     "label": "Pagini legale",

@@ -1,21 +1,27 @@
 # Lawyer checklist — Vatra (P11-01)
 
-> **DRAFT — for lawyer review, not legal advice.** Prepared 2026-11-07 for a Romanian/EU lawyer.
-> Documents in this folder: PRIVACY-APPS.md, PRIVACY-CLOUD.md, TERMS-CLOUD-DRAFT.md,
-> DSA-CONTACT.md, AI-DISCLOSURE.md; hub pages `/privacy`, `/legal`, `/licenses`,
-> `/account/delete`; repo `SECURITY.md`, `public/.well-known/security.txt`, `LICENSE` (AGPL-3.0),
-> `NOTICE.md`.
+> **DRAFT — for lawyer review, not legal advice.** Prepared 2026-11-07; factual gaps closed
+> 2026-12-13 (see "Closed 2026-12-13" below). Documents in this folder: PRIVACY-APPS.md,
+> PRIVACY-CLOUD.md, TERMS-CLOUD-DRAFT.md, DSA-CONTACT.md, AI-DISCLOSURE.md, license-policy.md;
+> hub pages `/privacy`, `/legal`, `/licenses`, `/support`, `/account/delete`; repo `SECURITY.md`,
+> `public/.well-known/security.txt`, `LICENSE` (AGPL-3.0), `NOTICE.md`.
+> Every remaining **non-legal** gap is in **Owner actions**; every **legal** question is in
+> **Lawyer questions**.
 
 ## Context in one paragraph
 
 Vatra is a self-hosted smart-home hub (Raspberry Pi / VM, AGPL-3.0) with native apps (Android,
 iOS, Windows) published by an individual (Dragos Catalin Vladulescu, Romania) under personal
-developer accounts. Household data stays on the user's hub. Optional "Vatra Cloud" (free beta,
-Google Cloud EU) relays encrypted traffic, end-to-end-encrypted push and ACME DNS challenges. The
-hub can open the front door (intercom), control heating and run a local AI assistant; a nutrition
-coach can call the publisher's codai AI gateway.
+developer accounts — not a company, so there is no CUI/TVA to state. Household data stays on the
+user's hub. Optional "Vatra Cloud" (free beta, Google Cloud EU) relays encrypted traffic,
+end-to-end-encrypted push and ACME DNS challenges. The hub can open the front door (intercom),
+control heating and run a local AI assistant; a nutrition coach can call the publisher's codai AI
+gateway. The Android build was submitted to Google Play on **2026-12-13** (package
+`ro.vatra.home`; iOS/desktop stay `ro.vatra.app` / `ro.vatra.desktop`). The legal pages are served
+from the Vatra Cloud demo hub today (`https://vatra-demo-oouyuce4fq-lm.a.run.app`); the product
+domain `vatra.dragoscatalin.ro` is not deployed yet.
 
-## Open questions
+## Lawyer questions (only a lawyer can answer)
 
 | #   | Topic                           | Question                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    | Where it matters                                      |
 | --- | ------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------- |
@@ -36,17 +42,39 @@ coach can call the publisher's codai AI gateway.
 | L15 | codai as processor              | The publisher's own codai gateway processes coach facts: DPA / retention / no-training statement needed?                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    | AI-DISCLOSURE.md                                      |
 | L16 | ePrivacy                        | Hub sets only strictly necessary cookies (session, locale, appearance, sidebar state). Confirm no consent banner needed (Law 506/2004 art. 4(5)).                                                                                                                                                                                                                                                                                                                                                                                                                                                           | Hub                                                   |
 
-## Placeholders the owner must fill before store launch
+## Owner actions
 
-| Placeholder                                                                        | Where                                             | How to set                                                       |
-| ---------------------------------------------------------------------------------- | ------------------------------------------------- | ---------------------------------------------------------------- |
-| `privacy@dragoscatalin.ro` (confirm mailbox exists)                                | all docs, `/privacy`, `/legal`, `/account/delete` | `VATRA_PRIVACY_EMAIL` env on the hub image; edit docs            |
-| `security@dragoscatalin.ro` (confirm mailbox exists)                               | SECURITY.md, security.txt, `/legal`               | `VATRA_SECURITY_EMAIL`; edit `public/.well-known/security.txt`   |
-| `[P.O. box — owner to fill before store launch]` (postal address)                  | all docs, `/legal`                                | `VATRA_PUBLISHER_POSTAL`                                         |
-| Phone (same placeholder)                                                           | `/legal`, DSA-CONTACT.md                          | `VATRA_PUBLISHER_PHONE`                                          |
-| Source URL `https://github.com/dragoscatalin/vatra` (repo is private today)        | `/licenses`, security.txt `Policy`                | `VATRA_SOURCE_URL`                                               |
-| Commit shown on `/licenses`                                                        | `/licenses`                                       | `VATRA_COMMIT` at image build (release workflow)                 |
-| security.txt `Canonical` `https://vatra.dragoscatalin.ro/.well-known/security.txt` | security.txt                                      | Publish the file at that URL, or change it to the product domain |
-| Public account-deletion URL for store listings                                     | PRIVACY-APPS.md §7                                | e.g. the demo hub's `/account/delete` or the product site        |
-| Log bucket retention 30 days                                                       | PRIVACY-CLOUD.md §5                               | Cloud Logging retention on `dragos-devcloud`                     |
-| security.txt `Expires: 2027-11-07`                                                 | security.txt                                      | Renew yearly                                                     |
+The only values that are genuinely not available yet. Each is stated once in the documents
+("owner action") rather than as a scattered TODO; every other legal value is filled with a true,
+published one. Set the env override where a mechanism exists so a fork can supply its own.
+
+| #   | Action                                                                                                           | Where it lands                                                 | Why it is still open                                       |
+| --- | ---------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------- | ---------------------------------------------------------- |
+| A1  | Supply a postal address (P.O. box or equivalent) and, optionally, a phone (E.164)                                | `/legal`, all docs, DSA-CONTACT.md                             | Not obtained yet                                           |
+| A2  | Deploy `vatra.dragoscatalin.ro` and switch every base URL to it                                                  | store listings, `DEFAULT_PUBLIC_URL`, security.txt `Canonical` | Domain registered, no server deployed                      |
+| A3  | Set Cloud Logging retention on `dragos-devcloud` to 30 days                                                      | Vatra Cloud logs                                               | Must match the retention stated in PRIVACY-CLOUD.md §5     |
+| A4  | Confirm the public source repository name (today `github.com/dragos-catalin/vmui`; private)                      | `/licenses`, security.txt `Policy`                             | AGPL §13 source offer needs a reachable URL                |
+| A5  | Renew `security.txt` `Expires` (currently 2027-11-07) and publish it at the `Canonical` URL                      | `public/.well-known/security.txt`                              | Yearly renewal                                             |
+| A6  | Provide the release version/commit for the `/licenses` page                                                      | `/licenses`                                                    | Set from the image build (`VATRA_VERSION`, `VATRA_COMMIT`) |
+| A7  | Provision the mailboxes `privacy@`, `security@` and `support@dragoscatalin.ro`                                   | published contacts                                             | Values are fixed; inbound delivery must exist              |
+| A8  | Store-account items (out of scope for this document): Play account/keystore, App Store record, Authenticode cert | store consoles                                                 | Not a legal-document gap                                   |
+
+## Closed 2026-12-13
+
+Replaced with the value that is true today, discovered from the repo:
+
+- **Emails:** `privacy@dragoscatalin.ro` (data protection), `security@dragoscatalin.ro` (security),
+  `support@dragoscatalin.ro` (support, published in the store listings). No longer marked placeholders.
+- **Public URL:** the demo hub `https://vatra-demo-oouyuce4fq-lm.a.run.app` (answers 200, used by
+  the Google Play listing); the product domain is an owner action (A2).
+- **Source URL:** `https://github.com/dragos-catalin/vmui` (the git remote and every release/HAOS
+  manifest), replacing the incorrect `dragoscatalin/vatra`.
+- **Cloud hostnames:** `relay.` / `push.` / `acme.` / `<hubId>.vatra.dragoscatalin.ro` filled in place
+  of `<domain>`.
+- **Account deletion:** the live URL is `/account/delete` on the hub and
+  `https://vatra-demo-oouyuce4fq-lm.a.run.app/account/delete` publicly.
+- **Android privacy facts:** no `ACCESS_BACKGROUND_LOCATION` (foreground-only presence), location
+  sent to the hub only as "home"/"away", CAMERA for QR pairing only, no ads/analytics/crash SDK —
+  the legal texts match the 2026-12-13 Play submission.
+- **Retention:** audit log 30 days (`src/lib/audit-retention.ts`), sessions 30 days
+  (`src/lib/auth.ts` `SESSION_DAYS`) — the numbers stated are the code's.

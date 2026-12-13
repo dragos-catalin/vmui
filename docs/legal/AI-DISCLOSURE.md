@@ -1,6 +1,6 @@
 # AI disclosure
 
-> **DRAFT — for lawyer review, not legal advice.** Version 0.1, 2026-11-07. In-product text:
+> **DRAFT — for lawyer review, not legal advice.** Version 0.2, 2026-12-13. In-product text:
 > `messages/legal/{en,ro}.json` › `ai`; consent logic: `src/lib/ai/consent.ts`.
 
 ---

@@ -19,7 +19,7 @@ Naming: product = **Vatra**; technical ids stay `vmui` (repo, packages, `VMUI_*`
 | Surface                   | Path                                  | Stack                                                                      | Identity                                                                      | Version                 |
 | ------------------------- | ------------------------------------- | -------------------------------------------------------------------------- | ----------------------------------------------------------------------------- | ----------------------- |
 | Desktop (Win/Linux/macOS) | `apps/desktop`                        | Tauri 2 + Vite/React                                                       | `ro.vatra.desktop`                                                            | `0.4.0`                 |
-| Android phone/Wear/TV     | `apps/android`                        | Kotlin 2.4 + Compose, `compileSdk 37 / targetSdk 36 / minSdk 29` (wear 30) | `ro.vatra.app`                                                                | env-driven, default `1` |
+| Android phone/Wear/TV     | `apps/android`                        | Kotlin 2.4 + Compose, `compileSdk 37 / targetSdk 36 / minSdk 29` (wear 30) | `ro.vatra.home`                                                               | env-driven, default `1` |
 | iOS/iPadOS/watchOS        | `apps/ios`                            | SwiftUI, XcodeGen, iOS 18 / watchOS 11                                     | `ro.vatra.app` (+ `.widgets`, `.nse`, `.watchkitapp`, `.watchkitapp.widgets`) | `0.1.0` build `1`       |
 | Hub (Linux server)        | `pi/`, `deploy/vatra/`, `cloud/` (Go) | Node standalone + Go relays + Pi image                                     | —                                                                             | `0.4.0`                 |
 
@@ -91,8 +91,8 @@ not OS images.
 ### Android — PARTIAL (app ready, Play ops missing)
 
 - One listing, three form factors (phone + Wear standalone + TV leanback), `applicationId ro.vatra.home`
-  (**renamed on 2026-12-13: `ro.vatra.app` was already taken on Google Play**; the Kotlin namespace and the
-  Apple bundle id remain `ro.vatra.app`).
+  (**renamed on 2026-12-13: `ro.vatra.app` was already taken on Google Play**; the Kotlin namespace is now
+  `ro.vatra.home` too, and the Apple bundle id remains `ro.vatra.app`).
 - `targetSdk 36` meets the 2026 floor. Versions env-driven with no release process.
 - Release key only from env; **no keystore / Play App Signing**; release builds unsigned without it.
 - No Android release CI; `scripts/android-release.ps1` is the legacy Tauri target.

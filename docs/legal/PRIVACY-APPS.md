@@ -1,7 +1,7 @@
 # Privacy policy — Vatra apps (Android, iOS, Windows)
 
 > **DRAFT — for lawyer review, not legal advice.** Placeholders in `[brackets]` must be filled by
-> the publisher before store launch. Version 0.1, 2026-11-07. Applies to `ro.vatra.home` (Android,
+> the publisher before store launch. Version 0.2, 2026-12-13. Applies to `ro.vatra.home` (Android,
 > Wear OS, Google TV), `ro.vatra.app` (iOS, watchOS) and `ro.vatra.desktop` (Windows).
 
 ---
@@ -11,8 +11,9 @@
 ### 1. Who we are
 
 The apps are published by **Dragos Catalin Vladulescu**, an individual developer in Romania
-("we"). Contact: **privacy@dragoscatalin.ro** _(placeholder)_, postal address
-**[P.O. box — owner to fill before store launch]**.
+("we"). Contact: **privacy@dragoscatalin.ro** (data protection) and **support@dragoscatalin.ro**
+(support). No postal address is published yet; the owner must supply one before store launch
+(the single list of open owner actions is `docs/legal/LAWYER-CHECKLIST.md` › Owner actions).
 
 The apps are remote controls for **your own Vatra hub** — a computer in your home (Raspberry Pi
 or virtual machine) that you or someone in your household runs. The hub, not the app, holds your
@@ -32,16 +33,16 @@ hub owner's position when they invite non-family guests._
 
 ### 3. What the app processes
 
-| Category             | What                                                                                                  | Where it goes                                                                                                 | Legal basis                                         |
-| -------------------- | ----------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- | --------------------------------------------------- |
-| Pairing              | Hub address, device token issued by your hub, device name and platform                                | Your hub only; stored encrypted in the platform keystore                                                      | Contract (art. 6(1)(b)) — the service you asked for |
-| Home control         | Commands you tap, house state shown to you                                                            | Your hub only                                                                                                 | Contract                                            |
-| Notifications        | Push token (FCM / APNs / UnifiedPush endpoint), language                                              | Your hub; Apple or Google to deliver; with Vatra Cloud, an opaque encrypted handle via our relay              | Contract                                            |
-| Notification content | Card title/body (e.g. "Someone is at the door")                                                       | Through Vatra Cloud: end-to-end encrypted, only your device can read it. Direct FCM/APNs: as sent by your hub | Contract                                            |
-| Location (optional)  | Only "home" / "away" when you arrive or leave; your position is computed on the device and never sent | Your hub                                                                                                      | Consent (art. 6(1)(a)), revocable in OS settings    |
-| Camera (optional)    | Scanning the pairing QR code; frames are not stored or sent                                           | Nowhere                                                                                                       | Consent (OS permission)                             |
-| NFC (optional)       | Reading/writing house-action stickers                                                                 | Your hub when an action runs                                                                                  | Consent (OS permission)                             |
-| Health data          | **Not collected by the apps.** (Nutrition journal lives on the hub; see the hub's /privacy page)      | —                                                                                                             | —                                                   |
+| Category             | What                                                                                                                                                                                | Where it goes                                                                                                 | Legal basis                                         |
+| -------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- | --------------------------------------------------- |
+| Pairing              | Hub address, device token issued by your hub, device name and platform                                                                                                              | Your hub only; stored encrypted in the platform keystore                                                      | Contract (art. 6(1)(b)) — the service you asked for |
+| Home control         | Commands you tap, house state shown to you                                                                                                                                          | Your hub only                                                                                                 | Contract                                            |
+| Notifications        | Push token (FCM / APNs / UnifiedPush endpoint), language                                                                                                                            | Your hub; Apple or Google to deliver; with Vatra Cloud, an opaque encrypted handle via our relay              | Contract                                            |
+| Notification content | Card title/body (e.g. "Someone is at the door")                                                                                                                                     | Through Vatra Cloud: end-to-end encrypted, only your device can read it. Direct FCM/APNs: as sent by your hub | Contract                                            |
+| Location (optional)  | Only "home" / "away" when you arrive or leave; your position is computed on the device and never sent; read only while the app is in use (v1 has no background-location permission) | Your hub                                                                                                      | Consent (art. 6(1)(a)), revocable in OS settings    |
+| Camera (optional)    | Scanning the pairing QR code; frames are not stored or sent                                                                                                                         | Nowhere                                                                                                       | Consent (OS permission)                             |
+| NFC (optional)       | Reading/writing house-action stickers                                                                                                                                               | Your hub when an action runs                                                                                  | Consent (OS permission)                             |
+| Health data          | **Not collected by the apps.** (Nutrition journal lives on the hub; see the hub's /privacy page)                                                                                    | —                                                                                                             | —                                                   |
 
 The apps contain **no advertising, no analytics SDK and no crash-reporting service**, and we do not
 sell or share personal data. _Owner: re-check before each release that this is still true — store
@@ -70,8 +71,10 @@ your hub. For Vatra Cloud data, email us; we answer within one month. You may co
 ### 7. Account deletion
 
 There is no separate app account. How to delete your hub account and what is deleted:
-`https://[your hub]/account/delete` and the public page linked from the store listing
-**[public URL — owner to fill, e.g. https://vatra.dragoscatalin.ro/account/delete]**.
+`https://<your-hub>/account/delete`, and the public deletion page linked from the store listing at
+`https://vatra-demo-oouyuce4fq-lm.a.run.app/account/delete` (the demo hub serving the legal pages
+today; the product domain `https://vatra.dragoscatalin.ro/account/delete` will replace it once
+deployed).
 
 ### 8. Children
 
@@ -96,8 +99,10 @@ where the change needs your consent.
 ### 1. Cine suntem
 
 Aplicațiile sunt publicate de **Dragos Catalin Vladulescu**, dezvoltator persoană fizică din
-România („noi"). Contact: **privacy@dragoscatalin.ro** _(provizoriu)_, adresă poștală
-**[P.O. box — owner to fill before store launch]**.
+România („noi"). Contact: **privacy@dragoscatalin.ro** (protecția datelor) și
+**support@dragoscatalin.ro** (suport). Nu publicăm încă o adresă poștală; proprietarul trebuie să
+o furnizeze înainte de lansarea în magazine (lista unică de acțiuni se află în
+`docs/legal/LAWYER-CHECKLIST.md` › Owner actions).
 
 Aplicațiile sunt telecomenzi pentru **propriul tău hub Vatra** — un calculator din casa ta
 (Raspberry Pi sau mașină virtuală) administrat de tine sau de cineva din gospodărie. Hubul, nu
@@ -115,16 +120,16 @@ hubului") decide ce se păstrează.
 
 ### 3. Ce prelucrează aplicația
 
-| Categorie                | Ce                                                                            | Unde ajunge                                                                                                   | Temei                                                       |
-| ------------------------ | ----------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------- |
-| Asociere                 | Adresa hubului, tokenul emis de hub, numele și platforma dispozitivului       | Doar hubul tău; criptat în depozitul de chei al sistemului                                                    | Contract (art. 6(1)(b))                                     |
-| Controlul casei          | Comenzile date, starea casei afișată                                          | Doar hubul tău                                                                                                | Contract                                                    |
-| Notificări               | Token de notificare (FCM / APNs / UnifiedPush), limbă                         | Hubul; Apple sau Google pentru livrare; cu Vatra Cloud, un identificator opac criptat prin releul nostru      | Contract                                                    |
-| Conținutul notificărilor | Titlu/text (ex. „Sună cineva la ușă")                                         | Prin Vatra Cloud: criptat cap la cap, doar dispozitivul tău îl citește. FCM/APNs direct: cum îl trimite hubul | Contract                                                    |
-| Locație (opțional)       | Doar „acasă" / „plecat"; poziția se calculează pe dispozitiv și nu se trimite | Hubul tău                                                                                                     | Consimțământ (art. 6(1)(a)), retras din setările sistemului |
-| Cameră (opțional)        | Scanarea codului QR de asociere; imaginile nu se salvează și nu se trimit     | Nicăieri                                                                                                      | Consimțământ (permisiune)                                   |
-| NFC (opțional)           | Citirea/scrierea etichetelor cu acțiuni                                       | Hubul, când rulează acțiunea                                                                                  | Consimțământ (permisiune)                                   |
-| Date de sănătate         | **Aplicațiile nu le colectează.** (Jurnalul de nutriție e pe hub)             | —                                                                                                             | —                                                           |
+| Categorie                | Ce                                                                                                                                                                   | Unde ajunge                                                                                                   | Temei                                                       |
+| ------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------- |
+| Asociere                 | Adresa hubului, tokenul emis de hub, numele și platforma dispozitivului                                                                                              | Doar hubul tău; criptat în depozitul de chei al sistemului                                                    | Contract (art. 6(1)(b))                                     |
+| Controlul casei          | Comenzile date, starea casei afișată                                                                                                                                 | Doar hubul tău                                                                                                | Contract                                                    |
+| Notificări               | Token de notificare (FCM / APNs / UnifiedPush), limbă                                                                                                                | Hubul; Apple sau Google pentru livrare; cu Vatra Cloud, un identificator opac criptat prin releul nostru      | Contract                                                    |
+| Conținutul notificărilor | Titlu/text (ex. „Sună cineva la ușă")                                                                                                                                | Prin Vatra Cloud: criptat cap la cap, doar dispozitivul tău îl citește. FCM/APNs direct: cum îl trimite hubul | Contract                                                    |
+| Locație (opțional)       | Doar „acasă" / „plecat"; poziția se calculează pe dispozitiv și nu se trimite; citită doar cât timp aplicația e folosită (v1 nu are permisiune de locație în fundal) | Hubul tău                                                                                                     | Consimțământ (art. 6(1)(a)), retras din setările sistemului |
+| Cameră (opțional)        | Scanarea codului QR de asociere; imaginile nu se salvează și nu se trimit                                                                                            | Nicăieri                                                                                                      | Consimțământ (permisiune)                                   |
+| NFC (opțional)           | Citirea/scrierea etichetelor cu acțiuni                                                                                                                              | Hubul, când rulează acțiunea                                                                                  | Consimțământ (permisiune)                                   |
+| Date de sănătate         | **Aplicațiile nu le colectează.** (Jurnalul de nutriție e pe hub)                                                                                                    | —                                                                                                             | —                                                           |
 
 Aplicațiile **nu conțin reclame, SDK de analiză sau serviciu de raportare a erorilor**, iar noi nu
 vindem și nu partajăm date personale.
@@ -151,8 +156,10 @@ Poți depune plângere la **ANSPDCP** (www.dataprotection.ro).
 ### 7. Ștergerea contului
 
 Nu există cont separat în aplicație. Cum îți ștergi contul de pe hub și ce se șterge:
-`https://[hubul tău]/account/delete` și pagina publică din fișa magazinului
-**[URL public — de completat de proprietar]**.
+`https://<hubul-tău>/account/delete`, iar pagina publică de ștergere, legată din fișa magazinului,
+este `https://vatra-demo-oouyuce4fq-lm.a.run.app/account/delete` (hubul demo care servește paginile
+legale astăzi; domeniul de produs `https://vatra.dragoscatalin.ro/account/delete` îl înlocuiește
+după lansare).
 
 ### 8. Copii
 

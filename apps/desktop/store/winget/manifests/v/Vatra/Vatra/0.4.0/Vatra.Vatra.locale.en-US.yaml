@@ -1,20 +1,20 @@
-# yaml-language-server: $schema=https://aka.ms/winget-manifest.defaultLocale.1.6.0.schema.json
-# winget DEFAULT LOCALE manifest (en-US). Schema: https://aka.ms/winget-manifest.defaultLocale.1.6.0.schema.json
-# The PackageLocale here MUST equal DefaultLocale in Vatra.Vatra.yaml.
-# Required top-level keys: PackageIdentifier, PackageVersion, PackageLocale, Publisher, PackageName,
-# License, ShortDescription, ManifestType, ManifestVersion.
+# yaml-language-server: $schema=https://aka.ms/winget-manifest.defaultLocale.1.12.0.schema.json
+# winget DEFAULT LOCALE manifest (en-US). Schema v1.12.0.
+# PackageLocale here MUST equal DefaultLocale in Vatra.Vatra.yaml.
+# Required keys: PackageIdentifier, PackageVersion, PackageLocale, Publisher, PackageName, License,
+# ShortDescription, ManifestType, ManifestVersion.
 PackageIdentifier: Vatra.Vatra
 PackageVersion: 0.4.0
 PackageLocale: en-US
-Publisher: Dragos Catalin Vladulescu
+Publisher: Vatra
 PublisherUrl: https://vatra.dragoscatalin.ro
 PublisherSupportUrl: https://vatra.dragoscatalin.ro/support
 PrivacyUrl: https://vatra.dragoscatalin.ro/privacy
 Author: Dragos Catalin Vladulescu
 PackageName: Vatra
 PackageUrl: https://vatra.dragoscatalin.ro
-License: AGPL-3.0
-LicenseUrl: https://github.com/dragoscatalin/vatra/blob/main/LICENSE
+License: AGPL-3.0-only
+LicenseUrl: https://github.com/dragos-catalin/vmui/blob/main/LICENSE
 Copyright: Copyright (c) 2026 Dragos Catalin Vladulescu
 ShortDescription: Your home, from the Windows tray.
 Description: |
@@ -31,7 +31,7 @@ Description: |
   - Lock, display off, sleep and volume from your phone
   - Romanian and English, light and dark theme, starts with Windows if you want
 
-  Requires a Vatra hub on your network or reachable over the internet. Your data lives on your hub. Published by Dragos Catalin Vladulescu. Licensed under AGPL-3.0.
+  Requires a Vatra hub on your network or reachable over the internet. Your data lives on your hub. Licensed under AGPL-3.0-only.
 Moniker: vatra
 Tags:
   - smart-home
@@ -40,4 +40,4 @@ Tags:
   - ambilight
   - tray
 ManifestType: defaultLocale
-ManifestVersion: 1.6.0
+ManifestVersion: 1.12.0

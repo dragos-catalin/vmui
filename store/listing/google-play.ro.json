@@ -28,7 +28,7 @@
       "sharesData": true,
       "encryptedInTransit": true,
       "usersCanRequestDeletion": true,
-      "dataDeletionUrl": "https://vatra.dragoscatalin.ro/account/delete",
+      "dataDeletionUrl": "https://vatra-demo-oouyuce4fq-lm.a.run.app/account/delete",
       "committedToPlayFamiliesPolicy": false,
       "note": "Aplicația este o telecomandă pentru hubul propriu al utilizatorului. Datele gospodăriei stau pe hub (dispozitivul utilizatorului), nu la noi. Rândurile de mai jos descriu ce părăsește telefonul și unde ajunge."
     },
@@ -49,7 +49,7 @@
         "shared": false,
         "optional": true,
         "purposes": ["Funcționarea aplicației"],
-        "note": "ACCESS_FINE_LOCATION / ACCESS_BACKGROUND_LOCATION sunt declarate doar pentru ca verificarea „acasă”/„plecat” să ruleze cu ecranul stins. Poziția precisă nu părăsește dispozitivul."
+        "note": "v1 declară doar ACCESS_FINE_LOCATION (împreună cu permisiunea aproximativă) pentru verificarea opțională „acasă”/„plecat” calculată pe dispozitiv, citită cât timp aplicația e folosită. ACCESS_BACKGROUND_LOCATION a fost eliminată pe 2026-12-13 (decizia owner-ului), iar întrebarea din Play despre locația în fundal are răspunsul Nu. Poziția precisă nu părăsește dispozitivul."
       },
       {
         "category": "Identificatori de dispozitiv sau alți identificatori",
@@ -102,7 +102,7 @@
     "securityPractices": {
       "dataEncryptedInTransit": true,
       "dataEncryptedAtRest": true,
-      "dataDeletionRequest": "https://vatra.dragoscatalin.ro/account/delete",
+      "dataDeletionRequest": "https://vatra-demo-oouyuce4fq-lm.a.run.app/account/delete",
       "note": "TLS spre hub; cheie AES-256-GCM per dispozitiv pentru conținutul notificărilor criptat cap la cap în Vatra Cloud."
     },
     "permissionsDeclared": [
@@ -110,7 +110,7 @@
       "android.permission.POST_NOTIFICATIONS — notificările casei",
       "android.permission.USE_FULL_SCREEN_INTENT — alertă pe tot ecranul pentru apeluri/interfon de la hub",
       "android.permission.NFC — citirea/scrierea etichetelor cu acțiuni",
-      "android.permission.ACCESS_COARSE_LOCATION / ACCESS_FINE_LOCATION / ACCESS_BACKGROUND_LOCATION — doar prezența opțională"
+      "android.permission.ACCESS_COARSE_LOCATION / ACCESS_FINE_LOCATION — doar prezența opțională (în prim-plan; fără ACCESS_BACKGROUND_LOCATION în v1)"
     ],
     "_ownerActions": [
       "TODO(owner): completează formularul Data safety în Play Console folosind acest schelet ca sursă.",
@@ -120,9 +120,10 @@
     ]
   },
   "urls": {
-    "privacyPolicyUrl": "https://vatra.dragoscatalin.ro/privacy",
-    "supportUrl": "https://vatra.dragoscatalin.ro/support",
-    "marketingUrl": "https://vatra.dragoscatalin.ro",
+    "$comment": "Acestea sunt URL-urile introduse efectiv în Play Console (demo hub-ul răspunde 200). Treci pe https://vatra.dragoscatalin.ro/* după ce domeniul de produs e livrat.",
+    "privacyPolicyUrl": "https://vatra-demo-oouyuce4fq-lm.a.run.app/privacy",
+    "supportUrl": "https://vatra-demo-oouyuce4fq-lm.a.run.app/legal",
+    "marketingUrl": "https://vatra-demo-oouyuce4fq-lm.a.run.app",
     "supportEmail": "support@dragoscatalin.ro"
   },
   "categorization": {

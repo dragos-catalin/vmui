@@ -56,23 +56,23 @@ rsvg-convert -w 1024 -h 1024 store/graphics/svg/apple-icon-1024.svg -o store/gra
 
 ## Source of truth per field
 
-| Field(s)                                                                      | Authoritative source                                                                       |
-| ----------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
-| Product name, tray features, system requirements, installer                   | [apps/desktop/store/partner-center.json](../apps/desktop/store/partner-center.json)        |
-| Voice, naming rules ("Vatra", "home & machines"), tagline                     | [brand/BRAND.md](../brand/BRAND.md), [brand/brand.json](../brand/brand.json)               |
-| Privacy claims, data types, permissions, account deletion                     | [docs/legal/PRIVACY-APPS.md](../docs/legal/PRIVACY-APPS.md)                                 |
-| Android permissions (camera, NFC, notifications, location, full-screen intent)| `apps/android/*/src/main/AndroidManifest.xml`                                              |
-| iOS capabilities (camera, local network, location, NFC, widgets, Live Activity)| [apps/ios/project.yml](../apps/ios/project.yml)                                            |
-| Store copy limits                                                             | `E:\gh\codai\scripts\ops\{ios/asc-listing.mjs, phone/play-listing.mjs}` LIMITS               |
-| Graphics geometry (mark, colours, fonts)                                      | [brand/scripts/mark.mjs](../brand/scripts/mark.mjs) → `brand/dist/logo/*` (never edited here) |
+| Field(s)                                                                        | Authoritative source                                                                          |
+| ------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
+| Product name, tray features, system requirements, installer                     | [apps/desktop/store/partner-center.json](../apps/desktop/store/partner-center.json)           |
+| Voice, naming rules ("Vatra", "home & machines"), tagline                       | [brand/BRAND.md](../brand/BRAND.md), [brand/brand.json](../brand/brand.json)                  |
+| Privacy claims, data types, permissions, account deletion                       | [docs/legal/PRIVACY-APPS.md](../docs/legal/PRIVACY-APPS.md)                                   |
+| Android permissions (camera, NFC, notifications, location, full-screen intent)  | `apps/android/*/src/main/AndroidManifest.xml`                                                 |
+| iOS capabilities (camera, local network, location, NFC, widgets, Live Activity) | [apps/ios/project.yml](../apps/ios/project.yml)                                               |
+| Store copy limits                                                               | `E:\gh\codai\scripts\ops\{ios/asc-listing.mjs, phone/play-listing.mjs}` LIMITS                |
+| Graphics geometry (mark, colours, fonts)                                        | [brand/scripts/mark.mjs](../brand/scripts/mark.mjs) → `brand/dist/logo/*` (never edited here) |
 
 Copy limits enforced by `check-limits.mjs`:
 
-| Store              | Fields & limits                                                             |
-| ------------------ | --------------------------------------------------------------------------- |
-| Microsoft Store    | shortDescription ≤ 200 · description ≤ 10000 · keywords ≤ 7 (≤ 30 each) · whatNew ≤ 1500 |
-| Google Play        | title ≤ 30 · shortDescription ≤ 80 · fullDescription ≤ 4000                 |
-| App Store / macOS  | name ≤ 30 · subtitle ≤ 30 · promotionalText ≤ 170 · description ≤ 4000 · keywords ≤ 100 |
+| Store             | Fields & limits                                                                          |
+| ----------------- | ---------------------------------------------------------------------------------------- |
+| Microsoft Store   | shortDescription ≤ 200 · description ≤ 10000 · keywords ≤ 7 (≤ 30 each) · whatNew ≤ 1500 |
+| Google Play       | title ≤ 30 · shortDescription ≤ 80 · fullDescription ≤ 4000                              |
+| App Store / macOS | name ≤ 30 · subtitle ≤ 30 · promotionalText ≤ 170 · description ≤ 4000 · keywords ≤ 100  |
 
 ## External URLs
 
@@ -85,6 +85,14 @@ replace it before public launch, in which case **all** base URLs move together, 
 - marketing: `https://vatra.dragoscatalin.ro`
 - account deletion: `https://vatra.dragoscatalin.ro/account/delete`
 - support e-mail: `support@dragoscatalin.ro` (privacy e-mail: `privacy@dragoscatalin.ro`)
+
+**Interim host for the Apple listings.** Because `vatra.dragoscatalin.ro` is not deployed yet, the
+four `apple-*.json` files point at the **live demo hub** (`https://vatra-demo-oouyuce4fq-lm.a.run.app`):
+`/privacy` and `/legal` answer **200** (verified 2026-12-13), the intended `/support` page answers 307
+until the next demo-hub deploy, and the optional Marketing URL is left blank. Move every Apple URL to
+`vatra.dragoscatalin.ro` — together with the other stores — once the domain is live. Details, the
+current Apple limits with sources, screenshot sizes and the submission procedure:
+`docs/runbooks/appstore-connect-submission.md`.
 
 ## Owner TODOs
 

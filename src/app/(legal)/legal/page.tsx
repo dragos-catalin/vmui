@@ -1,6 +1,6 @@
 import { LegalText, MailLink, Placeholder } from "@/components/legal/legal-bits";
 import { PageHeader, PageSection, PageShell } from "@/components/ui";
-import { legalConfig, PLACEHOLDER_POSTAL } from "@/lib/legal/config";
+import { legalConfig, PLACEHOLDER_VALUE } from "@/lib/legal/config";
 import { Scale } from "lucide-react";
 import type { Metadata } from "next";
 import { getTranslations } from "next-intl/server";
@@ -14,17 +14,16 @@ export default async function LegalPage() {
   const t = await getTranslations("legal.legal");
   const tl = await getTranslations("legal");
   const c = legalConfig();
-  const env = process.env;
   const rows: Array<{ label: string; value: React.ReactNode; placeholder: boolean }> = [
     { label: t("publisher.name"), value: c.publisher, placeholder: false },
     { label: t("publisher.country"), value: c.country, placeholder: false },
-    { label: t("publisher.postal"), value: c.postal, placeholder: c.postal === PLACEHOLDER_POSTAL },
-    { label: t("publisher.phone"), value: c.phone, placeholder: c.phone === PLACEHOLDER_POSTAL },
+    { label: t("publisher.postal"), value: c.postal, placeholder: c.postal === PLACEHOLDER_VALUE },
+    { label: t("publisher.phone"), value: c.phone, placeholder: c.phone === PLACEHOLDER_VALUE },
   ];
   const contacts: Array<{ label: string; email: string; placeholder: boolean }> = [
-    { label: t("contact.authorities"), email: c.privacyEmail, placeholder: !env.VATRA_PRIVACY_EMAIL },
-    { label: t("contact.privacy"), email: c.privacyEmail, placeholder: !env.VATRA_PRIVACY_EMAIL },
-    { label: t("contact.security"), email: c.securityEmail, placeholder: !env.VATRA_SECURITY_EMAIL },
+    { label: t("contact.authorities"), email: c.privacyEmail, placeholder: false },
+    { label: t("contact.privacy"), email: c.privacyEmail, placeholder: false },
+    { label: t("contact.security"), email: c.securityEmail, placeholder: false },
   ];
   return (
     <PageShell width="narrow">

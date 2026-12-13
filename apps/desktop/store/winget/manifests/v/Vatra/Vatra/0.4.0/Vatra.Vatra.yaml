@@ -1,8 +1,9 @@
-# yaml-language-server: $schema=https://aka.ms/winget-manifest.version.1.6.0.schema.json
-# winget version manifest. Schema: https://aka.ms/winget-manifest.version.1.6.0.schema.json
-# Required top-level keys: PackageIdentifier, PackageVersion, DefaultLocale, ManifestType, ManifestVersion.
+# yaml-language-server: $schema=https://aka.ms/winget-manifest.version.1.12.0.schema.json
+# winget version manifest (multi-file layout). Schema v1.12.0 — the version published with
+# Windows Package Manager 1.12 and the one the winget-pkgs repo validates against (2026).
+# Required keys: PackageIdentifier, PackageVersion, DefaultLocale, ManifestType, ManifestVersion.
 PackageIdentifier: Vatra.Vatra
 PackageVersion: 0.4.0
 DefaultLocale: en-US
 ManifestType: version
-ManifestVersion: 1.6.0
+ManifestVersion: 1.12.0

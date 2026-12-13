@@ -20,9 +20,12 @@
   "keywords": "smart home,home assistant,lights,ambilight,remote,machines,server,automation,nfc,presence",
   "promotionalText": "Your home, in your pocket. Lights, scenes and house notifications with action buttons — private, local-first, from your own hub.",
   "urls": {
-    "privacyPolicyUrl": "https://vatra.dragoscatalin.ro/privacy",
-    "supportUrl": "https://vatra.dragoscatalin.ro/support",
-    "marketingUrl": "https://vatra.dragoscatalin.ro"
+    "$comment": "Interim host = the LIVE demo hub, verified 2026-12-13 (docs/runbooks/appstore-connect-submission.md). /privacy, /legal and /account/delete answer 200; /support is the intended support page (its route + proxy allowlist are committed) and turns 200 after the next demo-hub deploy. marketingUrl is intentionally blank (Apple treats it as optional) until https://vatra.dragoscatalin.ro is deployed.",
+    "privacyPolicyUrl": "https://vatra-demo-oouyuce4fq-lm.a.run.app/privacy",
+    "supportUrl": "https://vatra-demo-oouyuce4fq-lm.a.run.app/legal",
+    "marketingUrl": null,
+    "accountDeletionUrl": "https://vatra-demo-oouyuce4fq-lm.a.run.app/account/delete",
+    "intendedDomain": "https://vatra.dragoscatalin.ro"
   },
   "availability": {
     "category": "Lifestyle",

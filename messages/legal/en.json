@@ -1,7 +1,7 @@
 {
   "draft": "Draft for lawyer review. Not legal advice.",
-  "placeholder": "Placeholder: the publisher must confirm this before store launch.",
-  "todoOwner": "TODO(owner)",
+  "placeholder": "Owner action: the publisher must supply this before store launch.",
+  "todoOwner": "Owner action",
   "updated": "Last updated: {date}",
   "nav": {
     "label": "Legal pages",

@@ -1,13 +1,13 @@
-# yaml-language-server: $schema=https://aka.ms/winget-manifest.locale.1.6.0.schema.json
-# winget additional LOCALE manifest (ro-RO). Schema: https://aka.ms/winget-manifest.locale.1.6.0.schema.json
-# Required top-level keys: PackageIdentifier, PackageVersion, PackageLocale, ManifestType, ManifestVersion.
+# yaml-language-server: $schema=https://aka.ms/winget-manifest.locale.1.12.0.schema.json
+# winget ADDITIONAL LOCALE manifest (ro-RO). Schema v1.12.0.
+# Required keys: PackageIdentifier, PackageVersion, PackageLocale, ManifestType, ManifestVersion.
 PackageIdentifier: Vatra.Vatra
 PackageVersion: 0.4.0
 PackageLocale: ro-RO
-Publisher: Dragos Catalin Vladulescu
+Publisher: Vatra
 Author: Dragos Catalin Vladulescu
 PackageName: Vatra
-License: AGPL-3.0
+License: AGPL-3.0-only
 ShortDescription: Casa ta, din bara de sistem Windows.
 Description: |
   Vatra este telecomanda propriului hub Vatra: un calculator din casa ta (un Raspberry Pi, un mini PC sau add-on-ul Home Assistant) administrat de tine. Aplicația vorbește doar cu hubul cu care este asociată și nu citește nimic altceva de pe calculatorul tău.
@@ -23,6 +23,6 @@ Description: |
   - Blocare, ecran stins, somn și volum de pe telefon
   - Română și engleză, temă luminoasă și întunecată, pornește cu Windows dacă vrei
 
-  Necesită un hub Vatra în rețeaua ta sau accesibil prin internet. Datele tale stau pe hubul tău. Publicat de Dragos Catalin Vladulescu. Licențiat sub AGPL-3.0.
+  Necesită un hub Vatra în rețeaua ta sau accesibil prin internet. Datele tale stau pe hubul tău. Licențiat sub AGPL-3.0-only.
 ManifestType: locale
-ManifestVersion: 1.6.0
+ManifestVersion: 1.12.0

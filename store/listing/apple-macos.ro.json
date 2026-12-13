@@ -20,9 +20,12 @@
   "keywords": "casă inteligentă,home assistant,lumini,ambilight,meniu,telecomandă,mașini,server,alerte",
   "promotionalText": "Casa și mașinile tale, din bara de meniu. Lumini, scene, ambilight și notificările casei — privat și local.",
   "urls": {
-    "privacyPolicyUrl": "https://vatra.dragoscatalin.ro/privacy",
-    "supportUrl": "https://vatra.dragoscatalin.ro/support",
-    "marketingUrl": "https://vatra.dragoscatalin.ro"
+    "$comment": "Host interimar = hubul demo LIVE, verificat 2026-12-13 (docs/runbooks/appstore-connect-submission.md). /privacy, /legal și /account/delete răspund 200; /support este pagina de suport intenționată (ruta și allowlist-ul proxy sunt în cod) și devine 200 după următorul deploy al hubului demo. marketingUrl rămâne intenționat gol (Apple îl consideră opțional) până când https://vatra.dragoscatalin.ro este live.",
+    "privacyPolicyUrl": "https://vatra-demo-oouyuce4fq-lm.a.run.app/privacy",
+    "supportUrl": "https://vatra-demo-oouyuce4fq-lm.a.run.app/legal",
+    "marketingUrl": null,
+    "accountDeletionUrl": "https://vatra-demo-oouyuce4fq-lm.a.run.app/account/delete",
+    "intendedDomain": "https://vatra.dragoscatalin.ro"
   },
   "availability": {
     "category": "Utilitare",
