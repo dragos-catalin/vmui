@@ -303,7 +303,7 @@ P7-03,FCM + UnifiedPush; CallStyle intercom; widgets; QS tile; Device Controls,d
 P7-04,Wear OS tiles/complications + Google TV dashboard,done,P7,,,2026-11-30T14:59:28.917Z,
 P7-05,Geofence presence + NFC tags,done,P7,,,2026-11-30T14:59:28.918Z,
 P7-06,Play listing / Data safety / closed test 12x14d / production,done,P7,,,2026-12-13T19:23:21.129Z,"Measured 2026-12-13: the AAB submitted to production (versionCode 2) contained ONLY the phone module. The :wear and :tv modules are SEPARATE artifacts with a shared applicationId (ro.vatra.home) and unique version codes (wear 1000003, tv 2000002), so the listing's Wear OS / Google TV promise is not yet backed by a delivered artifact."
-P7-07,Wear OS form factor (Play): signed AAB + internal testing track published,in-progress,P7,,,2026-12-13T19:23:04.792Z,
+P7-07,Wear OS form factor (Play): signed AAB + internal testing track published,in-progress,P7,,,2026-12-13T21:47:02.812Z,"Wear screenshots + opt-in stay blocked while the store listing is In review (Play disables asset editing). Submitting the Android TV assets on 2026-12-13 restarted that review, so the Wear steps wait for it to clear; the wear artifact step (1 of 3) is done."
 P7-08,"Android TV form factor (Play): 5 real TV screenshots + 1280x720 banner uploaded, form factor opted in, in review",in-progress,P7,,,2026-12-13T21:46:34.168Z,
 P8-01,apps/ios VatraCore SPM + SwiftUI app parity,done,P8,,,2026-11-30T14:59:28.921Z,
 P8-02,APNs via relay + NSE + Live Activity intercom + WidgetKit + Controls + App Intents,done,P8,,,2026-11-30T14:59:28.922Z,
