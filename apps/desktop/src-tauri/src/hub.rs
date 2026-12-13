@@ -1,6 +1,8 @@
 //! The house hub this desktop is paired with (P9). An installed copy knows nothing but
 //! `<app data>/hub.json`: the hub URL and its own `vmd_…` device token from
-//! `/api/devices/pair` (Windows: the token is DPAPI-protected for the current user).
+//! `/api/devices/pair`. On Windows the token is DPAPI-protected for the current
+//! user; off Windows the file is created owner-only (0600) so the token is not
+//! world-readable.
 //! A developer checkout (stack::root() found) without a pairing falls back to the
 //! house Pi and the shared token from .private/credentials.env, as before.
 
@@ -67,10 +69,33 @@ pub fn set(url: &str, token: &str) -> Result<()> {
     let url = crate::pairing::normalise_hub(url).ok_or_else(|| anyhow!("invalid hub address"))?;
     let c = Conn { url, token: token.trim().to_string() };
     if let Some(f) = FILE.read().unwrap().as_ref() {
-        std::fs::write(f, serde_json::to_string(&encode(&c)?)?)?;
+        store(f, &serde_json::to_string(&encode(&c)?)?)?;
     }
     *CONN.write().unwrap() = Some(c);
     Ok(())
+}
+
+/// Persist the connection file so the stored token is not world-readable.
+/// Windows protects the token itself with DPAPI (see `encode`) and writes the
+/// blob as usual; on unix the file is created owner-only (0600). 0600 is the
+/// documented minimum — the token is still recoverable by the owning account,
+/// so a future hardening step can move it into the OS keychain (Keychain on
+/// macOS, Secret Service on Linux) and keep only the URL here.
+fn store(f: &std::path::Path, data: &str) -> std::io::Result<()> {
+    #[cfg(unix)]
+    {
+        use std::io::Write;
+        use std::os::unix::fs::{OpenOptionsExt, PermissionsExt};
+        let mut file = std::fs::OpenOptions::new().write(true).create(true).truncate(true).mode(0o600).open(f)?;
+        file.write_all(data.as_bytes())?;
+        // A file created by an earlier version may still be 0644: clamp it.
+        std::fs::set_permissions(f, std::fs::Permissions::from_mode(0o600))?;
+        Ok(())
+    }
+    #[cfg(not(unix))]
+    {
+        std::fs::write(f, data)
+    }
 }
 
 pub fn clear() -> Result<()> {

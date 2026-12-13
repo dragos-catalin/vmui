@@ -32,18 +32,30 @@
   },
   "bundle": {
     "active": true,
-    "targets": ["nsis"],
+    "targets": ["nsis", "app", "dmg", "deb", "rpm", "appimage"],
     "publisher": "Vatra",
     "copyright": "© 2026 Dragoș Cătălin Vlăduțescu",
     "category": "Utility",
     "shortDescription": "Vatra — your home, from the Windows tray",
     "longDescription": "Control the lights, scenes, ambilight and notifications of a Vatra home server from the Windows tray. Pairs with the hub on your network; reads nothing else on your PC.",
-    "icon": ["icons/icon.ico", "icons/icon.png"],
+    "icon": ["icons/icon.ico", "icons/icon.png", "icons/icon.icns"],
     "windows": {
       "nsis": {
         "installMode": "currentUser",
         "languages": ["English", "Romanian"],
         "displayLanguageSelector": false
+      }
+    },
+    "macOS": {
+      "minimumSystemVersion": "11.0",
+      "entitlements": "entitlements.plist",
+      "frameworks": [],
+      "hardenedRuntime": true,
+      "signingIdentity": null
+    },
+    "linux": {
+      "deb": {
+        "depends": ["libwebkit2gtk-4.1-0", "libgtk-3-0", "libayatana-appindicator3-1"]
       }
     }
   }

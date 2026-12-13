@@ -1,0 +1,301 @@
+# release-apps — build & publish the Vatra *apps* (desktop / Android / iOS).
+#
+# Targets PRODUCTION tracks directly on purpose (owner decision): a run without `dry_run`
+# signs and (when its secret is present) uploads to the live store track / App Store Connect.
+# The hub *image* is a different pipeline — see release-image.yml (that one is the container).
+#
+# Triggers
+#   push: tags: ['app-v*']  -> releases every component (e.g. app-v0.4.0)
+#   workflow_dispatch       -> one component, optional version override, optional dry run
+#
+# ---------------------------------------------------------------------------------------------
+# SECRETS THE OWNER MUST CREATE (Settings -> Secrets and variables -> Actions)
+#   VATRA_SIGN_THUMBPRINT        desktop  SHA-1 thumbprint of the Authenticode code-signing cert
+#                                         (CurrentUser\My or token/HSM-backed). Without it the
+#                                         Store build is skipped and an UNSIGNED NSIS is produced.
+#   ANDROID_KEYSTORE_BASE64      android  base64 of the release keystore (upload keystore / App
+#                                         Signing upload key), written to ANDROID_KEYSTORE_PATH.
+#   ANDROID_KEYSTORE_PASSWORD    android  keystore password
+#   ANDROID_KEY_ALIAS            android  key alias inside the keystore
+#   ANDROID_KEY_PASSWORD         android  key password
+#   PLAY_SERVICE_ACCOUNT_JSON    android  Google Play *service account* JSON key (Play Console ->
+#                                         API access). Enables the production-track `fastlane supply`.
+#   ASC_KEY_ID                   ios      App Store Connect API key id
+#   ASC_ISSUER_ID                ios      App Store Connect issuer id
+#   ASC_KEY_P8                   ios      the App Store Connect API private key (.p8), raw or base64
+#   ASC_TEAM_ID                  ios      Apple Developer team id (fed to $DEVELOPMENT_TEAM)
+# GITHUB_TOKEN is provided automatically (contents: write is requested per job that needs it).
+# Every secret above is referenced by a job below; nothing else is required.
+# ---------------------------------------------------------------------------------------------
+
+name: release-apps
+
+# NOTE: quoted on purpose — several YAML linters read a bare `on` as the boolean true.
+"on":
+  push:
+    tags: ["app-v*"]
+  workflow_dispatch:
+    inputs:
+      component:
+        description: "Which app to build"
+        type: choice
+        options: [desktop, android, ios]
+        required: true
+        default: desktop
+      version:
+        description: "Version override (e.g. 0.4.1). Empty = package.json / the tag."
+        type: string
+        required: false
+        default: ""
+      dry_run:
+        description: "Build & sign, but do NOT publish to a store / upload to ASC"
+        type: boolean
+        default: false
+
+concurrency:
+  group: release-apps-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  # -------------------------------------------------------------------------------------------
+  # Windows desktop — signed NSIS via the Microsoft Store Tauri config.
+  # -------------------------------------------------------------------------------------------
+  desktop:
+    if: ${{ github.event_name == 'push' || inputs.component == 'desktop' }}
+    runs-on: windows-latest
+    timeout-minutes: 60
+    permissions:
+      contents: write # attach the installer to the GitHub Release on a tag
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 12
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: pnpm
+
+      - uses: actions-rust-lang/setup-rust-toolchain@v1
+        with:
+          toolchain: stable
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: apps/desktop/src-tauri
+
+      - name: Install dependencies (frozen)
+        run: pnpm install --frozen-lockfile
+
+      - name: Version
+        id: v
+        shell: pwsh
+        run: |
+          $tag   = "${{ github.ref_name }}"
+          $input = "${{ inputs.version }}"
+          if ("${{ github.ref_type }}" -eq "tag") { $v = $tag -replace '^app-v', '' }
+          elseif ($input)                        { $v = $input }
+          else                                   { $v = (Get-Content package.json -Raw | ConvertFrom-Json).version }
+          "version=$v" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+
+      # Signed Store build — REQUIRED whenever VATRA_SIGN_THUMBPRINT is configured. sign.ps1
+      # (invoked by tauri.store.conf.json) refuses to run without the thumbprint, so we only
+      # take this path when the secret exists and fail loudly if signtool then fails.
+      - name: Build desktop (signed NSIS, Store config)
+        if: ${{ secrets.VATRA_SIGN_THUMBPRINT != '' }}
+        env:
+          VATRA_SIGN_THUMBPRINT: ${{ secrets.VATRA_SIGN_THUMBPRINT }}
+        run: pnpm --filter @vmui/desktop exec tauri build --config src-tauri/tauri.store.conf.json
+
+      # Unsigned fallback so a dry run / a repo without the cert still produces an installer.
+      - name: Build desktop (unsigned NSIS — no signing secret)
+        if: ${{ secrets.VATRA_SIGN_THUMBPRINT == '' }}
+        run: pnpm --filter @vmui/desktop exec tauri build
+
+      - name: Upload NSIS installer (artifact)
+        uses: actions/upload-artifact@v4
+        with:
+          name: vatra-desktop-windows-nsis
+          path: apps/desktop/src-tauri/target/release/bundle/nsis/*.exe
+          if-no-files-found: error
+
+      - name: Attach installer to the GitHub Release
+        if: ${{ github.ref_type == 'tag' && !inputs.dry_run }}
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          $tag = "${{ github.ref_name }}"
+          gh release view $tag 2>$null
+          if ($LASTEXITCODE -ne 0) { gh release create $tag --verify-tag --generate-notes }
+          $exe = (Get-ChildItem apps/desktop/src-tauri/target/release/bundle/nsis/*.exe).FullName
+          gh release upload $tag $exe --clobber
+
+  # -------------------------------------------------------------------------------------------
+  # Android — signed Play App Bundle (+ Wear / TV variants of the same listing).
+  # apps/android/gradlew.bat is Windows-only, so CI uses the POSIX ./gradlew wrapper.
+  # -------------------------------------------------------------------------------------------
+  android:
+    if: ${{ github.event_name == 'push' || inputs.component == 'android' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Version
+        id: v
+        run: |
+          set -euo pipefail
+          if [ "${GITHUB_REF_TYPE}" = "tag" ]; then v="${GITHUB_REF_NAME#app-v}"
+          elif [ -n "${{ inputs.version }}" ]; then v="${{ inputs.version }}"
+          else v="$(node -p "require('./package.json').version")"; fi
+          # Play needs a monotonically increasing integer; derive it from semver.
+          code="$(printf '%s' "$v" | awk -F. '{printf "%d", ($1*1000000)+($2*1000)+$3}')"
+          echo "version=$v" >> "$GITHUB_OUTPUT"
+          echo "version_code=$code" >> "$GITHUB_OUTPUT"
+
+      - name: Write release keystore from secret
+        if: ${{ secrets.ANDROID_KEYSTORE_BASE64 != '' }}
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+        run: |
+          set -euo pipefail
+          echo "$ANDROID_KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.keystore"
+
+      # NOTE: with the `store` flavor dimension present, Gradle does NOT generate a bare
+      # `:app:bundleRelease`; the Play artefact is `:app:bundlePlayRelease` (F-Droid/GrapheneOS
+      # would be `:app:bundleFossRelease`). The Wear and TV form factors are separate bundles of
+      # the SAME Play listing: `:wear:bundleRelease` and `:tv:bundleRelease`.
+      - name: Build release App Bundle (Play flavour)
+        working-directory: apps/android
+        env:
+          ANDROID_KEYSTORE_PATH: ${{ secrets.ANDROID_KEYSTORE_BASE64 != '' && format('{0}/release.keystore', runner.temp) || '' }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          VATRA_VERSION: ${{ steps.v.outputs.version }}
+          VATRA_VERSION_CODE: ${{ steps.v.outputs.version_code }}
+        run: ./gradlew --no-daemon :app:bundlePlayRelease
+
+      - name: Upload App Bundle (artifact)
+        uses: actions/upload-artifact@v4
+        with:
+          name: vatra-android-play-aab
+          path: apps/android/app/build/outputs/bundle/playRelease/*.aab
+          if-no-files-found: error
+
+      # OWNER-GATED: requires the Google Play *service account* JSON (Play Console -> API access,
+      # granted "Release to production"). Pushes straight to the PRODUCTION track. Skipped on a
+      # dry run or when the secret is absent.
+      - name: Publish to Google Play (production track via fastlane supply)
+        if: ${{ !inputs.dry_run && secrets.PLAY_SERVICE_ACCOUNT_JSON != '' }}
+        working-directory: apps/android
+        env:
+          PLAY_SERVICE_ACCOUNT_JSON: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
+        run: |
+          set -euo pipefail
+          gem install fastlane --no-document
+          echo "$PLAY_SERVICE_ACCOUNT_JSON" > "$RUNNER_TEMP/play-sa.json"
+          aab="app/build/outputs/bundle/playRelease/app-play-release.aab"
+          fastlane supply \
+            --aab "$aab" \
+            --json_key "$RUNNER_TEMP/play-sa.json" \
+            --package_name ro.vatra.app \
+            --track production \
+            --skip_upload_metadata --skip_upload_images --skip_upload_screenshots
+
+  # -------------------------------------------------------------------------------------------
+  # iOS / iPadOS / watchOS — build on a GitHub-hosted macOS runner.
+  #
+  # Why macos-15 and NOT the repo's scripts/ios-build.ps1 + the GCE `vmui-mac` guest:
+  # that guest is a SUSPENDED Intel c4 VM with no Metal and cannot Apple-ID sign, so it only
+  # produces an UNSIGNED iphoneos build (see docs/product/AUDIT-2026-12-13-publish-readiness.md).
+  # A hosted macOS runner has a real Xcode + the ability to sign and talk to App Store Connect.
+  # Alternative (commented): self-hosted, macos, arm64 -> run scripts/ios-build.ps1 -Mode all on
+  # a signing-capable Mac and keep the archive/export step below.
+  # -------------------------------------------------------------------------------------------
+  ios:
+    if: ${{ github.event_name == 'push' || inputs.component == 'ios' }}
+    runs-on: macos-15
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Version
+        id: v
+        run: |
+          set -euo pipefail
+          if [ "${GITHUB_REF_TYPE}" = "tag" ]; then v="${GITHUB_REF_NAME#app-v}"
+          elif [ -n "${{ inputs.version }}" ]; then v="${{ inputs.version }}"
+          else v="$(node -p "require('./package.json').version")"; fi
+          build="$(printf '%s' "$v" | awk -F. '{printf "%d", ($1*10000)+($2*100)+$3}')"
+          echo "version=$v" >> "$GITHUB_OUTPUT"
+          echo "build=$build" >> "$GITHUB_OUTPUT"
+
+      # swift test VatraCore + XcodeGen + an unsigned compile of every target (app, widget, NSE,
+      # watch). This runs without any Apple credential — it is the part safe on any runner.
+      - name: Build iOS app (test + unsigned compile)
+        working-directory: apps/ios
+        env:
+          BUILD_NUMBER: ${{ steps.v.outputs.build }}
+        run: bash scripts/build.sh all
+
+      # OWNER-GATED: needs the App Store Connect API key + the developer team id (real code
+      # signing / provisioning). Archives, exports an App Store .ipa and uploads it with altool.
+      # `xcrun notarytool` is the macOS-app notarisation path and is not used for an iOS upload.
+      - name: Sign, archive, export and upload to App Store Connect
+        if: ${{ !inputs.dry_run && secrets.ASC_KEY_ID != '' && secrets.ASC_ISSUER_ID != '' && secrets.ASC_KEY_P8 != '' }}
+        working-directory: apps/ios
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+          DEVELOPMENT_TEAM: ${{ secrets.ASC_TEAM_ID }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$HOME/.appstoreconnect/private_keys"
+          printf '%s' "$ASC_KEY_P8" | base64 -d > "$HOME/.appstoreconnect/private_keys/AuthKey_$ASC_KEY_ID.p8" 2>/dev/null \
+            || printf '%s' "$ASC_KEY_P8" > "$HOME/.appstoreconnect/private_keys/AuthKey_$ASC_KEY_ID.p8"
+
+          xcodebuild -project Vatra.xcodeproj -scheme Vatra -configuration Release \
+            -destination 'generic/platform=iOS' \
+            -archivePath "$RUNNER_TEMP/Vatra.xcarchive" \
+            -allowProvisioningUpdates \
+            CURRENT_PROJECT_VERSION="${{ steps.v.outputs.build }}" \
+            archive
+
+          cat > "$RUNNER_TEMP/ExportOptions.plist" <<PLIST
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0">
+          <dict>
+            <key>method</key><string>app-store-connect</string>
+            <key>teamID</key><string>${DEVELOPMENT_TEAM}</string>
+            <key>destination</key><string>export</string>
+            <key>signingStyle</key><string>automatic</string>
+            <key>uploadSymbols</key><true/>
+          </dict>
+          </plist>
+          PLIST
+
+          xcodebuild -exportArchive \
+            -archivePath "$RUNNER_TEMP/Vatra.xcarchive" \
+            -exportOptionsPlist "$RUNNER_TEMP/ExportOptions.plist" \
+            -exportPath "$RUNNER_TEMP/export" \
+            -allowProvisioningUpdates
+
+          xcrun altool --upload-app \
+            -f "$RUNNER_TEMP/export/Vatra.ipa" -t ios \
+            --apiKey "$ASC_KEY_ID" --apiIssuer "$ASC_ISSUER_ID"

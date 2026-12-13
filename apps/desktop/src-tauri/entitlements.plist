@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<!-- Network CLIENT only. The desktop talks OUT to the Vatra hub over the LAN /
+	     Tailscale (HTTP via ureq) and to HyperHDR over a local WebSocket; it opens
+	     no listener, so com.apple.security.network.server is deliberately absent.
+	     On a non-sandboxed Developer ID build this entitlement is inert, but it is
+	     required the moment the app is sandboxed (e.g. a Mac App Store variant),
+	     so it is declared up front. -->
+	<key>com.apple.security.network.client</key>
+	<true/>
+
+	<!-- The App Sandbox is NOT enabled: com.apple.security.app-sandbox is
+	     intentionally omitted. It is only needed for the App Store (MAS) variant;
+	     the Developer ID build this file targets runs unsandboxed. -->
+</dict>
+</plist>

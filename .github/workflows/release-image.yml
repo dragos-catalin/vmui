@@ -15,6 +15,10 @@ on:
         type: choice
         options: [beta, stable]
         default: beta
+      image_run:
+        description: "GCS staging run id to publish OS images from (blank = repo var VATRA_IMAGE_RUN)"
+        type: string
+        required: false
 
 concurrency:
   group: release-image-${{ github.ref }}
@@ -131,3 +135,78 @@ jobs:
           path: |
             channels/
             sbom.spdx.json
+
+  os-images:
+    # P5-04: attach the OS bundles (Pi `.img.xz` + the Raspberry Pi Imager `os_list.json` +
+    # `SHA256SUMS`; x86 `.qcow2`/`.vhdx`/`.ova`; x86 A/B `.qcow2` + `.rugixb`) to the release.
+    # They are NOT built here: the native arm64 Pi build (rpi-image-gen) and the Packer x86 build
+    # are too slow/large for a hosted runner, so an out-of-band image run stages them in the
+    # 14-day GCS bucket at runs/<id>/{pi-image,x86-image,x86-ab}/ (scripts/e2e-cloud/run.mjs
+    # --fetch). This job pulls them and publishes; the container job above is untouched.
+    #
+    # Wiring (owner): repo variables VATRA_IMAGE_BUCKET + VATRA_IMAGE_RUN (the staging run id; a
+    # manual workflow_dispatch can pass `image_run`), and secrets GCP_WORKLOAD_IDENTITY_PROVIDER
+    # + GCP_SERVICE_ACCOUNT for keyless Workload Identity Federation. If the wiring is absent the
+    # job is skipped with a notice - the container release still ships.
+    needs: image
+    if: github.ref_type == 'tag'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: write # release assets
+      id-token: write # Workload Identity Federation to GCS
+    env:
+      BUCKET: ${{ vars.VATRA_IMAGE_BUCKET }}
+      RUN: ${{ inputs.image_run || vars.VATRA_IMAGE_RUN }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Decide whether an image run is wired
+        id: gate
+        run: |
+          set -euo pipefail
+          if [ -z "${BUCKET}" ] || [ -z "${RUN}" ]; then
+            echo "enabled=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::OS images not published: set repo variables VATRA_IMAGE_BUCKET and VATRA_IMAGE_RUN (the staging run id) to attach them to this release."
+          else
+            echo "enabled=true" >> "$GITHUB_OUTPUT"
+            echo "publishing gs://${BUCKET}/runs/${RUN}"
+          fi
+
+      - if: steps.gate.outputs.enabled == 'true'
+        uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: ${{ secrets.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+          service_account: ${{ secrets.GCP_SERVICE_ACCOUNT }}
+
+      - if: steps.gate.outputs.enabled == 'true'
+        uses: google-github-actions/setup-gcloud@v2
+
+      - name: Fetch the built bundles from the staging bucket
+        if: steps.gate.outputs.enabled == 'true'
+        run: |
+          set -euo pipefail
+          mkdir -p dist
+          for dir in pi-image x86-image x86-ab; do
+            if gcloud storage ls "gs://${BUCKET}/runs/${RUN}/${dir}/" >/dev/null 2>&1; then
+              gcloud storage cp -r "gs://${BUCKET}/runs/${RUN}/${dir}" dist/
+            else
+              echo "no ${dir} in the run (skipped)"
+            fi
+          done
+          find dist -type f | sort
+
+      - name: Publish the bundles to the release
+        if: steps.gate.outputs.enabled == 'true'
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          ./scripts/ops/publish-hub-images.ps1 -AssetsDir dist -Repo '${{ github.repository }}' -ReleaseTag '${{ github.ref_name }}'
+
+      - name: Verify the published checksums
+        if: steps.gate.outputs.enabled == 'true'
+        shell: pwsh
+        # SHA256SUMS lists exactly the bytes this run uploaded; a mismatch fails the release.
+        run: |
+          ./scripts/ops/publish-hub-images.ps1 -AssetsDir dist -VerifyOnly
