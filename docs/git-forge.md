@@ -39,9 +39,15 @@ remote on the forge, so **nothing depends on a single provider**.
 
 ## Access
 
-- Web UI: `http://homepi.taild1532d.ts.net:3000/` (works on LAN and over Tailscale;
-  LAN fallback `http://192.168.100.232:3000/`)
+- Web UI: **`https://git.dragoscatalin.ro/`** (Caddy on the Pi, Let's Encrypt cert via the
+  Brivio DNS-01 hook — see `pi/publish-git.sh`). Also `http://homepi.taild1532d.ts.net:3000/`
+  (LAN + Tailscale) and `http://192.168.100.232:3000/`.
 - git over SSH: `ssh://git@homepi.taild1532d.ts.net:2222/<owner>/<repo>.git`
+- **One-time DNS step (owner):** the zone `dragoscatalin.ro` is served by Brivio
+  (ns1/ns2.fabricai.ro). Add an **A record `git` -> `192.168.100.232`** in the Brivio DNS
+  console (the CLI session is expired; `brivio login --device` restores it, then
+  `brivio dns record` can add it). Until then, `git.dragoscatalin.ro` resolves only if you
+  add it locally, though the cert + vhost are already live and verified.
 - Admin user: `dragos` — password + API token in **`.private/forge.env`** (gitignored).
   **Save these in your password manager** — they are not in git.
 - Restore password: **`.private/restic-pass`** — without it the restic snapshots are
@@ -104,19 +110,21 @@ on a public hostname.
 
 ## Offsite setup (Cloudflare R2 or Backblaze B2)
 
-1. Cloudflare dashboard → **R2** → *Create bucket* (e.g. `vatra-backup`). Note the
-  **S3 endpoint** (`https://<account_id>.r2.cloudflarestorage.com`).
-2. R2 → **Manage R2 API Tokens** → *Create API token* → permissions **Object Read & Write**,
-  scoped to that bucket. Copy the **Access Key ID** and **Secret Access Key** (shown once).
+1. Cloudflare dashboard → **R2** → _Create bucket_ (e.g. `vatra-backup`). Note the
+   **S3 endpoint** (`https://<account_id>.r2.cloudflarestorage.com`).
+2. R2 → **Manage R2 API Tokens** → _Create API token_ → permissions **Object Read & Write**,
+   scoped to that bucket. Copy the **Access Key ID** and **Secret Access Key** (shown once).
 3. Put them in `.private/forge.env`:
-  ```
-  RESTIC_REPOSITORY_OFFSITE=s3:https://<account_id>.r2.cloudflarestorage.com/vatra-backup
-  AWS_ACCESS_KEY_ID=<access key id>
-  AWS_SECRET_ACCESS_KEY=<secret>
-  ```
+
+```
+RESTIC_REPOSITORY_OFFSITE=s3:https://<account_id>.r2.cloudflarestorage.com/vatra-backup
+AWS_ACCESS_KEY_ID=<access key id>
+AWS_SECRET_ACCESS_KEY=<secret>
+```
+
 4. Init + first run: `pwsh -NoProfile -File scripts/forge-restic.ps1 -Offsite`
-  (retention 7 daily / 4 weekly / 6 monthly / 1 yearly). It is also wired into the weekly
-  block, so it runs by itself after that.
+   (retention 7 daily / 4 weekly / 6 monthly / 1 yearly). It is also wired into the weekly
+   block, so it runs by itself after that.
 
 Backblaze B2 is identical with the S3-compatible endpoint
 `s3:https://s3.<region>.backblazeb2.com/<bucket>`.

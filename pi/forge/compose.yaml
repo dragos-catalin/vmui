@@ -21,7 +21,8 @@ services:
       USER_UID: "1000"
       USER_GID: "1000"
       # --- server ---
-      FORGEJO__server__ROOT_URL: "http://homepi.taild1532d.ts.net:3000/"
+      # Public/LAN name once the A record exists; also reachable on http://homepi.taild1532d.ts.net:3000/
+      FORGEJO__server__ROOT_URL: "https://git.dragoscatalin.ro/"
       FORGEJO__server__DOMAIN: "homepi.taild1532d.ts.net"
       FORGEJO__server__HTTP_PORT: "3000"
       FORGEJO__server__SSH_DOMAIN: "homepi.taild1532d.ts.net"
