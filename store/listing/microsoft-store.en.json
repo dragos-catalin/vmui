@@ -1,0 +1,55 @@
+{
+  "$comment": "Microsoft Store (Partner Center) listing — Vatra desktop app (EXE/Win32, id ro.vatra.desktop). Field names map 1:1 to apps/desktop/store/partner-center.json so the submission can be filled from one source. Limits: shortDescription <= 200, description <= 10000, keywords <= 7 (each <= 30 chars), whatNew <= 1500.",
+  "meta": {
+    "store": "Microsoft Store",
+    "surface": "desktop",
+    "productName": "Vatra",
+    "technicalId": "ro.vatra.desktop",
+    "appType": "Win32 (EXE)",
+    "locale": "en-us",
+    "language": "English",
+    "generatedBy": "store/scripts/check-limits.mjs is the gate; copy is hand-authored from apps/desktop/store/partner-center.json + docs/legal/PRIVACY-APPS.md + brand/BRAND.md",
+    "sourceOfTruth": {
+      "productFacts": "apps/desktop/store/partner-center.json",
+      "voiceAndNaming": "brand/BRAND.md",
+      "privacy": "docs/legal/PRIVACY-APPS.md"
+    }
+  },
+  "productName": "Vatra",
+  "shortDescription": "Your home and your machines, from the Windows tray.",
+  "description": "Vatra puts your home in the Windows tray.\n\nVatra is a private, local-first control room for one household that also runs its own machines. It pairs with your own Vatra hub — a Raspberry Pi, a mini PC or the Home Assistant add-on — on your network or reachable over the internet.\n\nWhat you can do\n• Lights, rooms and scenes from the tray: switch a room, run a scene, undo the last change.\n• Ambilight modes (movie / music / off) and live effects.\n• Your house notifications as Windows toasts, with the action buttons the hub sent — answer the door, open the gate, silence an alert.\n• Approve new phones and screens from the tray before they can control anything.\n• Quick PC controls reachable from your phone: lock, display off, sleep and volume.\n\nPrivacy first\n• Pair once — scan the QR code from your hub, enter the 4-digit code or sign in. The app then reads nothing else on your computer.\n• Your data stays on your hub and your device. No advertising, no analytics, no crash-reporting SDK, and we never sell or share your data.\n• Pairing tokens are stored in the Windows Credential Manager.\n\nOther\n• Romanian and English.\n• Light and dark theme.\n• Starts with Windows if you want, and runs out of the way in the tray (Ctrl+Alt+V opens the window).\n\nRequires a Vatra hub on your network or reachable over the internet.",
+  "keywords": [
+    "smart home",
+    "home assistant",
+    "lights",
+    "ambilight",
+    "tray",
+    "remote control",
+    "Romanian"
+  ],
+  "whatNew": "First Store release.",
+  "urls": {
+    "privacyPolicyUrl": "https://vatra.dragoscatalin.ro/privacy",
+    "supportUrl": "https://vatra.dragoscatalin.ro/support",
+    "marketingUrl": "https://vatra.dragoscatalin.ro",
+    "supportEmail": "support@dragoscatalin.ro"
+  },
+  "features": [
+    "Lights, rooms and scenes from the tray",
+    "House notifications as Windows toasts with action buttons",
+    "Ambilight modes and live effects",
+    "Approve new devices from the tray",
+    "Remote lock, display off, sleep and volume from your phone",
+    "Romanian and English, light and dark theme"
+  ],
+  "systemRequirements": {
+    "os": "Windows 10 1809+ / Windows 11",
+    "network": "a Vatra hub on the same network or reachable over the internet"
+  },
+  "_ownerActions": [
+    "TODO(owner): reserve the app name \"Vatra\" in Partner Center before submission.",
+    "TODO(owner): provide the Authenticode signing certificate (VATRA_SIGN_THUMBPRINT).",
+    "TODO(owner): confirm the mailboxes support@dragoscatalin.ro exist.",
+    "TODO(owner): if a dedicated product domain is chosen (docs/product/PLAN.md), move every base URL together (one VATRA_CLOUD_DOMAIN value)."
+  ]
+}

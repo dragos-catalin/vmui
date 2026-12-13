@@ -1,0 +1,55 @@
+{
+  "$comment": "Microsoft Store (Partner Center) listing — Vatra desktop app (EXE/Win32, id ro.vatra.desktop). Câmpurile corespund 1:1 cu apps/desktop/store/partner-center.json. Limite: shortDescription <= 200, description <= 10000, keywords <= 7 (fiecare <= 30 caractere), whatNew <= 1500.",
+  "meta": {
+    "store": "Microsoft Store",
+    "surface": "desktop",
+    "productName": "Vatra",
+    "technicalId": "ro.vatra.desktop",
+    "appType": "Win32 (EXE)",
+    "locale": "ro-ro",
+    "language": "Română",
+    "generatedBy": "store/scripts/check-limits.mjs este poarta; textul este scris de mână din apps/desktop/store/partner-center.json + docs/legal/PRIVACY-APPS.md + brand/BRAND.md",
+    "sourceOfTruth": {
+      "productFacts": "apps/desktop/store/partner-center.json",
+      "voiceAndNaming": "brand/BRAND.md",
+      "privacy": "docs/legal/PRIVACY-APPS.md"
+    }
+  },
+  "productName": "Vatra",
+  "shortDescription": "Casa și mașinile tale, din bara de sistem Windows.",
+  "description": "Vatra îți pune casa în bara de sistem Windows.\n\nVatra este o cameră de comandă privată, locală, pentru o singură gospodărie care își rulează și propriile mașini. Se asociază cu hubul tău Vatra — un Raspberry Pi, un mini PC sau add-on-ul Home Assistant — din rețeaua ta sau accesibil prin internet.\n\nCe poți face\n• Lumini, camere și scene din bara de sistem: aprinzi o cameră, rulezi o scenă, anulezi ultima schimbare.\n• Moduri ambilight (film / muzică / oprit) și efecte live.\n• Notificările casei ca notificări Windows, cu butoanele de acțiune trimise de hub — răspunzi la ușă, deschizi poarta, oprești o alertă.\n• Aprobi telefoane și ecrane noi din bara de sistem înainte să poată controla ceva.\n• Comenzi rapide pentru PC, accesibile de pe telefon: blocare, ecran stins, somn și volum.\n\nConfidențialitate pe primul loc\n• Asociezi o singură dată — scanezi codul QR din hub, introduci codul din 4 cifre sau te autentifici. Aplicația nu mai citește nimic altceva de pe calculator.\n• Datele rămân pe hubul tău și pe dispozitivul tău. Fără reclame, fără analiză, fără SDK de raportare a erorilor, iar noi nu vindem și nu partajăm datele tale.\n• Tokenurile de asociere sunt păstrate în Windows Credential Manager.\n\nAltele\n• Română și engleză.\n• Temă luminoasă și întunecată.\n• Pornește cu Windows dacă vrei și rulează discret în bara de sistem (Ctrl+Alt+V deschide fereastra).\n\nNecesită un hub Vatra în rețeaua ta sau accesibil prin internet.",
+  "keywords": [
+    "casă inteligentă",
+    "home assistant",
+    "lumini",
+    "ambilight",
+    "bară de sistem",
+    "telecomandă",
+    "română"
+  ],
+  "whatNew": "Prima versiune în Microsoft Store.",
+  "urls": {
+    "privacyPolicyUrl": "https://vatra.dragoscatalin.ro/privacy",
+    "supportUrl": "https://vatra.dragoscatalin.ro/support",
+    "marketingUrl": "https://vatra.dragoscatalin.ro",
+    "supportEmail": "support@dragoscatalin.ro"
+  },
+  "features": [
+    "Lumini, camere și scene din bara de sistem",
+    "Notificările casei ca notificări Windows cu butoane",
+    "Moduri și efecte ambilight",
+    "Aprobi dispozitive noi din bara de sistem",
+    "Blocare, ecran stins, somn și volum de pe telefon",
+    "Română și engleză, temă luminoasă și întunecată"
+  ],
+  "systemRequirements": {
+    "os": "Windows 10 1809+ / Windows 11",
+    "network": "un hub Vatra în aceeași rețea sau accesibil prin internet"
+  },
+  "_ownerActions": [
+    "TODO(owner): rezervă numele „Vatra” în Partner Center înainte de trimitere.",
+    "TODO(owner): furnizează certificatul de semnare Authenticode (VATRA_SIGN_THUMBPRINT).",
+    "TODO(owner): confirmă că există cutia poștală support@dragoscatalin.ro.",
+    "TODO(owner): dacă se alege un domeniu de produs dedicat (docs/product/PLAN.md), mută toate URL-urile de bază împreună (o singură valoare VATRA_CLOUD_DOMAIN)."
+  ]
+}

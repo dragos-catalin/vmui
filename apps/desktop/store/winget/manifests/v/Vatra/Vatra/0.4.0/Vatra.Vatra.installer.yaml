@@ -1,0 +1,33 @@
+# yaml-language-server: $schema=https://aka.ms/winget-manifest.installer.1.6.0.schema.json
+# winget installer manifest. Schema: https://aka.ms/winget-manifest.installer.1.6.0.schema.json
+# Required top-level keys: PackageIdentifier, PackageVersion, Installers, ManifestType, ManifestVersion.
+# Each entry under `Installers` requires: Architecture, InstallerUrl, InstallerSha256.
+#
+# NOTE ON PLACEHOLDERS: ${VATRA_WINDOWS_INSTALLER_URL} and ${VATRA_WINDOWS_INSTALLER_SHA256} are
+# TEMPLATE tokens the release workflow must substitute before submitting. wingetvalidate will FAIL
+# on this file as-is: InstallerUrl must match ^https?://.+ and InstallerSha256 must be 64 hex chars.
+# `wingetcreate update` recomputes both from the live URL and is the recommended way to fill them.
+PackageIdentifier: Vatra.Vatra
+PackageVersion: 0.4.0
+InstallerLocale: en-US
+Platform:
+  - Windows.Desktop
+MinimumOSVersion: 10.0.17763.0
+# NSIS installers use InstallerType `nullsoft` in the winget schema (1.6.0 and 1.10.0 enums list
+# `nullsoft`, there is no `nsis` value). `nsis` is the tool name, not a winget InstallerType.
+InstallerType: nullsoft
+Scope: user
+InstallModes:
+  - interactive
+  - silent
+  - silentWithProgress
+InstallerSwitches:
+  Silent: /S
+  SilentWithProgress: /S
+UpgradeBehavior: install
+Installers:
+  - Architecture: x64
+    InstallerUrl: ${VATRA_WINDOWS_INSTALLER_URL}
+    InstallerSha256: ${VATRA_WINDOWS_INSTALLER_SHA256}
+ManifestType: installer
+ManifestVersion: 1.6.0
