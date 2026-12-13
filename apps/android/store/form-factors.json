@@ -1,0 +1,19 @@
+{
+  "phone": {
+    "status": "submitted",
+    "artifact": "app-play-release.aab",
+    "versionCode": 3
+  },
+  "wear": {
+    "status": "published",
+    "artifact": "wear-release.aab",
+    "versionCode": 1000003,
+    "blocker": "Wear OS screenshots cannot be uploaded while the store listing is In review, and the opt-in is locked until they are"
+  },
+  "tv": {
+    "status": "draft",
+    "artifact": "tv-release.aab",
+    "versionCode": 2000002,
+    "blocker": "Android TV screenshots need a real Android TV device with network debugging enabled (none reachable: no adb port open on the LAN)"
+  }
+}

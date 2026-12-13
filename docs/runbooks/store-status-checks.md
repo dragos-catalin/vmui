@@ -43,6 +43,33 @@ Every legal URL is **probed twice**: a Cloud Run instance that has scaled to zer
 **first** request with `503` and the second with `200`. Both statuses are printed so a genuine
 outage (both non-2xx) is distinguishable from a cold start (first non-2xx, second 2xx).
 
+## Form factors
+
+Beyond the public store presence, the report carries a **form-factor readiness** block. Its facts
+live in ONE committed file — [`apps/android/store/form-factors.json`](../../apps/android/store/form-factors.json) —
+so the probe stays credential-free and there is a single place that records what is done and what
+is blocked. Each key is a form factor with `{ status, artifact, versionCode, blocker }`:
+
+```json
+{
+  "phone": { "status": "submitted", "artifact": "app-play-release.aab", "versionCode": 3 },
+  "wear":  { "status": "published", "artifact": "wear-release.aab", "versionCode": 1000003, "blocker": "…" },
+  "tv":    { "status": "draft",     "artifact": "tv-release.aab", "versionCode": 2000002, "blocker": "…" }
+}
+```
+
+An item is shown as **PENDING** in the human output when it carries a non-empty `blocker`; a missing
+`blocker` means the step is done. The same summary appears as a `formFactors` key in `--json`. If
+the file is absent the report prints `unknown` for the block — a missing file is never an error.
+
+**This file is hand-maintained, and it is the ONE place the pending blockers are written down**, so
+**whoever completes a store step updates it in the same change**: set the new `status`, bump
+`versionCode` when a fresh bundle is uploaded, and **delete the `blocker`** for that form factor
+when it is unblocked.
+
+The form-factor block is **informational only**: it never changes the exit code. Exit stays **1**
+only when a legal URL cannot be reached at all, exactly as described above.
+
 ## What it CANNOT see (needs the signed-in console)
 
 The review/approval queue is behind authentication and has **no public API without credentials**:

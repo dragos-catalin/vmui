@@ -61,10 +61,10 @@ jobs:
         with:
           node-version: "24"
 
-      # The notifier's pure logic is unit-tested (node:test); running it here keeps the workflow
-      # self-verifying and costs ~1 s.
+      # The notifier's and the watcher's pure logic are unit-tested (node:test); running them here
+      # keeps the workflow self-verifying and costs ~1 s.
       - name: Notifier self-test
-        run: node --test scripts/ci/ci-notify.test.mjs
+        run: node --test scripts/ci/ci-notify.test.mjs scripts/ops/watch-vatra-submissions.test.mjs
 
       - name: Restore previous state
         uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0

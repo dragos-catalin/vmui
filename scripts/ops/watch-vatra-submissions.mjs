@@ -24,6 +24,8 @@
 //       1 = at least one probe failed to get any answer (transport error)
 //       2 = bad usage
 import process from "node:process";
+import { readFileSync } from "node:fs";
+import { pathToFileURL } from "node:url";
 
 const PLAY_PACKAGE = "ro.vatra.home";
 const PLAY_URL = `https://play.google.com/store/apps/details?id=${encodeURIComponent(PLAY_PACKAGE)}`;
@@ -39,6 +41,12 @@ const LEGAL_URLS = [
   { name: "demo /account/delete", url: "https://vatra-demo-oouyuce4fq-lm.a.run.app/account/delete" },
   { name: "product /privacy", url: "https://vatra.dragoscatalin.ro/privacy" },
 ];
+
+// The one place the per-form-factor state (artifact, versionCode, pending blocker) is written
+// down: apps/android/store/form-factors.json, committed and HAND-maintained by whoever completes
+// a store step. The probe only READS it (a missing file is not an error — printed as "unknown").
+const FORM_FACTORS_PATH = new URL("../../apps/android/store/form-factors.json", import.meta.url);
+const FORM_FACTORS_DISPLAY = "apps/android/store/form-factors.json";
 
 // A desktop User-Agent: the Play page serves a redirect/consent wall to a bot-like UA.
 const DESKTOP_UA =
@@ -208,12 +216,59 @@ async function probeAll(timeoutMs) {
     Promise.all(APPLE_COUNTRIES.map((c) => probeApple(c, timeoutMs))),
     Promise.all(LEGAL_URLS.map((t) => probeLegal(t, timeoutMs))),
   ]);
-  const report = { checkedAt: new Date().toISOString(), play, apple, legal };
+  return buildReport({ play, apple, legal, formFactors: readFormFactors() });
+}
+
+/**
+ * Assemble a report from its parts and attach the exit verdict. Pure (only `checkedAt` is
+ * non-deterministic), so the shape — including the `formFactors` key — is unit-testable without
+ * the network. The form-factor section is informational: it never moves the exit code.
+ */
+export function buildReport({ play, apple, legal, formFactors }) {
+  const report = { checkedAt: new Date().toISOString(), play, apple, legal, formFactors };
   report.exit = computeExit(report);
   return report;
 }
 
-function computeExit(report) {
+/**
+ * Build the form-factor summary from the committed state file's parsed JSON.
+ * `raw` is the parsed object, or null when the file is missing/unreadable/malformed — a missing
+ * file is NOT an error (the report prints "unknown"). An item is "pending" when it carries a
+ * non-empty `blocker`; a pending item NEVER changes the exit code (only an unreachable legal URL
+ * does; see computeExit).
+ */
+export function buildFormFactors(raw) {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) {
+    return { present: false, items: [], pending: [] };
+  }
+  const items = [];
+  for (const [id, v] of Object.entries(raw)) {
+    if (!v || typeof v !== "object" || Array.isArray(v)) continue;
+    const blocker = typeof v.blocker === "string" && v.blocker.trim() ? v.blocker.trim() : null;
+    items.push({
+      id,
+      status: typeof v.status === "string" ? v.status : "unknown",
+      artifact: v.artifact ?? null,
+      versionCode: v.versionCode ?? null,
+      blocker,
+      pending: blocker != null,
+    });
+  }
+  return { present: true, items, pending: items.filter((it) => it.pending) };
+}
+
+/** Read + summarise the hand-maintained state file. Never throws: a missing file reads as absent. */
+export function readFormFactors(path = FORM_FACTORS_PATH) {
+  let raw = null;
+  try {
+    raw = JSON.parse(readFileSync(path, "utf8"));
+  } catch {
+    raw = null; // missing / unreadable / malformed is not an error — reported as "unknown"
+  }
+  return buildFormFactors(raw);
+}
+
+export function computeExit(report) {
   const unexpected = [];
   if (report.play.unexpected) unexpected.push("google-play");
   for (const a of report.apple) if (a.unexpected) unexpected.push(`apple:${a.country}`);
@@ -222,6 +277,21 @@ function computeExit(report) {
 }
 
 const pad = (s, n) => String(s).padEnd(n);
+
+function printFormFactors(r) {
+  console.log("Form factors");
+  const ff = r.formFactors;
+  if (!ff || !ff.present) {
+    console.log(`  unknown  (${FORM_FACTORS_DISPLAY} not found)`);
+  } else {
+    for (const it of ff.items) {
+      const art = it.artifact ? `${it.artifact}${it.versionCode != null ? ` v${it.versionCode}` : ""}` : "—";
+      const flag = it.pending ? "PENDING" : "ok";
+      console.log(`  ${pad(it.id, 8)} ${pad(it.status, 11)} ${pad(art, 26)} ${flag}${it.blocker ? ` · ${it.blocker}` : ""}`);
+    }
+  }
+  console.log("");
+}
 
 function printText(r) {
   const when = r.checkedAt.replace("T", " ").replace(/\.\d+Z$/, " UTC");
@@ -252,10 +322,13 @@ function printText(r) {
   }
   console.log("");
 
+  printFormFactors(r);
+
   const legalOk = r.legal.filter((l) => l.reachable && l.attempts.some((a) => a.ok)).length;
+  const ffPending = r.formFactors?.present ? r.formFactors.pending.length : "unknown";
   console.log(
     `Summary: google-play=${p.verdict} · apple=${r.apple.map((a) => `${a.country}:${a.verdict}`).join(",")} · ` +
-      `legal ${legalOk}/${r.legal.length} serving 2xx · exit=${r.exit.code}`,
+      `legal ${legalOk}/${r.legal.length} serving 2xx · form-factors pending=${ffPending} · exit=${r.exit.code}`,
   );
   if (r.exit.unexpected.length) {
     console.log(`Unexpected failures: ${r.exit.unexpected.join(", ")}`);
@@ -308,9 +381,11 @@ async function main(argv) {
   return last ? last.exit.code : 0;
 }
 
-main(process.argv.slice(2))
-  .then((code) => process.exit(code))
-  .catch((e) => {
-    console.error(`watch-vatra-submissions: ${e?.stack ?? e}`);
-    process.exit(1);
-  });
+if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
+  main(process.argv.slice(2))
+    .then((code) => process.exit(code))
+    .catch((e) => {
+      console.error(`watch-vatra-submissions: ${e?.stack ?? e}`);
+      process.exit(1);
+    });
+}
