@@ -34,9 +34,9 @@ param(
   )
 )
 $ErrorActionPreference = 'Stop'
-$root = Split-Path $PSScriptRoot -Parent
-$cfgFile = Join-Path $root '.private\forge.env'
-$passFile = Join-Path $root '.private\restic-pass'
+$repoRoot = Split-Path $PSScriptRoot -Parent   # NOT $root: PowerShell is case-insensitive and $root would clobber $Root
+$cfgFile = Join-Path $repoRoot '.private\forge.env'
+$passFile = Join-Path $repoRoot '.private\restic-pass'
 $cfg = @{}
 if (Test-Path $cfgFile) { Get-Content $cfgFile | ForEach-Object { if ($_ -match '^([^=]+)=(.*)$') { $cfg[$matches[1]] = $matches[2] } } }
 $keep = @('--keep-daily', '7', '--keep-weekly', '4', '--keep-monthly', '6', '--keep-yearly', '1')
@@ -93,7 +93,7 @@ if ($Local) {
     'export RESTIC_PASSWORD_FILE=/srv/data/.restic-pass'
     "restic -r $PiRepo init 2>/dev/null || true"
     "rc=0; restic -r $PiRepo backup $PiSource --host homepi --tag forge $ex || rc=`$?"
-    'if [ "`$rc" -ge 2 ]; then echo "restic backup fatal exit `$rc" >&2; exit `$rc; fi'
+    "if [ `$rc -ne 0 ] && [ `$rc -ne 3 ]; then echo `"restic backup fatal exit `$rc`" >&2; exit `$rc; fi"
     "restic -r $PiRepo forget --prune --keep-daily 7 --keep-weekly 4 --keep-monthly 6 --keep-yearly 1"
   ) -join '; '
   ssh -o BatchMode=yes $Pi $piCmd 2>&1 | Select-Object -Last 8
