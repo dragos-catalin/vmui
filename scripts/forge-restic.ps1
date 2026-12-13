@@ -68,6 +68,15 @@ function Restic([string[]]$a) {
   # restic exit 3 = "backup completed but some source files could not be read" (a running
   # DB's WAL/socket) - a warning, not a failure. Anything else non-zero is fatal.
   if ($rc -eq 3 -and ($a -contains 'backup')) { Write-Warning 'restic: some source files could not be read (exit 3); backup completed'; return }
+  # exit 11 = the repo is locked by a run that is gone. Its lock is younger than restic's
+  # 30-min unlock window, so a plain `unlock` refuses to drop it and forget/prune then fails.
+  # Clear the locks and retry once (measured on the stick, 2026-12-13).
+  if ($rc -eq 11 -and ($a -contains 'forget')) {
+    Write-Warning "restic: $($a[1]) is locked by a dead run (exit 11); clearing locks and retrying"
+    & $restic -r $a[1] unlock --remove-all | Out-Null
+    & $restic @a
+    $rc = $LASTEXITCODE
+  }
   if ($rc -ne 0) { throw "restic $($a[0..1] -join ' ') failed ($rc)" }
 }
 
@@ -101,6 +110,7 @@ if ($Local) {
     "restic -r $PiRepo init 2>/dev/null || true"
     "rc=0; restic -r $PiRepo backup $PiSource --host homepi --tag forge $ex || rc=`$?"
     "if [ `$rc -ne 0 ] && [ `$rc -ne 3 ]; then echo `"restic backup fatal exit `$rc`" >&2; exit `$rc; fi"
+    "restic -r $PiRepo unlock --remove-all 2>/dev/null || true"
     "restic -r $PiRepo forget --prune --keep-daily 7 --keep-weekly 4 --keep-monthly 6 --keep-yearly 1"
   ) -join '; '
   ssh -o BatchMode=yes $Pi $piCmd 2>&1 | Select-Object -Last 8

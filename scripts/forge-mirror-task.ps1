@@ -9,7 +9,8 @@
 #  pwsh -NoProfile -File scripts/forge-mirror-task.ps1 [-MirrorOnly]
 [CmdletBinding()]
 param(
-  [switch] $MirrorOnly   # skip the weekly jobs (fsck / restic), run only the mirror
+  [switch] $MirrorOnly,  # skip the weekly jobs (fsck / restic), run only the mirror
+  [string] $Pi = 'homepi'
 )
 $ErrorActionPreference = 'Continue'
 $root = Split-Path $PSScriptRoot -Parent
@@ -78,6 +79,12 @@ if (-not $MirrorOnly -and $isSunday) {
   if (Test-Path $restic) {
     "weekly jobs: restic" | Add-Content $runLog
     & pwsh -NoProfile -File $restic -Local *>> $runLog
+    # the offsite leg runs only once its bucket + keys are configured (scripts/forge-offsite-setup.ps1)
+    if ($cfg['RESTIC_REPOSITORY_OFFSITE']) {
+      "weekly jobs: restic offsite" | Add-Content $runLog
+      & pwsh -NoProfile -File $restic -Offsite *>> $runLog
+      if ($LASTEXITCODE -ne 0) { Send-ForgeAlert 'restic offsite FAILED' ((Get-Content $runLog -Tail 30) -join "`n") }
+    }
   }
 
   # 3-2-1: remind the owner to run the physical "hidden stick" backup and unplug it.
@@ -123,6 +130,17 @@ foreach ($d in 'D', 'E', 'F', 'G', 'H') {
     $stick.lastSnapshot = $copy.lastSnapshot
     break
   }
+}
+
+# 3-2-1: the stick is the offsite leg and only exists while plugged in. If no stick snapshot
+# was taken in the last 9 days, the weekly reminder was missed - say so, do not stay silent.
+$stickAgeDays = $null
+if ($stick.lastSnapshot) { $stickAgeDays = [int]((Get-Date) - ([datetime]$stick.lastSnapshot)).TotalDays }
+if (-not $stick.present -or $stick.snapshots -eq 0 -or ($null -ne $stickAgeDays -and $stickAgeDays -gt 9)) {
+  $why = if (-not $stick.present) { 'stick-ul nu este conectat' }
+         elseif ($stick.snapshots -eq 0) { 'stick-ul nu are niciun snapshot' }
+         else { "ultimul snapshot pe stick are $stickAgeDays zile" }
+  Send-ForgeAlert 'Backup pe stick INTARZIAT' "$why`nRuleaza: pwsh -NoProfile -File scripts\forge-weekly-stick.ps1 -DoIt`nApoi scoate stick-ul si pastreaza-l in alt loc."
 }
 
 @{
