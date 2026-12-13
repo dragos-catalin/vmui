@@ -33,8 +33,13 @@ Naming: product = **Vatra**; technical ids stay `vmui` (repo, packages, `VMUI_*`
 | `docs/ui/TRACKER.csv`                             | 210  | 0    | closed                         |
 | `docs/desktop/TRACKER.csv`                        | 74   | 0    | closed                         |
 
-Reconciliation (`7-tracker-reconcile.md`): of 45 open rows → **3 STALE** (done, tracker not updated:
-`DC-034`, `DC-071`, `DC-072`), **14 PARTIAL**, **28 truly OPEN**.
+Reconciliation (`7-tracker-reconcile.md`): of 45 open rows → **14 PARTIAL**, **28 truly OPEN**.
+The report first flagged three devcloud rows as STALE; re-checking the evidence corrected that:
+**`DC-072` was truly stale and is now closed** (ledger + `docs/devcloud/TRACKER.csv`), while
+**`DC-071` is not stale** (the win-flutter image is baked and boot-tested; it waits on the owner
+installing the `devcloud-runners` App on the `dragos-catalin` org) and **`DC-034` is open**
+(the node24 image family is genuinely not baked). Lesson: verify a "stale" claim against the row's
+own evidence before flipping a status.
 
 ### Workflows
 
