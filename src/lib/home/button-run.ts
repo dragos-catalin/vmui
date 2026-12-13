@@ -1,7 +1,7 @@
 import "server-only";
 
 import { pushActivity } from "@/lib/esp/activity";
-import { listNodes, nextView, showMessage, togglePause } from "@/lib/esp/gallery";
+import { listNodes, showMessage, togglePause } from "@/lib/esp/gallery";
 import { ambilightStatus } from "@/lib/home/ambilight-status";
 import { ha } from "@/lib/home/ha-client";
 import { armAutoOpen, openDoor } from "@/lib/home/intercom";
@@ -59,9 +59,9 @@ export async function runButtonAction(action: ButtonAction, source: string): Pro
     }
     case "turzx_next": {
       turzxNext();
-      // also keep the ESP OLED frame gallery moving, as this action always did
-      const oled = listNodes().map((n) => `${n.name}:${nextView(n.name)}`);
-      return { action, result: oled.length ? `turzx next · oled ${oled.join(",")}` : "turzx next", led: 1 };
+      // The Turzx panel is the only screen this drives: the ESP OLED keeps its
+      // own 8 s rotation, so a press no longer jumps the board's frame.
+      return { action, result: "turzx next", led: 1 };
     }
     case "turzx_show": {
       turzxShow(action.view);

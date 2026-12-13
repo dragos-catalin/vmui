@@ -509,12 +509,14 @@ lives on the office ESP32 and drives the Turzx panel:
 | ------------ | ---------- | --------------------------------- |
 | POWER SW (a) | **GND**    | bottom row, 2nd from left         |
 | POWER SW (b) | **GPIO13** | bottom row, 3rd from left (`D13`) |
-| POWER LED +  | **3V3**    | top row, right-hand power rail    |
-| POWER LED −  | **GPIO16** | top row (`D16`) — the GPIO sinks  |
+| POWER LED +  | **GPIO4**  | top row, 5th from left (`D4`)     |
+| POWER LED −  | **GND**    | top row, 2nd from left            |
 
-The LED is wired anode → 3V3, cathode → GPIO16, so the GPIO **sinks** the
-current and the output is `inverted: true`. GPIO16 was the intercom "Vorbire"
-relay; that relay moved to **GPIO19** to free it (see the intercom table).
+The LED is wired anode → GPIO4, cathode → GND, so the GPIO **sources** the
+current: low = off, high = on. It is **off at rest** and blinks only to
+confirm a press. Not GPIO16/17 — on some ESP32 modules those are the PSRAM
+lines and flicker with PSRAM traffic instead of holding a level. The intercom
+"Vorbire" relay sits on **GPIO19** (see the intercom table).
 
 Avoided on purpose: `D15` (strapping, blocks boot logging when pulled low),
 `D2` (on-board LED), `D21/D22` (OLED), `RX0/TX0` (serial log).

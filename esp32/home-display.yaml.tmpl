@@ -170,16 +170,16 @@ output:
   - platform: gpio
     pin: GPIO2
     id: blue_led
-  # Desk-button LED: anode -> 3V3, cathode -> GPIO16, so the GPIO sinks the
-  # current (inverted). Case LEDs carry their own series resistor on the lead.
+  # Desk-button LED: anode -> GPIO4, cathode -> GND, so the GPIO sources the
+  # current (off = pin low). Case LEDs carry their own series resistor on the
+  # lead. Not GPIO16: on some ESP32 modules GPIO16/17 are the PSRAM lines and
+  # flicker with PSRAM traffic instead of holding a level.
   - platform: gpio
-    pin:
-      number: GPIO16
-      inverted: true
+    pin: GPIO4
     id: desk_led
   # Electra IA02 intercom relays (see docs/home-assistant.md). Relay 1
-  # "Vorbire" moved to GPIO19 so GPIO16 is free for the button LED; relay 2
-  # "Deschide" stays on GPIO17. Relay 1: P -> 4.7k -> diode -> AVP.
+  # "Vorbire" moved to GPIO19 (GPIO16/17 avoided); relay 2 "Deschide" stays on
+  # GPIO17. Relay 1: P -> 4.7k -> diode -> AVP.
   - platform: gpio
     pin: GPIO19
     id: intercom_talk
@@ -525,7 +525,6 @@ binary_sensor:
                       auto p = body.find("\"led\":");
                       if (response->status_code == 200 && p != std::string::npos) n = body[p + 6] - '0';
                       id(desk_blink).execute(n);
-                  - component.update: frame   # pull the new view now
               on_error:
                 then:
                   - output.turn_off: desk_led
@@ -550,7 +549,6 @@ binary_sensor:
                       auto p = body.find("\"led\":");
                       if (response->status_code == 200 && p != std::string::npos) n = body[p + 6] - '0';
                       id(desk_blink).execute(n);
-                  - component.update: frame
               on_error:
                 then:
                   - output.turn_off: desk_led
@@ -571,7 +569,6 @@ binary_sensor:
                       auto p = body.find("\"led\":");
                       if (response->status_code == 200 && p != std::string::npos) n = body[p + 6] - '0';
                       id(desk_blink).execute(n);
-                  - component.update: frame
               on_error:
                 then:
                   - script.execute: { id: desk_blink, n: 5 }
