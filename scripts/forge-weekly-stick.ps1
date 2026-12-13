@@ -120,7 +120,13 @@ foreach ($r in $Roots) {
 }
 
 Write-Log '== forget/prune retention =='
+& $restic -r $repo unlock --remove-all 2>&1 | Out-Null
 & $restic -r $repo forget --prune --keep-weekly 8 --keep-monthly 12
+if ($LASTEXITCODE -eq 11) {
+  Write-Log '  lock held by a dead run (11) - clearing and retrying'
+  & $restic -r $repo unlock --remove-all 2>&1 | Out-Null
+  & $restic -r $repo forget --prune --keep-weekly 8 --keep-monthly 12
+}
 if ($LASTEXITCODE -ne 0) { throw "restic forget failed ($LASTEXITCODE)" }
 
 Write-Log '== snapshots on the stick =='
