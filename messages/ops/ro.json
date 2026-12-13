@@ -3,6 +3,23 @@
     "title": "Forge Git",
     "description": "Forgejo self-hosted de pe acest Pi oglindește fiecare repository (Pi + GitHub + restic).",
     "open": "Deschide Forgejo",
+    "copies": {
+      "title": "Backup 3-2-1",
+      "description": "Trei copii, pe două tipuri de medii, dintre care una ținută în afara locației.",
+      "github": "Copie 1 — GitHub",
+      "githubHint": "{pushed} împinse, {failed} eșuate la ultima rulare",
+      "noRun": "Nicio rulare înregistrată încă",
+      "pi": "Copie 2 — acest Pi",
+      "piHint": "{count} depozite în forge",
+      "hdd": "Copie 3 — discul de backup",
+      "stick": "Stick-ul săptămânal",
+      "snapshots": "{count} instantanee",
+      "lastAt": "Ultimul: {when}",
+      "driveMissing": "{drive} nu e conectat",
+      "unplugged": "Scos",
+      "stickHint": "Bagă stick-ul și rulează task-ul săptămânal",
+      "offsiteMissing": "Copia offsite lipsește încă: fără un bucket (Cloudflare R2 sau Backblaze B2), un incendiu sau un furt ia ambele copii locale deodată. Pașii sunt în docs/git-forge.md."
+    },
     "files": {
       "title": "Fișiere pe Pi",
       "description": "Răsfoiește toate sistemele de fișiere montate pe acest Pi și editează fișiere text direct. Scrierile și ștergerile se înregistrează în jurnalul de audit.",

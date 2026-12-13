@@ -1,6 +1,6 @@
 import "server-only";
 import { Alert, Button, PageHeader, PageShell, PageSection, Stat, StatGrid } from "@/components/ui";
-import { forgeRepoCount, forgeDisk, forgeStatus, forgeError, forgeHealthy, forgePublicUrl } from "@/lib/forge";
+import { forgeRepoCount, forgeDisk, forgeStatus, forgeError, forgeHealthy, forgePublicUrl, forgeRepos } from "@/lib/forge";
 import { CheckCircle2, GitBranch, HardDrive, History, Server, XCircle } from "lucide-react";
 import { getFormatter, getTranslations } from "next-intl/server";
 import Link from "next/link";
@@ -11,16 +11,25 @@ export default async function ForgePage() {
   const t = await getTranslations("ops.forge");
   const format = await getFormatter();
 
-  const [healthy, repos, disk, status, errorText] = await Promise.all([
+  const [healthy, repos, disk, status, errorText, repoList] = await Promise.all([
     forgeHealthy(),
     forgeRepoCount(),
     forgeDisk(),
     forgeStatus(),
     forgeError(),
+    forgeRepos(),
   ]);
 
   const gb = (v: number) => format.number(v / 1024 / 1024 / 1024, { maximumFractionDigits: 1 });
   const lastRun = status?.lastRun ? new Date(status.lastRun) : null;
+  const when = (iso?: string | null) => (iso ? format.dateTime(new Date(iso), { dateStyle: "short", timeStyle: "short" }) : t("never"));
+
+  // 3-2-1: three copies, two media, one offsite. The Pi can only see its own copy, so the
+  // H: drive and the stick arrive in the heartbeat the nightly task pushes here.
+  const githubOk = status !== null && status.mirrorCode === 0;
+  const piOk = healthy && repos > 0;
+  const hdd = status?.resticHost;
+  const stick = status?.stick;
 
   return (
     <PageShell>
@@ -73,6 +82,42 @@ export default async function ForgePage() {
         </Alert>
       ) : null}
 
+      <PageSection title={t("copies.title")} description={t("copies.description")}>
+        <StatGrid cols={4}>
+          <Stat
+            label={t("copies.github")}
+            value={githubOk ? t("up") : t("down")}
+            tone={githubOk ? "success" : "danger"}
+            icon={githubOk ? <CheckCircle2 /> : <XCircle />}
+            hint={status ? t("copies.githubHint", { pushed: status.pushed ?? 0, failed: status.failed ?? 0 }) : t("copies.noRun")}
+          />
+          <Stat
+            label={t("copies.pi")}
+            value={piOk ? t("up") : t("down")}
+            tone={piOk ? "success" : "danger"}
+            icon={piOk ? <CheckCircle2 /> : <XCircle />}
+            hint={t("copies.piHint", { count: repos })}
+          />
+          <Stat
+            label={t("copies.hdd")}
+            value={hdd?.present ? t("copies.snapshots", { count: hdd.snapshots }) : t("down")}
+            tone={hdd?.present && hdd.snapshots > 0 ? "success" : "warning"}
+            icon={<HardDrive />}
+            hint={hdd?.present ? t("copies.lastAt", { when: when(hdd.lastSnapshot) }) : t("copies.driveMissing", { drive: "H:" })}
+          />
+          <Stat
+            label={t("copies.stick")}
+            value={stick?.present ? t("copies.snapshots", { count: stick.snapshots }) : t("copies.unplugged")}
+            tone={stick?.present ? "success" : "warning"}
+            icon={<HardDrive />}
+            hint={stick?.present ? t("copies.lastAt", { when: when(stick.lastSnapshot) }) : t("copies.stickHint")}
+          />
+        </StatGrid>
+        <Alert tone="warning" className="mt-3">
+          {t("copies.offsiteMissing")}
+        </Alert>
+      </PageSection>
+
       <PageSection title={t("repos.title")} description={t("repos.description")}>
         <p className="text-sm text-fg-muted">{t("repos.body", { count: repos })}</p>
         <div className="mt-3 flex flex-wrap gap-2">
@@ -82,6 +127,16 @@ export default async function ForgePage() {
             </Link>
           </Button>
         </div>
+        <ul className="mt-4 divide-y rounded-md border">
+          {repoList.slice(0, 25).map((r) => (
+            <li key={r.name} className="flex items-center gap-3 px-3 py-2 text-sm">
+              <span className="min-w-0 flex-1 truncate font-mono">{r.name}</span>
+              <span className="shrink-0 font-mono text-xs text-fg-muted">{r.head || "—"}</span>
+              <span className="hidden shrink-0 text-xs text-fg-muted sm:block">{r.date ? r.date.slice(0, 10) : "—"}</span>
+              <span className="hidden min-w-0 flex-[2] truncate text-xs text-fg-muted lg:block">{r.subject}</span>
+            </li>
+          ))}
+        </ul>
       </PageSection>
     </PageShell>
   );

@@ -92,13 +92,48 @@ if ($mirrorLog) {
   $pushed = (Select-String -Path $mirrorLog.FullName -Pattern '^ok ').Count
   $failedRepos = (Select-String -Path $mirrorLog.FullName -Pattern '^FAIL ').Count
 }
+# --- 4. the other two copies, for the 3-2-1 panel ------------------------------------
+# vmui runs on the Pi and cannot see H: or the stick, so their state travels in the
+# heartbeat. Both probes are best-effort: a missing drive is a red box, never an error.
+$passFile = Join-Path $root '.private\restic-pass'
+
+function Get-ResticCopy([string]$repo) {
+  $out = [ordered]@{ present = (Test-Path (Join-Path $repo 'config')); snapshots = 0; lastSnapshot = $null }
+  if (-not $out.present) { return $out }
+  try {
+    $raw = & restic -r $repo --password-file $passFile snapshots --json 2>$null | ConvertFrom-Json
+    $snaps = @($raw)
+    $out.snapshots = $snaps.Count
+    $out.lastSnapshot = ($snaps | Sort-Object time | Select-Object -Last 1).time
+  } catch {
+    "restic probe failed for ${repo}: $($_.Exception.Message)" | Add-Content $runLog
+  }
+  return $out
+}
+
+$resticHost = Get-ResticCopy 'H:\restic\gh'
+
+$stick = [ordered]@{ present = $false; snapshots = 0; lastSnapshot = $null; drive = $null }
+foreach ($d in 'D', 'E', 'F', 'G', 'H') {
+  if (Test-Path "${d}:\.forge-stick") {
+    $copy = Get-ResticCopy "${d}:\restic-gh"
+    $stick.present = $true
+    $stick.drive = "${d}:"
+    $stick.snapshots = $copy.snapshots
+    $stick.lastSnapshot = $copy.lastSnapshot
+    break
+  }
+}
+
 @{
-  lastRun    = (Get-Date -Format o)
-  mirrorCode = $code
-  pushed     = $pushed
-  failed     = $failedRepos
-  durationS  = [int]((Get-Date) - $start).TotalSeconds
-} | ConvertTo-Json | Set-Content (Join-Path $logDir 'last-run.json')
+  lastRun      = (Get-Date -Format o)
+  mirrorCode   = $code
+  pushed       = $pushed
+  failed       = $failedRepos
+  durationS    = [int]((Get-Date) - $start).TotalSeconds
+  resticHost   = $resticHost
+  stick        = $stick
+} | ConvertTo-Json -Depth 4 | Set-Content (Join-Path $logDir 'last-run.json')
 
 # Publish the status to the Pi so the vmui /forge page can display it (best effort).
 try {

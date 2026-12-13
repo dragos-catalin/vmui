@@ -3,6 +3,23 @@
     "title": "Git forge",
     "description": "The self-hosted Forgejo on this Pi mirrors every repository (Pi + GitHub + restic).",
     "open": "Open Forgejo",
+    "copies": {
+      "title": "3-2-1 backups",
+      "description": "Three copies, on two kinds of media, with one kept offsite.",
+      "github": "Copy 1 — GitHub",
+      "githubHint": "{pushed} pushed, {failed} failed at the last run",
+      "noRun": "No run recorded yet",
+      "pi": "Copy 2 — this Pi",
+      "piHint": "{count} repositories in the forge",
+      "hdd": "Copy 3 — backup disk",
+      "stick": "Weekly stick",
+      "snapshots": "{count} snapshots",
+      "lastAt": "Last: {when}",
+      "driveMissing": "{drive} is not connected",
+      "unplugged": "Unplugged",
+      "stickHint": "Plug the stick in and run the weekly task",
+      "offsiteMissing": "The offsite copy is still missing: without a bucket (Cloudflare R2 or Backblaze B2) a fire or theft takes both local copies at once. Steps are in docs/git-forge.md."
+    },
     "files": {
       "title": "Files on the Pi",
       "description": "Browse every filesystem mounted on this Pi and edit text files in place. Writes and deletions are recorded in the audit log.",

@@ -27,10 +27,13 @@ param(
   [string] $Snapshot,
   [string] $Target,
   [string[]] $Exclude = @(
-    '**/node_modules', '**/.next', '**/.turbo', '**/.venv', '**/venv',
-    '**/dist', '**/build', '**/target', '**/obj', '**/.pnpm-store',
-    '**/__pycache__', '**/.pytest_cache', '**/coverage', '**/test-results',
-    '**/.copilot-tmp', '**/bin/Debug', '**/bin/Release'
+    # Bare names: restic matches a pattern without a path separator against the BASENAME,
+    # which is what "any directory called node_modules, at any depth" needs. The `**/x`
+    # form silently matched nothing on Windows (backslash separators), so a "12 minute"
+    # backup was really archiving every node_modules in E:\gh.
+    'node_modules', '.next', '.turbo', '.venv', 'venv', 'dist', 'build', 'target', 'obj',
+    '__pycache__', '.pytest_cache', '.pnpm-store', '.pnpm', 'coverage', 'test-results',
+    '.copilot-tmp', '.copilot-scratch', '.scratch', '.r5clone', '.git-backup'
   )
 )
 $ErrorActionPreference = 'Stop'
