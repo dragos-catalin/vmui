@@ -15,13 +15,16 @@ param(
   [switch] $All
 )
 $ErrorActionPreference = 'Stop'
+if ($Repo.Count -eq 1 -and $Repo[0] -match ',') { $Repo = @($Repo[0] -split '\s*,\s*') }
 $base = "ssh://git@$ForgeHost`:$ForgePort/$Owner"
 
 function Get-RefMap([string]$gitdir) {
   $m = @{}
   foreach ($line in (git -C $gitdir show-ref 2>$null)) {
     $sha, $ref = $line -split ' ', 2
-    $m[$ref.Trim()] = $sha.Trim()
+    $ref = $ref.Trim()
+    # only heads + tags are mirrored; refs/remotes/* and refs/backup/* are local-only
+    if ($ref -match '^refs/(heads|tags)/') { $m[$ref] = $sha.Trim() }
   }
   return $m
 }

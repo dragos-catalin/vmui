@@ -59,7 +59,8 @@ function Restic([string[]]$a) { & $restic @a; if ($LASTEXITCODE -ne 0) { throw "
 
 if ($Status) {
   Write-Host '== host repo (H:) =='; if (Test-Path $HostRepo) { Restic @('-r', $HostRepo, 'snapshots', '--compact') } else { Write-Host 'not created yet' }
-  Write-Host "== pi repo ==`n$(ssh -o BatchMode=yes $Pi "RESTIC_PASSWORD_FILE=/srv/data/.restic-pass restic -r $PiRepo snapshots --compact 2>&1 | tail -20")"
+  $piState = ssh -o BatchMode=yes $Pi "test -f $PiRepo/config && RESTIC_PASSWORD_FILE=/srv/data/.restic-pass restic -r $PiRepo snapshots --compact || echo 'not created yet'"
+  Write-Host "== pi repo ==`n$piState"
   if ($OffsiteRepo) { Restic @('-r', $OffsiteRepo, 'snapshots', '--compact') }
   return
 }

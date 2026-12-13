@@ -27,6 +27,8 @@ param(
   [string]   $LogDir = "$PSScriptRoot\..\.copilot-tmp\forge-mirror"
 )
 $ErrorActionPreference = 'Stop'
+if ($Only.Count -eq 1 -and $Only[0] -match ',') { $Only = @($Only[0] -split '\s*,\s*') }
+if ($Skip.Count -eq 1 -and $Skip[0] -match ',') { $Skip = @($Skip[0] -split '\s*,\s*') }
 $forgeBase = "ssh://git@$ForgeHost`:$ForgePort/$Owner"
 
 # --- collect repos -------------------------------------------------------------------
@@ -126,11 +128,13 @@ foreach ($r in $repos) {
   if ($DryRun) { Log "PUSH $name -> $want"; $pushed++; continue }
 
   # push all branches + tags; prune branches deleted locally. Force-update is safe here
-  # because the forge is a mirror, never a source of truth. The FIRST push to a brand-new
-  # repo (push-to-create) can fail while the repo is being initialised, so retry.
+  # because the forge is a mirror, never a source of truth. --no-verify skips the repo's
+  # OWN pre-push hook (husky), which is meant for the real upstream and often fails locally.
+  # The FIRST push to a brand-new repo (push-to-create) can fail while the repo is being
+  # initialised, so retry.
   $pushOk = $false; $out = @()
   for ($attempt = 1; $attempt -le 3; $attempt++) {
-    $pushArgs = @('-C', $dir, 'push', '--prune', '--force', $RemoteName,
+    $pushArgs = @('-C', $dir, 'push', '--no-verify', '--prune', '--force', $RemoteName,
                   'refs/heads/*:refs/heads/*', 'refs/tags/*:refs/tags/*')
     $out = & git @pushArgs 2>&1
     if ($LASTEXITCODE -eq 0) { $pushOk = $true; break }

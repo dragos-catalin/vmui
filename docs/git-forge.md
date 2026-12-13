@@ -7,7 +7,7 @@ remote on the forge, so **nothing depends on a single provider**.
 ## Why this shape
 
 - **Private projects** get a first-class home on your own hardware (not GitHub), but
-  GitHub is *kept*, because several repos' CI/deploys already pull from it — the
+  GitHub is _kept_, because several repos' CI/deploys already pull from it — the
   `origin` remote is never touched, we only **add** a `forgejo` remote.
 - The forge runs on **homepi** (Raspberry Pi 4B, already 24/7), data on a dedicated
   microSD (`/srv/data`), the compose file on the root USB SSD, so a card swap never
@@ -25,17 +25,17 @@ remote on the forge, so **nothing depends on a single provider**.
 
 ## Components
 
-| Piece | Where | What it does |
-|---|---|---|
-| `pi/forge/compose.yaml` | repo -> `/srv/homepi/forge/compose.yaml` on the Pi | Forgejo 17.0.3 container |
-| `scripts/forge-deploy.ps1` | host | deploy/update the container, create admin |
-| `scripts/forge-init.ps1` | host | generate API token + register your SSH key (once) |
-| `scripts/forge-mirror.ps1` | host | push every repo to the forge (branches+tags+LFS) |
-| `scripts/forge-mirror-task.ps1` | host | nightly wrapper: mirror + weekly jobs + alerts |
-| `scripts/forge-install-tasks.ps1` | host | register the `forge-maintenance` scheduled task |
-| `scripts/forge-integrity.ps1` | host | `git fsck` over the forge + repo-count check |
-| `scripts/forge-restic.ps1` | host+Pi | restic snapshots (Pi card, H:, offsite) |
-| `scripts/forge-weekly-stick.ps1` | host | the hidden-stick weekly backup |
+| Piece                             | Where                                              | What it does                                      |
+| --------------------------------- | -------------------------------------------------- | ------------------------------------------------- |
+| `pi/forge/compose.yaml`           | repo -> `/srv/homepi/forge/compose.yaml` on the Pi | Forgejo 17.0.3 container                          |
+| `scripts/forge-deploy.ps1`        | host                                               | deploy/update the container, create admin         |
+| `scripts/forge-init.ps1`          | host                                               | generate API token + register your SSH key (once) |
+| `scripts/forge-mirror.ps1`        | host                                               | push every repo to the forge (branches+tags+LFS)  |
+| `scripts/forge-mirror-task.ps1`   | host                                               | nightly wrapper: mirror + weekly jobs + alerts    |
+| `scripts/forge-install-tasks.ps1` | host                                               | register the `forge-maintenance` scheduled task   |
+| `scripts/forge-integrity.ps1`     | host                                               | `git fsck` over the forge + repo-count check      |
+| `scripts/forge-restic.ps1`        | host+Pi                                            | restic snapshots (Pi card, H:, offsite)           |
+| `scripts/forge-weekly-stick.ps1`  | host                                               | the hidden-stick weekly backup                    |
 
 ## Access
 
@@ -57,7 +57,7 @@ logged on):
 2. On **Sundays**: `forge-integrity.ps1` (`git fsck` on the forge) + `forge-restic.ps1 -Local`
    (snapshot the forge to the card, and `E:\gh` to `H:\restic\gh`), + a reminder to run
    the hidden-stick backup.
-3. On any failure: an alert (see *Alerts* below) + `ALERT.txt` + `last-run.json` under
+3. On any failure: an alert (see _Alerts_ below) + `ALERT.txt` + `last-run.json` under
    `.copilot-tmp/forge-mirror/`.
 
 Logs: `.copilot-tmp/forge-mirror/mirror-*.log`, `.copilot-tmp/forge-mirror/task-run.log`.
@@ -101,6 +101,7 @@ The vmui alert system already supports discord/slack/ntfy/webhook/smtp
 Everything is reproducible from `E:\gh` because each repo has all three remotes.
 
 ### The PC / E: is lost
+
 1. Install git, the SSH key (`~/.ssh/id_ed25519`), and Tailscale.
 2. `git clone ssh://git@homepi.taild1532d.ts.net:2222/dragos/<repo>.git` (the forge) —
    or clone from GitHub, or restore `E:\gh` from the H:/stick restic snapshot:
@@ -108,27 +109,32 @@ Everything is reproducible from `E:\gh` because each repo has all three remotes.
 3. `git remote set-url origin <the GitHub url>` to reattach the GitHub remote if needed.
 
 ### The Pi / card fails
+
 - The forge is a **mirror**, not the source of truth: recreate it with
   `scripts/forge-deploy.ps1` (after formatting a new card with `pi/sd-as-data.sh`) and
   `scripts/forge-mirror.ps1`. Every repo is still on the PC and GitHub.
-- If you want the *history of the forge itself* (e.g. to recover a repo that was deleted
+- If you want the _history of the forge itself_ (e.g. to recover a repo that was deleted
   everywhere later), restore from the H: or stick restic snapshot.
 
 ### A repo was accidentally deleted (on the forge AND pushed empty)
+
 1. Find the last good snapshot: `pwsh -File scripts/forge-restic.ps1 -Status`
 2. Restore just that repo from H: or the stick:
    `restic -r H:\restic\gh restore <snapshot> --target C:\tmp\restore --include "E:\gh\<repo>"`
 3. Recreate the forge repo and push the restored clone.
 
 ### Ransomware / mass corruption on the PC
+
 The H: and stick snapshots are **immutable point-in-time** copies; the forge and GitHub
 are server-side. Recover `E:\gh` from the most recent clean snapshot on a clean machine.
 
 ### GitHub is gone / account lost
+
 The forge holds every repo (all branches + tags). Re-add a new GitHub remote and push
 `--mirror` if you want a new offsite; nothing is lost.
 
 ### Forgejo will not start after a power loss
+
 ```bash
 ssh homepi 'cd /srv/homepi/forge && docker compose logs --tail 50 forgejo'
 ssh homepi 'sudo e2fsck -fp /dev/mmcblk0p1'   # unmount /srv/data first if you can
