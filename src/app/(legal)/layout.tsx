@@ -9,6 +9,7 @@ export default async function LegalLayout({ children }: { children: React.ReactN
     { href: "/privacy", label: t("nav.privacy") },
     { href: "/legal", label: t("nav.legal") },
     { href: "/licenses", label: t("nav.licenses") },
+    { href: "/support", label: t("nav.support") },
     { href: "/account/delete", label: t("nav.deleteAccount") },
   ];
   return (

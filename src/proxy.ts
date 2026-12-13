@@ -25,6 +25,7 @@ const PUBLIC_PREFIXES = [
   "/privacy", // P11-01 legal pages: stores and visitors must read them without an account
   "/legal",
   "/licenses",
+  "/support", // store support URL + in-app help link
   "/account/delete",
   "/.well-known/security.txt", // RFC 9116
   "/_next",

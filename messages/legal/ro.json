@@ -1,12 +1,14 @@
 {
   "draft": "Ciornă pentru verificare juridică. Nu este consultanță juridică.",
   "placeholder": "Valoare provizorie: editorul trebuie să o confirme înainte de lansarea în magazine.",
+  "todoOwner": "TODO(owner)",
   "updated": "Ultima actualizare: {date}",
   "nav": {
     "label": "Pagini legale",
     "privacy": "Confidențialitate",
     "legal": "Contact și informații legale",
     "licenses": "Licențe",
+    "support": "Suport",
     "deleteAccount": "Ștergerea contului"
   },
   "privacy": {
@@ -43,6 +45,46 @@
       "title": "Funcții AI",
       "body": "Răspunsurile AI sunt generate de un model de limbaj și pot greși. Înainte de prima folosire ți se cere acordul; îl poți retrage oricând din pagina AI. Fără acordul tău hubul nu trimite nimic unui furnizor AI."
     },
+    "store": {
+      "title": "Datele prelucrate de aplicațiile de telefon și desktop",
+      "intro": "Aplicațiile Vatra pentru Android, iOS și Windows sunt telecomenzi pentru hubul tău. Păstrează aproape totul pe dispozitiv; doar elementele de mai jos pot ieși de pe el.",
+      "items": [
+        "Asociere: adresa hubului, tokenul emis de hub, numele și platforma dispozitivului. Stocate criptat în depozitul de chei al sistemului (Android Keystore, iOS Keychain, Windows Credential Manager).",
+        "Controlul casei: comenzile date și starea casei afișată — trimise doar hubului tău.",
+        "Notificări: un token de notificare (FCM, APNs sau un punct UnifiedPush) și limba ta. Apple sau Google livrează mesajul; cu Vatra Cloud cardul e criptat cap la cap și doar dispozitivul tău îl poate citi.",
+        "Locație (opțional, oprită până o permiți): doar „acasă” sau „plecat” când sosești ori pleci. Poziția se calculează pe dispozitiv, iar poziția în sine nu este trimisă niciodată.",
+        "Cameră (opțional): scanarea codului QR de asociere; imaginile nu se salvează și nu se trimit.",
+        "NFC (opțional): citirea sau scrierea etichetelor cu acțiuni; o acțiune ajunge la hub când atingi eticheta.",
+        "Datele de sănătate nu sunt colectate de aplicații. Un jurnal de nutriție, dacă e folosit, stă pe hub."
+      ]
+    },
+    "cloud": {
+      "title": "Vatra Cloud (doar dacă proprietarul îl pornește)",
+      "body": "Vatra Cloud este un set de servicii opționale pe care proprietarul hubului le poate porni; sunt oprite implicit, iar un hub fără ele funcționează complet în rețeaua de acasă. Releul SNI vede id-ul hubului, adresa IP a clientului, momentele conexiunilor și numele de gazdă cerut, niciodată conținutul — cheia certificatului rămâne pe hub. Releul de notificări vede un identificator de notificare (care criptează tokenul platformei), id-ul hubului, id-ul cardului, tipul, prioritatea și momentul, niciodată conținutul cardului. Proxy-ul ACME vede id-ul hubului și o valoare de verificare de unică folosință, niciodată cheia certificatului. Nu stocăm tokenuri de notificare; ele rămân pe hubul tău. Jurnalele de prevenire a abuzurilor (moment, cale, status, IP) se păstrează 30 de zile. Vatra Cloud este gratuit în perioada beta."
+    },
+    "third": {
+      "title": "Terți",
+      "items": [
+        "Apple Push Notification service (Apple Inc., SUA) și Firebase Cloud Messaging (Google LLC, SUA): livrează notificările. Transferul în SUA se bazează pe EU-US Data Privacy Framework.",
+        "Un distribuitor UnifiedPush ales de tine (Android, opțional) în locul serviciului Google.",
+        "Let's Encrypt (ISRG): emite certificatul hubului tău; numele certificatului devine public în Certificate Transparency prin natura sa.",
+        "Google Cloud: găzduiește Vatra Cloud în UE (europe-central2, Varșovia).",
+        "Furnizorii cloud pe care îi conectezi (AWS, Azure, Google Cloud, Scaleway): hubul le apelează API-urile cu credențialele tale."
+      ]
+    },
+    "security": {
+      "title": "Cum sunt protejate datele tale",
+      "body": "Credențialele sunt criptate cu cheia principală a hubului (AES-256-GCM) și nu părăsesc hubul. Tokenurile de asociere ale aplicațiilor stau în Android Keystore, iOS Keychain sau Windows Credential Manager. Traficul spre hub folosește TLS; conținutul notificărilor pe Vatra Cloud folosește o cheie AES-256-GCM cap la cap, per dispozitiv."
+    },
+    "children": {
+      "title": "Copii",
+      "body": "Aplicațiile nu se adresează copiilor sub 16 ani. Proprietarul hubului poate crea un profil de „copil” pentru un membru al gospodăriei și răspunde de acesta."
+    },
+    "changes": {
+      "title": "Modificări ale acestei politici",
+      "body": "Anunțăm modificările importante în aplicație și în notele de versiune, cu cel puțin 30 de zile înainte când e nevoie de acordul tău."
+    },
+    "supportLink": "Suport",
     "retention": {
       "title": "Cât timp se păstrează datele",
       "body": "Datele rămân pe hub până când un membru sau proprietarul le șterge. Sesiunile expiră după 30 de zile. Jurnalul de securitate păstrează 30 de zile active, apoi o arhivă pe hub. Serviciile Vatra Cloud nu păstrează conținutul mesajelor; contoarele de limitare stau în memorie o zi."
@@ -108,6 +150,51 @@
       "missing": "Fișierul NOTICE.md nu a fost găsit pe acest hub.",
       "group": "{license} ({count})",
       "source": "sursă"
+    }
+  },
+  "support": {
+    "metaTitle": "Suport",
+    "title": "Suport Vatra",
+    "description": "Cum obții ajutor pentru Vatra — hub, aplicația desktop și aplicațiile de telefon.",
+    "contact": {
+      "title": "Scrie-ne",
+      "body": "Scrie-ne în engleză sau română și îți răspundem cât mai repede, de obicei în câteva zile lucrătoare. Pentru că datele gospodăriei rămân pe hubul tău, nu le putem consulta: spune-ne ce ai făcut și ce ai văzut.",
+      "languages": "Engleză și română."
+    },
+    "site": {
+      "title": "Site-ul oficial",
+      "body": "Această pagină de suport și politica de confidențialitate sunt publicate la adresa de mai jos. Folosește-o în listările din magazine și în linkurile din aplicație."
+    },
+    "help": {
+      "title": "Înainte să scrii — verificări rapide",
+      "items": [
+        "Aplicația nu găsește hubul: asigură-te că telefonul sau calculatorul e în aceeași rețea de acasă sau pornește Vatra Cloud pe hub ca să-l ajungi din exterior.",
+        "Asociere: deschide Vatra pe hub, intră la Dispozitive, apoi introdu codul afișat de aplicație sau scanează invitația QR.",
+        "Fără notificări: permite notificările pentru aplicație din setările telefonului și păstrează aplicația asociată.",
+        "Hubul nu pornește: citește vatra-setup.txt / vatra-wifi-result.txt de pe cardul SD (Raspberry Pi) sau de pe consolă (VM).",
+        "Răspunsuri AI: asistentul e oprit până accepți notificarea din pagina AI; verifică VMUI_OLLAMA_URL dacă folosești un model la distanță."
+      ]
+    },
+    "docs": {
+      "title": "Documentație",
+      "body": "Ghidurile de instalare și de operare sunt lângă codul sursă.",
+      "install": "Ghid de instalare",
+      "readme": "README-ul proiectului",
+      "assistant": "Add-on-ul Home Assistant"
+    },
+    "security": {
+      "title": "Raportează o problemă de securitate",
+      "body": "Nu deschide un tichet public pentru o vulnerabilitate. Scrie la {email} cu componenta, versiunea, pașii de reproducere și impactul; confirmăm în câteva zile lucrătoare. Vezi politica de securitate pentru termenii compleți de salvgardare."
+    },
+    "status": {
+      "title": "Starea serviciului",
+      "body": "Vatra Cloud este gratuit în perioada beta și rulează pe Google Cloud în UE. Dacă un serviciu Vatra Cloud e indisponibil, hubul tău continuă să funcționeze în rețeaua de acasă; incidentele mai lungi sunt anunțate pe pagina proiectului."
+    },
+    "legal": {
+      "title": "Confidențialitate și contul tău",
+      "privacy": "Politica de confidențialitate",
+      "contact": "Contact și informații legale",
+      "delete": "Șterge-ți contul"
     }
   },
   "deleteAccount": {
