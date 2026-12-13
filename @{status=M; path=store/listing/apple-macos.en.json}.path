@@ -1,0 +1,45 @@
+{
+  "$comment": "Mac App Store listing — Vatra desktop app, bundle id ro.vatra.desktop. Limits: name <= 30, subtitle <= 30, description <= 4000, keywords <= 100 (comma-separated), promotionalText <= 170.",
+  "meta": {
+    "store": "Apple Mac App Store",
+    "surface": "macOS",
+    "bundleId": "ro.vatra.desktop",
+    "sku": "vatra-macos",
+    "locale": "en-US",
+    "language": "English",
+    "generatedBy": "store/scripts/check-limits.mjs is the gate; copy is hand-authored from apps/desktop/store/partner-center.json + brand/BRAND.md + docs/legal/PRIVACY-APPS.md",
+    "sourceOfTruth": {
+      "productFacts": "apps/desktop/store/partner-center.json",
+      "privacy": "docs/legal/PRIVACY-APPS.md",
+      "voiceAndNaming": "brand/BRAND.md"
+    }
+  },
+  "name": "Vatra",
+  "subtitle": "Home & machines",
+  "description": "Vatra puts your home in the menu bar.\n\nVatra is a private, local-first control room for one household that also runs its own machines. It pairs with your own Vatra hub — a Raspberry Pi, a mini PC or the Home Assistant add-on — on your network or reachable over the internet.\n\nWhat you can do\n• Lights, rooms and scenes from the menu bar: switch a room, run a scene, undo the last change.\n• Ambilight modes (movie / music / off) and live effects.\n• Your house notifications as native notifications, with the action buttons the hub sent — answer the door, open the gate, silence an alert.\n• Approve new phones and screens from the menu bar before they can control anything.\n• Quick PC controls reachable from your phone: lock, display off, sleep and volume.\n\nPrivacy first\n• Pair once — scan the QR code from your hub, enter the 4-digit code, or sign in. The app then reads nothing else on your Mac.\n• Your data stays on your hub and your device. No advertising, no analytics, no crash-reporting SDK, and we never sell or share your data.\n• Pairing tokens are stored in the macOS Keychain.\n\nOther\n• Romanian and English.\n• Light and dark theme.\n• Starts at login if you want, and runs out of the way in the menu bar.\n\nRequires a Vatra hub on your network or reachable over the internet.",
+  "keywords": "smart home,home assistant,lights,ambilight,menu bar,remote control,machines,server,notifications",
+  "promotionalText": "Your home and your machines, from the menu bar. Lights, scenes, ambilight and house notifications — private and local-first.",
+  "urls": {
+    "$comment": "Interim host = the LIVE demo hub, verified 2026-12-13 (docs/runbooks/appstore-connect-submission.md). /privacy, /legal and /account/delete answer 200; /support is the intended support page (its route + proxy allowlist are committed) and turns 200 after the next demo-hub deploy. marketingUrl is intentionally blank (Apple treats it as optional) until https://vatra.dragoscatalin.ro is deployed.",
+    "privacyPolicyUrl": "https://vatra-demo-oouyuce4fq-lm.a.run.app/privacy",
+    "supportUrl": "https://vatra-demo-oouyuce4fq-lm.a.run.app/legal",
+    "marketingUrl": null,
+    "accountDeletionUrl": "https://vatra-demo-oouyuce4fq-lm.a.run.app/account/delete",
+    "intendedDomain": "https://vatra.dragoscatalin.ro"
+  },
+  "availability": {
+    "category": "Utilities",
+    "secondaryCategory": "Lifestyle",
+    "ageRating": "12+ (IARC questionnaire)",
+    "supportedLanguages": ["en", "ro"],
+    "minimumSystemVersion": "macOS 12 (Monterey) — TODO(owner): confirm against the Tauri build target",
+    "architectures": ["arm64", "x86_64 (universal)"],
+    "channel": "Mac App Store (see _ownerActions: the Developer-ID DMG is the recommended channel for the full tray/PC features)"
+  },
+  "_ownerActions": [
+    "TODO(owner): choose the macOS channel. The audit (docs/product/AUDIT-2026-12-13-publish-readiness.md §5.2) recommends a notarized Developer-ID DMG because the tray/PC-agent features break under the Mac App Store sandbox.",
+    "TODO(owner): Developer ID certificate + notary key, or an App Store provisioning profile if the MAS channel is chosen.",
+    "TODO(owner): macOS entitlements + PrivacyInfo.xcprivacy + NSLocalNetworkUsageDescription are not yet in the Tauri config (see the audit §2 macOS).",
+    "TODO(owner): confirm the mailbox support@dragoscatalin.ro exists; move every base URL together if a dedicated product domain is chosen (docs/product/PLAN.md)."
+  ]
+}

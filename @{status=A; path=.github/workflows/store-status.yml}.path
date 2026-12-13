@@ -1,0 +1,119 @@
+# store-status — a scheduled probe of Vatra's PUBLIC store presence + legal URLs that ALERTS the
+# owner through brivio when a listing flips LIVE (or stops being live), or a probe error persists.
+#
+# The probe is credential-free: scripts/ops/watch-vatra-submissions.mjs reads only public pages
+# (the Play listing, the iTunes lookup, the legal URLs). No console login, no secret to probe.
+#
+# Notification path: scripts/ci/ci-notify.mjs — the store-status sibling of codai's red-CI alert
+# (E:\gh\codai\scripts\ci\ci-notify.mjs), the SAME delivery (brivio POST /v1/email/send with an
+# `emails:send` key) and the SAME BRIVIO_API_KEY / ALERT_TO env names. The brivio key is read from
+# Secret Manager through Workload Identity Federation (the family pattern).
+#
+# FALLBACK, and the reason this workflow needs no cross-project secret: when the brivio key cannot
+# be read (or the send fails), the SAME alert is carried by a GitHub ISSUE opened and later
+# commented by scripts/ci/ci-notify.mjs with the workflow's own token — one issue labelled
+# `store-status`, so repeated alerts thread instead of piling up. Only if BOTH channels are absent
+# is the alert skipped with a ::warning:: and retried next run (the run itself stays green: an
+# alert path never fails a job, and a wanted-but-unsent alert is not consumed).
+#
+# State is the actions/cache entry keyed on this workflow: it holds the previous report (so a
+# change is a change) plus the "already alerted this episode" markers (so a persistent error is
+# mailed once, not twice a day). An empty cache = first run = silent seed.
+#
+# Every action below is pinned to a full commit SHA (the convention of the family's shared
+# dragos-catalin/workflows repo, and what zizmor's unpinned-uses policy requires), not a moving tag.
+#
+# OWNER SETUP (all optional — the issue fallback works with no setup at all):
+#   * repo variable STORE_ALERT_TO = the inbox that should receive the alert (mail channel).
+#   * repo secrets GCP_WORKLOAD_IDENTITY_PROVIDER + GCP_SERVICE_ACCOUNT (already used by
+#     release-image.yml), whose service account may read the secret `brivio-email-api-key` in
+#     project codai-inference (scope emails:send only).
+# With neither, the alert arrives as an issue in this repository.
+name: store-status
+
+on:
+  schedule:
+    - cron: "10 7 * * *" # 07:10 UTC
+    - cron: "10 19 * * *" # 19:10 UTC
+  workflow_dispatch:
+
+# Never run two probes at once: the second would diff against a state the first is about to move.
+concurrency:
+  group: store-status
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  issues: write # the fallback channel opens/comments the `store-status` alert issue
+
+jobs:
+  probe:
+    # vmui's own workflows pin ubuntu-24.04 (firmware.yml, release-image.yml); it does NOT use the
+    # codai/brivio DEVCLOUD_FALLBACK expression and has no self-hosted devcloud runners.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: "24"
+
+      # The notifier's pure logic is unit-tested (node:test); running it here keeps the workflow
+      # self-verifying and costs ~1 s.
+      - name: Notifier self-test
+        run: node --test scripts/ci/ci-notify.test.mjs
+
+      - name: Restore previous state
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: .copilot-tmp/store-status
+          key: store-status-state-${{ github.run_id }}
+          restore-keys: store-status-state-
+
+      - name: Probe stores + legal URLs (JSON)
+        # The watcher exits 1 when a probe got NO answer; that verdict is IN the JSON, so a
+        # non-zero exit here is data, not a job failure (`|| true`).
+        run: |
+          set -uo pipefail
+          mkdir -p .copilot-tmp/store-status
+          node scripts/ops/watch-vatra-submissions.mjs --json > .copilot-tmp/store-status/current.json || true
+          cat .copilot-tmp/store-status/current.json
+
+      # WIF -> the brivio key (emails:send). Both steps are best-effort: a failure only means the
+      # mail is skipped, never a red run.
+      - id: auth
+        uses: google-github-actions/auth@7b53cdc2a387814ed14eec026287aac689ae8c9b # v2.1.9
+        continue-on-error: true
+        with:
+          workload_identity_provider: ${{ secrets.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+          service_account: ${{ secrets.GCP_SERVICE_ACCOUNT }}
+          token_format: access_token
+      - id: key
+        if: steps.auth.outcome == 'success'
+        continue-on-error: true
+        uses: google-github-actions/get-secretmanager-secrets@bc9c54b29fdffb8a47776820a7d26e77b379d262 # v3.0.0
+        with:
+          secrets: brivio_key:codai-inference/brivio-email-api-key
+
+      - name: Alert on a store-status change (brivio mail, GitHub issue fallback)
+        env:
+          CURRENT: .copilot-tmp/store-status/current.json
+          STATE: .copilot-tmp/store-status/state.json
+          BRIVIO_API_KEY: ${{ steps.key.outputs.brivio_key }}
+          ALERT_TO: ${{ vars.STORE_ALERT_TO }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          GITHUB_API_URL: ${{ github.api_url }}
+          RUN_ID: ${{ github.run_id }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: node scripts/ci/ci-notify.mjs
+
+      - name: Save state for the next run
+        if: always()
+        uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: .copilot-tmp/store-status
+          key: store-status-state-${{ github.run_id }}

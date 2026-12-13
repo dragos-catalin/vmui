@@ -1,0 +1,225 @@
+{
+  "$comment": "Source of truth for the Google Play listing of ro.vatra.home (phone + Wear OS + Google TV: one listing, three form factors). Push it with the Play Developer API or fastlane supply — see README.md. Copy is derived from apps/desktop/store/partner-center.json (EN+RO); dataSafety/contentRating are stubs reconciled against apps/android/app/src/main/AndroidManifest.xml and docs/legal/PRIVACY-APPS.md. Reviewer/owner must confirm every `<...>` placeholder and every `needsOwnerConfirmation: true` before submitting.",
+  "packageName": "ro.vatra.home",
+  "defaultLanguage": "en-US",
+  "appName": "Vatra",
+  "contactDetails": {
+    "email": "privacy@dragoscatalin.ro",
+    "website": "https://vatra-demo-oouyuce4fq-lm.a.run.app",
+    "phone": "<owner to fill — E.164, may be required by Play as a DSA trader contact>"
+  },
+  "privacyPolicyUrl": "https://vatra-demo-oouyuce4fq-lm.a.run.app/privacy",
+  "listings": {
+    "en-US": {
+      "title": "Vatra",
+      "shortDescription": "Control your Vatra smart home from your phone.",
+      "fullDescription": "Vatra is the remote control for your own Vatra hub — a computer in your home (a Raspberry Pi, a mini PC or the Home Assistant add-on) that you run.\n\nRequires a Vatra hub on your network or reachable over the internet. The app talks only to the hub it is paired with and reads nothing else on your phone.\n\nPair once — scan the QR code from the hub, open a vatra:// invite link, or tap an NFC tag — and your home is in your pocket.\n\n• Lights, rooms and scenes, with undo for the last change\n• House notifications as real Android notifications, with their action buttons\n• Ambilight modes (movie / music / off) and live effects\n• Approve new phones and screens from your home\n• Lock, display off, sleep and volume — also from the phone\n• A home-screen widget, a Quick Settings tile and Android Power Controls\n• Wear OS and Google TV apps, in this same listing\n• Romanian and English, light and dark theme\n\nNotifications are delivered directly by your hub over your network, or through Google Play services when you are away. With Vatra Cloud enabled, the content stays end-to-end encrypted.\n\nYour data lives on your hub. See the privacy policy for details.",
+      "releaseNotes": "First release of Vatra.\n\nPair with your hub: scan the QR code, type the 4-digit code, or sign in with your hub account.\n\nControl lights, rooms and scenes, and get house notifications with the action buttons your hub sent. Read/write NFC house-action stickers (optional).\n\nAlso: home-screen widget, Quick Settings tile, Wear OS tile and complications, Google TV leanback. Optional presence sends only \"home\"/\"away\" from your device, never your position.\n\nRomanian and English, light and dark.",
+      "keywords": [
+        "smart home",
+        "home assistant",
+        "lights",
+        "ambilight",
+        "remote control"
+      ]
+    },
+    "ro-RO": {
+      "title": "Vatra",
+      "shortDescription": "Casa ta inteligentă, de pe telefon.",
+      "fullDescription": "Vatra este telecomanda propriului hub Vatra — un calculator din casa ta (un Raspberry Pi, un mini PC sau add-on-ul Home Assistant) administrat de tine.\n\nNecesită un hub Vatra în rețeaua ta sau accesibil prin internet. Aplicația vorbește doar cu hubul cu care este asociată și nu citește nimic altceva de pe telefon.\n\nAsociezi o singură dată — scanezi codul QR din hub, deschizi un link de invitație vatra:// sau apropii un sticker NFC — și casa ta e în buzunar.\n\n• Lumini, camere și scene, cu anularea ultimei schimbări\n• Notificările casei ca notificări Android, cu butoanele lor de acțiune\n• Moduri ambilight (film / muzică / oprit) și efecte live\n• Aprobi telefoane și ecrane noi din casa ta\n• Blocare, ecran stins, somn și volum — și de pe telefon\n• Widget pe ecranul principal, tile în setările rapide și Android Power Controls\n• Aplicații Wear OS și Google TV, în aceeași listă\n• Română și engleză, temă luminoasă și întunecată\n\nNotificările sunt livrate direct de hubul tău prin rețeaua ta sau prin Google Play services când ești plecat. Cu Vatra Cloud pornit, conținutul rămâne criptat cap la cap.\n\nDatele tale stau pe hubul tău. Vezi politica de confidențialitate pentru detalii.",
+      "releaseNotes": "Prima versiune Vatra.\n\nAsociezi hubul o dată: scanezi codul QR, tastezi codul din 4 cifre sau intri cu contul hubului.\n\nControlezi lumini, camere și scene și primești notificările casei cu butoanele de acțiune ale hubului. Etichete NFC cu acțiuni (opțional).\n\nÎn plus: widget, placă Setări rapide, placă Wear OS cu complicații și aspect leanback pentru Google TV. Prezența opțională trimite doar „acasă”/„plecat” de pe dispozitiv, niciodată poziția.\n\nRomână și engleză, temă deschisă și închisă.",
+      "keywords": [
+        "casă inteligentă",
+        "home assistant",
+        "lumini",
+        "ambilight",
+        "telecomandă"
+      ]
+    }
+  },
+  "releaseNotes": {
+    "$comment": "Play Console 'What's new' (release notes). SOURCE OF TRUTH: the two files in this folder — release-notes.en.txt (en-US) and release-notes.ro.txt (ro-RO); edit them there. PLAIN TEXT ONLY: the Play Console REJECTS the XML tag form (\"<en-US>First release.</en-US>\" fails with 'tag not closed for en-US>'), so no XML, no angle brackets and no markdown. Limit: 500 characters per locale; gate with `node scripts/ops/print-release-notes.mjs`. The same text is mirrored into listings.*.releaseNotes and tracks.production.releaseNotes below — keep all copies equal to the files.",
+    "limit": 500,
+    "files": {
+      "en-US": "release-notes.en.txt",
+      "ro-RO": "release-notes.ro.txt"
+    },
+    "check": "node scripts/ops/print-release-notes.mjs"
+  },
+  "tracks": {
+    "$comment": "Play Developer API model: an Edit contains a track, a release (status + versionCodes) and release notes. The owner chose DIRECT-TO-PRODUCTION (no staged rollout, no closed test wanted). NOTE: a personal developer account created after Nov 2023 must first run a closed test with >=12 testers for >=14 days before production can be enabled — verify at the time of submission; if it applies, use the `closed` track below instead of `production`.",
+    "production": {
+      "track": "production",
+      "status": "completed",
+      "userFraction": 1.0,
+      "releaseName": "Vatra 0.4.0",
+      "versionCodes": ["<VATRA_VERSION_CODE>"],
+      "releaseNotes": {
+        "en-US": "First release of Vatra.\n\nPair with your hub: scan the QR code, type the 4-digit code, or sign in with your hub account.\n\nControl lights, rooms and scenes, and get house notifications with the action buttons your hub sent. Read/write NFC house-action stickers (optional).\n\nAlso: home-screen widget, Quick Settings tile, Wear OS tile and complications, Google TV leanback. Optional presence sends only \"home\"/\"away\" from your device, never your position.\n\nRomanian and English, light and dark.",
+        "ro-RO": "Prima versiune Vatra.\n\nAsociezi hubul o dată: scanezi codul QR, tastezi codul din 4 cifre sau intri cu contul hubului.\n\nControlezi lumini, camere și scene și primești notificările casei cu butoanele de acțiune ale hubului. Etichete NFC cu acțiuni (opțional).\n\nÎn plus: widget, placă Setări rapide, placă Wear OS cu complicații și aspect leanback pentru Google TV. Prezența opțională trimite doar „acasă”/„plecat” de pe dispozitiv, niciodată poziția.\n\nRomână și engleză, temă deschisă și închisă."
+      }
+    },
+    "closed": {
+      "$comment": "Fallback only if the >=12-tester closed-test rule applies to this account. Not used while going straight to production.",
+      "track": "closed:beta",
+      "status": "completed",
+      "userFraction": null,
+      "releaseName": "Vatra 0.4.0 (closed test)",
+      "versionCodes": ["<VATRA_VERSION_CODE>"]
+    }
+  },
+  "graphics": {
+    "$comment": "Asset requirements. Rendered from brand/ per the store-asset tooling; not produced by this file.",
+    "appIcon": "512x512 32-bit PNG (with alpha), <=1024 KB — res/mipmap or brand export",
+    "featureGraphic": "1024x500 PNG/JPG — required for the phone listing",
+    "tvBanner": "1280x720 PNG/JPG — required because the app targets Google TV (leanback)",
+    "phoneScreenshots": "2-8 per locale, 16:9 or 9:16, min 320px",
+    "sevenInchScreenshots": "1-8",
+    "tenInchScreenshots": "1-8",
+    "wearScreenshots": "1-8, 1:1 (required for the Wear OS artefact)"
+  },
+  "dataSafety": {
+    "$comment": "Google Play Data safety form. 'Collected' follows Play's definition (data transmitted off the device) and is read against AndroidManifest.xml permissions and docs/legal/PRIVACY-APPS.md. The Vatra hub is the USER'S OWN server, but Play has no 'self-hosted' exemption, so data sent to the hub is declared as collected and explained. No analytics/ad SDKs exist in the app.",
+    "dataEncryptedInTransit": true,
+    "dataDeletionRequest": {
+      "offersDeletion": false,
+      "inAppPath": "none",
+      "webUrl": "https://vatra-demo-oouyuce4fq-lm.a.run.app/account/delete",
+      "note": "There is no account inside the app; the account lives on the user's hub. Play requires either an in-app deletion path or a web URL to delete the account. This web URL (the demo hub serving the legal pages; entered in Play and answering 200) is the path used; confirm it is acceptable for Play (lawyer question L11). Switch it to https://vatra.dragoscatalin.ro/account/delete once the product domain is deployed."
+    },
+    "collected": {
+      "location": {
+        "approximateLocation": {
+          "collected": true,
+          "shared": false,
+          "optional": true,
+          "purposes": ["App functionality"],
+          "note": "Presence (P7-05, ACCESS_COARSE_LOCATION): opt-in, behind a prominent disclosure. Only the derived boolean 'home'/'away' leaves the phone and it goes to the user's own hub; the raw position is computed on-device and never sent."
+        },
+        "preciseLocation": {
+          "collected": true,
+          "shared": false,
+          "optional": true,
+          "purposes": ["App functionality"],
+          "note": "ACCESS_FINE_LOCATION is requested together with the coarse permission for the same on-device geofence; the raw fix never leaves the device. ACCESS_BACKGROUND_LOCATION was REMOVED for v1 (owner decision 2026-12-13, to avoid Play's background-location declaration + demo video), so location is read only while the app is in use."
+        }
+      },
+      "deviceOrOtherIDs": {
+        "collected": true,
+        "shared": true,
+        "optional": false,
+        "purposes": ["App functionality"],
+        "note": "Push registration token: the FCM registration token (play flavour) or the UnifiedPush endpoint (foss flavour). Shared with Google (Firebase Cloud Messaging) only to deliver notifications. Sent to the user's hub; no advertising ID is read."
+      },
+      "messages": {
+        "collected": false,
+        "shared": false,
+        "optional": true,
+        "purposes": [],
+        "note": "House notifications are RECEIVED by the app (incoming), not collected from the user. With Vatra Cloud the content is end-to-end encrypted. Declared not-collected; owner should confirm Play's treatment of received push content."
+      },
+      "photosAndVideos": {
+        "collected": false,
+        "shared": false,
+        "optional": true,
+        "purposes": [],
+        "note": "CAMERA is used only to scan the pairing QR code. Frames are neither stored nor transmitted."
+      },
+      "personalInfo": {
+        "collected": false,
+        "shared": false,
+        "note": "No app account; identity lives on the hub."
+      },
+      "financialInfo": {
+        "collected": false,
+        "shared": false,
+        "note": "No payments in the app."
+      },
+      "healthAndFitness": {
+        "collected": false,
+        "shared": false,
+        "note": "Nutrition journal lives on the hub, not in the app."
+      },
+      "contacts": { "collected": false, "shared": false },
+      "calendar": { "collected": false, "shared": false },
+      "audio": { "collected": false, "shared": false },
+      "filesAndDocs": { "collected": false, "shared": false },
+      "appActivity": {
+        "collected": false,
+        "shared": false,
+        "note": "No analytics or usage collection."
+      },
+      "webBrowsing": { "collected": false, "shared": false },
+      "appInfoAndPerformance": {
+        "collected": false,
+        "shared": false,
+        "note": "No crash-reporting or diagnostics SDK (no Firebase Crashlytics, no Sentry in the app)."
+      }
+    },
+    "securityPractices": {
+      "dataEncryptedInTransit": true,
+      "youCanRequestDataDeletion": true,
+      "committedToPlayFamiliesPolicy": false,
+      "note": "TLS to the hub (Vatra Cloud certificate or the user's own); pairing tokens in Android Keystore; per-device AES-256-GCM key for push content (PRIVACY-APPS.md §9)."
+    },
+    "needsOwnerConfirmation": true
+  },
+  "contentRating": {
+    "$comment": "IARC questionnaire stub. Mirrors the Microsoft Store IARC answers in apps/desktop/store/partner-center.json `iarc`, adapted to the Play/IARC question set. The questionnaire is completed in the Play Console; these answers are the source to copy from.",
+    "questionnaireId": "iarc:generic",
+    "answers": {
+      "violence": false,
+      "sexuality": false,
+      "language": false,
+      "controlledSubstances": false,
+      "gambling": false,
+      "userGeneratedContentSharedWithStrangers": false,
+      "userInteraction": "no chat or user-generated content shared with strangers; the app only talks to the user's own household",
+      "sharesLocationWithOtherUsers": false,
+      "allowsDigitalPurchases": false,
+      "miscellaneous": "No ads, no analytics, no web browser, no user-generated content."
+    },
+    "expectedRating": {
+      "note": "Expected outcome: PEGI 3 / ESRB Everyone / IARC '3+' — a utility with no objectionable content. The IARC certificate is issued by the Play Console; do not hard-code a rating in the app."
+    }
+  },
+  "appContent": {
+    "$comment": "Play Console 'App content' declarations.",
+    "ads": { "containsAds": false },
+    "inAppPurchases": { "hasInAppPurchases": false },
+    "targetAudience": {
+      "ageGroups": ["18+"],
+      "appealsToChildren": false,
+      "note": "Not directed at children. A hub owner may create a 'child' household profile, but that is on the hub."
+    },
+    "newsApp": false,
+    "covidContactTracing": false,
+    "governmentApp": false,
+    "financialFeatures": { "hasFinancialFeatures": false },
+    "healthApps": { "isHealthApp": false },
+    "dataSafetyDeclarationReviewed": false,
+    "backgroundLocationDeclaration": {
+      "used": true,
+      "purpose": "Presence (home/away) geofence, opt-in; the app must be listed and an on-screen disclosure shown before the background-location prompt.",
+      "note": "NOT APPLICABLE for v1: ACCESS_BACKGROUND_LOCATION was removed from apps/android/app/src/main/AndroidManifest.xml (owner decision 2026-12-13) and the Play question is answered No. Revisit only if presence must work with the app closed."
+    },
+    "fullScreenIntentDeclaration": {
+      "used": true,
+      "purpose": "USE_FULL_SCREEN_INTENT for high-priority house alerts (e.g. doorbell). Play restricts this permission to calling/alarm apps; must be declared or the permission may be revoked.",
+      "note": "Play policy item: justify full-screen intent usage in the console. Owner action item."
+    },
+    "fgsDeclarations": {
+      "note": "Confirm whether the UnifiedPush UpService or the Wear bridge ever becomes a foreground service, and declare the type if so."
+    }
+  },
+  "whatOwnerMustProvide": [
+    "Play account (personal or organisation) + enrolment in Play App Signing; upload the release AAB keystore or let Play manage it.",
+    "A DSA trader contact: decide trader vs non-trader; if trader, the phone/address must be shown on the listing.",
+    "Confirm the >=12-tester / 14-day closed-test rule for this account before enabling production.",
+    "Final privacy policy URL + the account-deletion web URL (lawyer questions L11).",
+    "A phone (E.164) if Play requires one as a trader contact.",
+    "<VATRA_VERSION_CODE>: the integer versionCode of the uploaded AAB (from CI env VATRA_VERSION_CODE).",
+    "Screenshots, 512 app icon, the 1024x500 feature graphic and the 1280x720 TV banner (rendered from brand/).",
+    "Full-screen-intent declaration COMPLETED (Other + no pre-grant). Background location no longer applies (permission removed)."
+  ]
+}

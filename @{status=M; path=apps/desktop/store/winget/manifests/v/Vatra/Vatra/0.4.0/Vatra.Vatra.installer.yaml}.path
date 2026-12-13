@@ -1,0 +1,50 @@
+# yaml-language-server: $schema=https://aka.ms/winget-manifest.installer.1.12.0.schema.json
+# winget installer manifest. Schema v1.12.0 (https://aka.ms/winget-manifest.installer.1.12.0.schema.json).
+# Required keys: PackageIdentifier, PackageVersion, Installers, ManifestType, ManifestVersion.
+# Each `Installers` entry requires: Architecture, InstallerUrl, InstallerSha256.
+#
+# PLACEHOLDERS: ${VATRA_WINDOWS_INSTALLER_URL} and ${VATRA_WINDOWS_INSTALLER_SHA256} are template
+# tokens the release step substitutes; winget rejects this file while they are present (InstallerUrl
+# must match ^https?://.+ and InstallerSha256 must be 64 hex chars). Fill them with
+#   pwsh -NoProfile -File scripts/ops/publish-winget.ps1 -InstallerPath <built .exe> -Url <https url> -Apply
+# or let `wingetcreate update` recompute both from the live URL.
+#
+# InstallerType `nullsoft`: the Windows installer is built by Tauri via NSIS (bundle.targets includes
+# "nsis" in src-tauri/tauri.conf.json). winget's InstallerType enum has no `nsis` value — NSIS
+# installers are `nullsoft`. `nullsoft` also makes winget set the silent (/S) install behaviour.
+#
+# Scope `user`: tauri.conf.json sets bundle.windows.nsis.installMode = "currentUser", so the
+# installer is per-user and never requests elevation.
+#
+# ElevationRequirement is intentionally omitted: none of elevationRequired / elevationProhibited /
+# elevatesSelf describes a fixed per-user (currentUser), non-elevating installer. Declaring
+# elevationProhibited would make winget refuse the install when run from an elevated shell (and can
+# fail the repository's admin install scan). `Scope: user` is the correct, sufficient signal.
+PackageIdentifier: Vatra.Vatra
+PackageVersion: 0.4.0
+InstallerLocale: en-US
+Platform:
+  - Windows.Desktop
+MinimumOSVersion: 10.0.17763.0
+InstallerType: nullsoft
+Scope: user
+InstallModes:
+  - interactive
+  - silent
+  - silentWithProgress
+InstallerSwitches:
+  Silent: /S
+  SilentWithProgress: /S
+UpgradeBehavior: install
+ReleaseDate: 2026-10-18
+# ARP values written by the NSIS installer (DisplayName = productName, Publisher = bundle.publisher).
+# DisplayVersion is omitted because it equals PackageVersion (docs: omit when equal).
+AppsAndFeaturesEntries:
+  - DisplayName: Vatra
+    Publisher: Vatra
+Installers:
+  - Architecture: x64
+    InstallerUrl: ${VATRA_WINDOWS_INSTALLER_URL}
+    InstallerSha256: ${VATRA_WINDOWS_INSTALLER_SHA256}
+ManifestType: installer
+ManifestVersion: 1.12.0

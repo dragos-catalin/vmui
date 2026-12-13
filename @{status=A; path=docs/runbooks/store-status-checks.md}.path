@@ -1,0 +1,116 @@
+# Runbook — Vatra store-status checks (no credentials)
+
+A repeatable way to answer "did it go live yet?" for Vatra's store submissions **without any
+console login**. The instrument is
+[`scripts/ops/watch-vatra-submissions.mjs`](../../scripts/ops/watch-vatra-submissions.mjs); this
+document is the human view of what it sees, what it cannot, and where to look when it is not enough.
+
+## Run it
+
+```powershell
+# one pass, human output
+node scripts/ops/watch-vatra-submissions.mjs
+# or the npm script (same thing)
+pnpm store:status
+
+# machine output
+pnpm store:status --json
+
+# poll every 30 minutes, bounded to 2 hours
+node scripts/ops/watch-vatra-submissions.mjs --watch 30 --duration 120
+```
+
+Exit code is **0** when every probe got an answer (a store listing that is not live yet counts as an
+answer) and **1** only when a probe could not get any HTTP response at all (DNS/TCP/TLS/timeout).
+Usage errors exit **2**.
+
+## What it can see (public, no login)
+
+| Target          | Source                                                          | "Live" means                                           | "Not live yet" means                     |
+| --------------- | --------------------------------------------------------------- | ------------------------------------------------------ | ---------------------------------------- |
+| **Google Play** | `play.google.com/store/apps/details?id=ro.vatra.home`           | HTTP 200 **and** the page carries the app name "Vatra" | HTTP 404, or a 200 page without the name |
+| **Apple**       | `itunes.apple.com/lookup?bundleId=ro.vatra.app&country={us,ro}` | `resultCount > 0` (prints track name + version)        | `resultCount == 0`                       |
+| **Legal URLs**  | a plain GET (redirects followed)                                | the status codes printed (2xx)                         | a non-2xx status (reported as-is)        |
+
+The legal probes are:
+
+- `https://vatra-demo-oouyuce4fq-lm.a.run.app/privacy`
+- `https://vatra-demo-oouyuce4fq-lm.a.run.app/legal`
+- `https://vatra-demo-oouyuce4fq-lm.a.run.app/account/delete`
+- `https://vatra.dragoscatalin.ro/privacy` (the product domain, once it is deployed)
+
+Every legal URL is **probed twice**: a Cloud Run instance that has scaled to zero can answer the
+**first** request with `503` and the second with `200`. Both statuses are printed so a genuine
+outage (both non-2xx) is distinguishable from a cold start (first non-2xx, second 2xx).
+
+## What it CANNOT see (needs the signed-in console)
+
+The review/approval queue is behind authentication and has **no public API without credentials**:
+
+- Play Console **review status** ("In review", "Approved", "Rejected") for the closed test and the
+  production release.
+- App Store Connect build processing, review and availability.
+- Partner Center certification status.
+- Whether a listing that IS public is the _new_ version (Play can serve a stale cached page for a
+  short time after a release).
+
+For those, log in to the console — the URLs are below.
+
+## When to run it
+
+- After submitting a Play production release or a closed-test build, to know when the **public**
+  listing flips to live (usually within hours to a couple of days of approval).
+- After an App Store Connect release, to know when the app appears in the iTunes lookup.
+- After any change to the demo/product legal pages, to confirm they answer **before** pasting the URL
+  into a store form (a store form rejects a URL that does not resolve).
+- In `--watch` mode (`--watch 30 --duration 720`) on the day a release is expected to go live.
+
+## Console URLs
+
+### Google Play Console
+
+- App dashboard — developer `5206135689750310170`, app `4972574016405698896`, package `ro.vatra.home`:
+  `https://play.google.com/console/u/0/developers/5206135689750310170/app/4972574016405698896/app-dashboard`
+- Review status / releases:
+  `https://play.google.com/console/u/0/developers/5206135689750310170/app/4972574016405698896/tracks/4697173979135179214`
+- All apps for the developer:
+  `https://play.google.com/console/u/0/developers/5206135689750310170/app-list`
+
+> The package on Play is **`ro.vatra.home`** (Play already had `ro.vatra.app`). The Android and Apple
+> bundle ids remain `ro.vatra.app`; only the Play listing id is different. Public listing:
+> `https://play.google.com/store/apps/details?id=ro.vatra.home`.
+
+### App Store Connect (iOS / iPadOS / watchOS — bundle `ro.vatra.app`)
+
+- Apps list: `https://appstoreconnect.apple.com/apps`
+- My apps → Vatra → **App Store** tab (version + review status): open the app from the list above.
+- TestFlight: `https://appstoreconnect.apple.com/apps` → Vatra → **TestFlight** tab.
+
+> App Store Connect has no stable deep-link id you can paste blind — the app id is assigned when the
+> owner creates the record. Open the apps list and select **Vatra**.
+
+### Microsoft Partner Center (Windows desktop — product `ro.vatra.desktop`)
+
+- Apps and games overview: `https://partner.microsoft.com/en-us/dashboard/apps-and-games`
+- The specific product page follows the pattern
+  `https://partner.microsoft.com/en-us/dashboard/products/<productId>/overview`, where `<productId>`
+  is the Store product id assigned when the app name is reserved (owner-only; not in this repo).
+- App name reservation / availability: `https://partner.microsoft.com/en-us/dashboard/apps-and-games/overview`
+
+## Limitations to keep in mind
+
+1. A Google Play **404 is normal** until the app is published the first time; it is not a fault. The
+   script prints it as `NOT_LIVE`, which is not an error (exit stays 0).
+2. A public page can be **cached**. If Play shows the listing but not the newest version, the console
+   is the only source of truth.
+3. The iTunes lookup covers the countries queried (`us`, `ro` here). An app available only in another
+   country store will read `NOT_LIVE` for these two — widen `APPLE_COUNTRIES` if that matters.
+4. The probes send a **desktop User-Agent** and no cookies; a consent wall or a bot challenge can
+   change what a status means. If a status looks impossible, re-run once before trusting it.
+
+## Related
+
+- Publish readiness audit:
+  [`docs/product/AUDIT-2026-12-13-publish-readiness.md`](../product/AUDIT-2026-12-13-publish-readiness.md)
+- Store copy + graphics: [`store/README.md`](../../store/README.md)
+- Legal drafts: [`docs/legal/`](../legal/)

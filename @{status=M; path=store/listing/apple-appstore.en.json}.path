@@ -1,0 +1,43 @@
+{
+  "$comment": "App Store (iOS + iPadOS + watchOS) listing — Vatra, bundle id ro.vatra.app. Limits mirror E:\\gh\\codai\\scripts\\ops\\ios\\asc-listing.mjs LIMITS and App Store Connect: name <= 30, subtitle <= 30, description <= 4000, keywords <= 100 (comma-separated), promotionalText <= 170.",
+  "meta": {
+    "store": "Apple App Store",
+    "surface": "iOS / iPadOS / watchOS",
+    "bundleId": "ro.vatra.app",
+    "sku": "vatra-ios",
+    "locale": "en-US",
+    "language": "English",
+    "generatedBy": "store/scripts/check-limits.mjs is the gate; copy is hand-authored from brand/BRAND.md + docs/legal/PRIVACY-APPS.md + apps/ios/project.yml",
+    "sourceOfTruth": {
+      "appFacts": "apps/ios/project.yml",
+      "privacy": "docs/legal/PRIVACY-APPS.md",
+      "voiceAndNaming": "brand/BRAND.md"
+    }
+  },
+  "name": "Vatra",
+  "subtitle": "Home & machines",
+  "description": "Vatra is the remote control for your own Vatra hub — a computer in your home (a Raspberry Pi, a mini PC or the Home Assistant add-on). Everything stays private and local: the hub, not the app, holds your household's data.\n\nPair once\n• Scan the QR code your hub shows, type the 4-digit code, or sign in with your hub account.\n• The pairing token is kept in the iOS Keychain; the app reads nothing else.\n\nControl your home\n• Lights, rooms and scenes — switch a room, run a scene, undo the last change.\n• House notifications with the action buttons your hub sent: answer the door, open the gate, silence an alert.\n• Read and write house-action stickers with NFC (optional).\n\nEverywhere on Apple\n• Lock Screen, Home Screen and Control Center widgets for water and lights.\n• A Live Activity for the door intercom, right on the Lock Screen.\n• App Intents and the Shortcuts app to drive your home from Siri and automations.\n• Apple Watch: a tile and complications, paired by approval code.\n\nArrive home, leave home\n• Optional presence: the app works out \"home\" or \"away\" on the device and sends only that word to your hub — never your position. Turn it off any time in Settings.\n\nYour privacy\n• No advertising, no analytics SDK, no crash-reporting service. We never sell or share your personal data.\n• Data goes to your own hub; Apple is used only to deliver notifications.\n• Romanian and English, light and dark theme.\n\nRequires a Vatra hub on your network or reachable over the internet. The Linux hub software is free and open source (AGPL-3.0).",
+  "keywords": "smart home,home assistant,lights,ambilight,remote,machines,server,automation,nfc,presence",
+  "promotionalText": "Your home, in your pocket. Lights, scenes and house notifications with action buttons — private, local-first, from your own hub.",
+  "urls": {
+    "$comment": "Interim host = the LIVE demo hub, verified 2026-12-13 (docs/runbooks/appstore-connect-submission.md). /privacy, /legal and /account/delete answer 200; /support is the intended support page (its route + proxy allowlist are committed) and turns 200 after the next demo-hub deploy. marketingUrl is intentionally blank (Apple treats it as optional) until https://vatra.dragoscatalin.ro is deployed.",
+    "privacyPolicyUrl": "https://vatra-demo-oouyuce4fq-lm.a.run.app/privacy",
+    "supportUrl": "https://vatra-demo-oouyuce4fq-lm.a.run.app/legal",
+    "marketingUrl": null,
+    "accountDeletionUrl": "https://vatra-demo-oouyuce4fq-lm.a.run.app/account/delete",
+    "intendedDomain": "https://vatra.dragoscatalin.ro"
+  },
+  "availability": {
+    "category": "Lifestyle",
+    "secondaryCategory": "Utilities",
+    "ageRating": "12+ (IARC questionnaire: no violence, no user-generated content shared with strangers)",
+    "supportedLanguages": ["en", "ro"],
+    "devices": ["iPhone", "iPad", "Apple Watch"]
+  },
+  "_ownerActions": [
+    "TODO(owner): create the App Store Connect app record for ro.vatra.app and accept the agreements.",
+    "TODO(owner): Apple Developer team id + provisioning (the app is currently built unsigned; see docs/product/AUDIT-2026-12-13-publish-readiness.md).",
+    "TODO(owner): confirm the mailboxes support@dragoscatalin.ro / privacy@dragoscatalin.ro exist.",
+    "TODO(owner): if a dedicated product domain is chosen (docs/product/PLAN.md), move every base URL together (one VATRA_CLOUD_DOMAIN value)."
+  ]
+}

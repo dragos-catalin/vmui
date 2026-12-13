@@ -1,0 +1,43 @@
+{
+  "$comment": "Listare App Store (iOS + iPadOS + watchOS) — Vatra, bundle id ro.vatra.app. Limitele oglindesc E:\\gh\\codai\\scripts\\ops\\ios\\asc-listing.mjs LIMITS și App Store Connect: name <= 30, subtitle <= 30, description <= 4000, keywords <= 100 (separate prin virgulă), promotionalText <= 170.",
+  "meta": {
+    "store": "Apple App Store",
+    "surface": "iOS / iPadOS / watchOS",
+    "bundleId": "ro.vatra.app",
+    "sku": "vatra-ios",
+    "locale": "ro",
+    "language": "Română",
+    "generatedBy": "store/scripts/check-limits.mjs este poarta; textul este scris de mână din brand/BRAND.md + docs/legal/PRIVACY-APPS.md + apps/ios/project.yml",
+    "sourceOfTruth": {
+      "appFacts": "apps/ios/project.yml",
+      "privacy": "docs/legal/PRIVACY-APPS.md",
+      "voiceAndNaming": "brand/BRAND.md"
+    }
+  },
+  "name": "Vatra",
+  "subtitle": "Casă și mașini",
+  "description": "Vatra este telecomanda pentru propriul tău hub Vatra — un calculator din casa ta (un Raspberry Pi, un mini PC sau add-on-ul Home Assistant). Totul rămâne privat și local: hubul, nu aplicația, păstrează datele gospodăriei.\n\nAsociezi o singură dată\n• Scanezi codul QR afișat de hub, introduci codul din 4 cifre sau te autentifici cu contul hubului.\n• Tokenul de asociere este păstrat în Keychain-ul iOS; aplicația nu citește nimic altceva.\n\nControlează-ți casa\n• Lumini, camere și scene — aprinzi o cameră, rulezi o scenă, anulezi ultima schimbare.\n• Notificările casei cu butoanele de acțiune trimise de hub: răspunzi la ușă, deschizi poarta, oprești o alertă.\n• Citești și scrii etichete cu acțiuni ale casei prin NFC (opțional).\n\nOriunde pe Apple\n• Widgeturi pe ecranul de blocare, pe ecranul principal și în Centrul de control pentru apă și lumini.\n• O Activitate live pentru interfonul de la ușă, direct pe ecranul de blocare.\n• App Intents și aplicația Comenzi pentru a-ți conduce casa prin Siri și automatizări.\n• Apple Watch: o placă și complicații, asociate prin cod de aprobare.\n\nAjungi acasă, pleci de acasă\n• Prezență opțională: aplicația stabilește „acasă” sau „plecat” pe dispozitiv și trimite doar acel cuvânt hubului tău — niciodată poziția ta. Se oprește oricând din Setări.\n\nConfidențialitatea ta\n• Fără reclame, fără SDK de analiză, fără serviciu de raportare a erorilor. Nu vindem și nu partajăm datele tale personale.\n• Datele ajung pe hubul tău; Apple este folosit doar pentru livrarea notificărilor.\n• Română și engleză, temă luminoasă și întunecată.\n\nNecesită un hub Vatra în rețeaua ta sau accesibil prin internet. Software-ul hubului (Linux) este gratuit și open source (AGPL-3.0).",
+  "keywords": "casă inteligentă,home assistant,lumini,ambilight,telecomandă,mașini,server,automatizare,nfc",
+  "promotionalText": "Casa ta, în buzunar. Lumini, scene și notificările casei cu butoane de acțiune — privat, local, din propriul hub.",
+  "urls": {
+    "$comment": "Host interimar = hubul demo LIVE, verificat 2026-12-13 (docs/runbooks/appstore-connect-submission.md). /privacy, /legal și /account/delete răspund 200; /support este pagina de suport intenționată (ruta și allowlist-ul proxy sunt în cod) și devine 200 după următorul deploy al hubului demo. marketingUrl rămâne intenționat gol (Apple îl consideră opțional) până când https://vatra.dragoscatalin.ro este live.",
+    "privacyPolicyUrl": "https://vatra-demo-oouyuce4fq-lm.a.run.app/privacy",
+    "supportUrl": "https://vatra-demo-oouyuce4fq-lm.a.run.app/legal",
+    "marketingUrl": null,
+    "accountDeletionUrl": "https://vatra-demo-oouyuce4fq-lm.a.run.app/account/delete",
+    "intendedDomain": "https://vatra.dragoscatalin.ro"
+  },
+  "availability": {
+    "category": "Stil de viață",
+    "secondaryCategory": "Utilitare",
+    "ageRating": "12+ (chestionar IARC: fără violență, fără conținut creat de utilizatori partajat cu străini)",
+    "supportedLanguages": ["en", "ro"],
+    "devices": ["iPhone", "iPad", "Apple Watch"]
+  },
+  "_ownerActions": [
+    "TODO(owner): creează înregistrarea aplicației în App Store Connect pentru ro.vatra.app și acceptă acordurile.",
+    "TODO(owner): Apple Developer team id + provisioning (aplicația se construiește acum nesemnată; vezi docs/product/AUDIT-2026-12-13-publish-readiness.md).",
+    "TODO(owner): confirmă că există cutiile poștale support@dragoscatalin.ro și privacy@dragoscatalin.ro.",
+    "TODO(owner): dacă se alege un domeniu de produs dedicat (docs/product/PLAN.md), mută toate URL-urile de bază împreună (o singură valoare VATRA_CLOUD_DOMAIN)."
+  ]
+}

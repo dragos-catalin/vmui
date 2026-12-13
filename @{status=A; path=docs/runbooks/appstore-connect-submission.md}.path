@@ -1,0 +1,308 @@
+# App Store Connect submission — Vatra (iOS + macOS)
+
+> Prepared 2026-12-13 from the committed tree, **without any Apple login**. Everything an agent can
+> do off-console is done; every step that needs an Apple ID, the Developer Program, a signing
+> identity or Xcode is listed under [§7 Cannot be done on this machine](#7-cannot-be-done-on-this-machine).
+> Field values live in `store/listing/apple-*.json` and are validated by
+> `scripts/ops/apple-submission-payload.mjs`; this runbook is the mapping and the procedure.
+
+Product: **Vatra**. Technical ids stay `vmui` (repo, packages, `VMUI_*`). Server hub = a Vatra hub
+(a Raspberry Pi / mini-PC / Home Assistant add-on).
+
+---
+
+## 1. One app record or two? — **Two.**
+
+Apple lets multiple platforms share **one** App Store Connect _app record_ **only when they share the
+same bundle ID**:
+
+> “If you want to offer an app with multiple platforms as a single purchase, create it as a single
+> record in App Store Connect. All platforms will share the same bundle ID, but you’ll add
+> platform-specific information separately.” — https://developer.apple.com/help/app-store-connect/create-an-app-record/add-a-new-app
+
+Vatra’s two Apple targets have **different bundle IDs**:
+
+| Surface                | Bundle ID          | Where it comes from                        |
+| ---------------------- | ------------------ | ------------------------------------------ |
+| iOS / iPadOS / watchOS | `ro.vatra.app`     | `apps/ios/project.yml`                     |
+| macOS (Tauri)          | `ro.vatra.desktop` | `apps/desktop/src-tauri/tauri.conf.json:6` |
+
+Therefore **two separate app records**:
+
+| Record | Platforms                                                  | SKU           | Bundle ID          |
+| ------ | ---------------------------------------------------------- | ------------- | ------------------ |
+| iOS    | iOS, iPadOS, watchOS (watchOS is part of the iOS platform) | `vatra-ios`   | `ro.vatra.app`     |
+| macOS  | macOS                                                      | `vatra-macos` | `ro.vatra.desktop` |
+
+> **Note for the owner.** The task brief said “a macOS Tauri build with the same bundle id”. That is
+> **not** what the tree contains — `tauri.conf.json` sets `ro.vatra.desktop`. If the intent is a
+> single multi-platform record, the macOS bundle ID must first be changed to `ro.vatra.app`; do not
+> do that lightly (it changes the app’s identity and any existing installs). Absent that change, ship
+> **two records**.
+
+App Store Connect SKUs are private and must be unique within the account; the values above are the
+proposed ones and match the listing JSONs.
+
+---
+
+## 2. The metadata field set (identical shape for both records)
+
+Only `name`, `subtitle`, `description`, `keywords`, and the **Support URL** + **Privacy Policy URL**
+are required; the rest are optional. **Per-locale**: `subtitle`, `description`, `keywords`,
+`promotionalText`. **Account-level (shared by all locales)**: `name` (the app name on the record).
+
+### 2.1 Limits — verified 2026-12-13 against Apple
+
+| Field              | Limit                                                    | Source (developer.apple.com)                                                                                                                                                                               |
+| ------------------ | -------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| App name           | 30 chars                                                 | `app-store/product-page/` — “An app name can be up to 30 characters long.”                                                                                                                                 |
+| Subtitle           | 30 chars                                                 | `app-store/product-page/` — “A subtitle can be up to 30 characters long”                                                                                                                                   |
+| Promotional text   | 170 chars                                                | `app-store/product-page/` (170) and `help/app-store-connect/reference/app-information/platform-version-information` — “This property can’t be longer than 170 characters.”                                 |
+| Description        | 4000 chars                                               | `…/platform-version-information` — “A description of the app… Limited to 4000 characters.”                                                                                                                 |
+| Keywords           | 100 (chars/bytes), comma-sep, **no spaces after commas** | `app-store/product-page/` — “Keywords are limited to 100 characters total, with terms separated by commas and no spaces.” `…/platform-version-information` — “You can provide up to 100 bytes of content.” |
+| What’s New         | 4000 chars (per version)                                 | `…/platform-version-information` — “Limited to 4000 characters.”                                                                                                                                           |
+| Support URL        | **required**                                             | `help/app-store-connect/reference/app-information/required-localizable-and-editable-properties`                                                                                                            |
+| Privacy Policy URL | **required**                                             | same page + App Review Guideline 5.1.1                                                                                                                                                                     |
+| Marketing URL      | optional                                                 | same page                                                                                                                                                                                                  |
+
+The validator also treats keywords as **UTF-8 bytes** ≤ 100 (Apple’s wording), which is the binding
+constraint for the Romanian list (diacritics `ă â î ș ț` are 2 bytes each).
+
+### 2.2 Field → value (from the listing JSONs)
+
+| ASC field        | iOS (en-US / ro)                            | macOS (en-US / ro)                   | JSON key                          |
+| ---------------- | ------------------------------------------- | ------------------------------------ | --------------------------------- |
+| App name         | `Vatra`                                     | `Vatra`                              | `name`                            |
+| Subtitle         | `Home & machines` / `Casă și mașini`        | `Home & machines` / `Casă și mașini` | `subtitle`                        |
+| Promotional text | (see file)                                  | (see file)                           | `promotionalText`                 |
+| Description      | (see file)                                  | (see file)                           | `description`                     |
+| Keywords         | (see file)                                  | (see file)                           | `keywords`                        |
+| Support URL      | `…/legal` (live) → `/support` when deployed | same                                 | `urls.supportUrl`                 |
+| Privacy URL      | `…/privacy`                                 | `…/privacy`                          | `urls.privacyPolicyUrl`           |
+| Marketing URL    | _(omitted)_                                 | _(omitted)_                          | `urls.marketingUrl`               |
+| Primary category | Lifestyle                                   | Utilities                            | `availability.category`           |
+| Secondary        | Utilities                                   | Lifestyle                            | `availability.secondaryCategory`  |
+| Age rating       | 12+ (IARC)                                  | 12+ (IARC)                           | `availability.ageRating`          |
+| Languages        | en, ro                                      | en, ro                               | `availability.supportedLanguages` |
+| Version          | iOS **MARKETING_VERSION 0.1.0** build 1     | **0.4.0** (Tauri)                    | —                                 |
+
+> **Reconcile the iOS version first.** `apps/ios/project.yml` sets `MARKETING_VERSION: 0.1.0` /
+> `CURRENT_PROJECT_VERSION: 1`; the brief said iOS is 0.4.0. The version you type into ASC must equal
+> the built app’s `CFBundleShortVersionString`. Decide the number and set it in `project.yml` before
+> archiving.
+
+### 2.3 In-app **account deletion** (App Review 5.1.1(v))
+
+Apple requires any app that lets a user create an account to also offer in-app deletion. Vatra does:
+the public `/account/delete` page (route `src/app/(legal)/account/delete/page.tsx`) plus the in-app
+`DeleteAccountCard`. Give ASC the URLs:
+
+- account deletion: `https://vatra-demo-oouyuce4fq-lm.a.run.app/account/delete` (200, verified)
+
+---
+
+## 3. Legal / support URLs — measured live (2026-12-13)
+
+The intended product domain `https://vatra.dragoscatalin.ro` is **not deployed**; another agent owns
+that domain. Until it is live, the listings point at the **live demo hub**. Measured with
+`curl.exe -s -o NUL -w "%{http_code}"`:
+
+| URL (demo hub)                                              | raw     | follow `-L` | Use for                                         |
+| ----------------------------------------------------------- | ------- | ----------- | ----------------------------------------------- |
+| `https://vatra-demo-oouyuce4fq-lm.a.run.app/privacy`        | 200     | 200         | **Privacy Policy URL**                          |
+| `https://vatra-demo-oouyuce4fq-lm.a.run.app/legal`          | 200     | 200         | **Support URL** (live contact/legal page)       |
+| `https://vatra-demo-oouyuce4fq-lm.a.run.app/account/delete` | 200     | 200         | account deletion                                |
+| `https://vatra-demo-oouyuce4fq-lm.a.run.app/licenses`       | 200     | 200         | (not used by the listing)                       |
+| `https://vatra-demo-oouyuce4fq-lm.a.run.app/support`        | **307** | 200         | intended support page — **see note**            |
+| `https://vatra-demo-oouyuce4fq-lm.a.run.app/` (root)        | 307     | 200         | auth-gated (→ `/sign-in`); not a marketing page |
+
+**Why `/support` is 307 and `/legal` is 200.** `/support` **is** in the repo’s public allow-list
+(`src/proxy.ts`, `PUBLIC_PREFIXES` contains `"/support"`) and the page is public
+(`src/app/(legal)/support/page.tsx`). The **live demo deployment runs an older build** that predates
+that allow-list line, so it still redirects `/support` → `/sign-in`. **After the next demo-hub
+deploy, `/support` returns 200 and should replace `/legal` as the Support URL.** Until then `/legal`
+is the working support/contact page.
+
+**Marketing URL is deliberately omitted.** The three candidate hosts are all unusable as a marketing
+site today: the product domain is not deployed, the GitHub repo `dragoscatalin/vatra` returns **404**
+(private/not yet created), and the demo hub root is auth-gated (307 → `/sign-in`). Apple treats the
+Marketing URL as optional, so it is left `null` with the intended value recorded:
+
+- **intended final domain (all URLs move together):** `https://vatra.dragoscatalin.ro` — the value of
+  `VATRA_CLOUD_DOMAIN` / `VATRA_PUBLIC_URL` (`src/lib/legal/config.ts`, `docs/product/PLAN.md`).
+
+### 3.1 Validate the payload before pasting
+
+```
+node scripts/ops/apple-submission-payload.mjs          # human report + PASS/FAIL
+node scripts/ops/apple-submission-payload.mjs --json    # machine payload on stdout
+```
+
+Exits non-zero on a missing required field, an over-limit string, a keyword list with a space next
+to a comma, or a non-https URL. Current result: **PASS** (4 listings).
+
+---
+
+## 4. Screenshots — CURRENT required sizes (verified 2026-12-13)
+
+Source: https://developer.apple.com/help/app-store-connect/reference/app-information/screenshot-specifications/
+
+**Required device sizes (Apple’s words):**
+
+- **iPhone:** “At least one screenshot for iPhone with Dynamic Island (medium display).”
+- **iPad** (the app supports iPadOS — `TARGETED_DEVICE_FAMILY "1,2"`): “At least one screenshot for
+  iPad 13-inch display.”
+- **Apple Watch:** the watch app (`VatraWatch`) has its own screenshot slots in ASC.
+- **Mac** (the separate Mac App Store record): Mac screenshot sizes.
+
+**Display scaling:** “If your app’s user interface is consistent across multiple device sizes and
+localizations, you only need to provide screenshots for the **highest required resolution**. App
+Store Connect automatically scales them down.” → produce **one** high-resolution set per device class.
+Images must be `.jpeg`/`.jpg`/`.png`, **no alpha channel**, at least 1 and up to 10 per size.
+
+**Accepted pixel sizes** (same page, 2026-12-13):
+
+| Class                                         | Accepted sizes (portrait × landscape)                                 |
+| --------------------------------------------- | --------------------------------------------------------------------- |
+| iPhone (Duo / Dynamic Island, medium display) | 1398 × 2034 · 2007 × 2853                                             |
+| iPhone 6.9″ / 6.5″                            | 1260 × 2736 · 1290 × 2796 · 1320 × 2868                               |
+| iPad 13″                                      | 2064 × 2752 (iPad Air M4/M3/M2, iPad Pro 13″) · 2048 × 2732 (12.9″)   |
+| Mac                                           | 1280 × 800 · 1440 × 900 · 2560 × 1600 · 2880 × 1800                   |
+| Apple Watch                                   | 422 × 514 · 410 × 502 · 416 × 496 · 396 × 484 · 368 × 448 · 312 × 390 |
+
+Least-effort set for Vatra: **iPhone 1320 × 2868** (or 1398 × 2034 for the newest), **iPad 2064 ×
+2752**, **Apple Watch 416 × 496**, **Mac 2560 × 1600**. Screenshots must show the app **in use**
+(Guideline 2.3.3) — not mockups. The screenshot tooling note is in `scripts/store-shots/README.md`
+(iOS shots need the Simulator → **not possible on this machine**, see §7).
+
+---
+
+## 5. Build & archive
+
+**No `fastlane` and no `Gemfile` exist in the repo** — the build is a plain XcodeGen + `xcodebuild`
+flow. There is also no iOS release workflow in `.github/workflows/` (the audit confirms this).
+
+Two entry points:
+
+```bash
+# On a macOS host (the real path) — apps/ios/scripts/build.sh
+DEVELOPMENT_TEAM=<TEAMID> apps/ios/scripts/build.sh build
+#   = swiftc app-icon → xcodegen generate → xcodebuild -scheme Vatra -configuration Release
+#     -destination 'generic/platform=iOS'  (currently CODE_SIGNING_ALLOWED=NO, unsigned)
+```
+
+```powershell
+# From Windows — ships the committed tree to the devcloud Mac guest and runs the above there
+pwsh -NoProfile -File scripts/ios-build.ps1 -Mode all          # test + unsigned build
+pwsh -NoProfile -File scripts/ios-build.ps1 -Mode build -Ref origin/main
+```
+
+To produce an **App Store build** (needs the team + a signing identity — see §7), the shape is:
+
+```bash
+xcodebuild -project Vatra.xcodeproj -scheme Vatra -configuration Release \
+  -destination 'generic/platform=iOS' \
+  -archivePath build/Vatra.xcarchive archive
+
+# then export an .ipa with an ExportOptions.plist whose method = app-store-connect
+xcodebuild -exportArchive -archivePath build/Vatra.xcarchive \
+  -exportOptionsPlist ExportOptions.plist -exportPath build/ipa
+```
+
+Upload the `.ipa` to App Store Connect with **Transporter**, or `xcrun altool --upload-app`, or Xcode
+Organizer. (`running releases note` — none of this runs on Windows.)
+
+**Mac App Store variant** (the separate `ro.vatra.desktop` record): the audit (§5.2) recommends a
+**notarized Developer-ID DMG** instead, because the tray/PC-agent features break under the Mac App
+Store sandbox — see `apps/desktop/src-tauri/tauri.conf.json` and the audit. If MAS is chosen, the
+Tauri config needs `bundle.macOS` entitlements + `PrivacyInfo.xcprivacy` + `NSLocalNetworkUsageDescription`
+(not yet present).
+
+**Fixed since the audit:** `apps/ios/project.yml` no longer hardcodes `aps-environment`. It uses
+`aps-environment: $(APS_ENVIRONMENT)` with `Debug: development` / `Release: production`
+(`project.yml` settings.configs) — the “Defect” in
+`docs/product/AUDIT-2026-12-13-publish-readiness.md` §2 iOS is now stale.
+
+---
+
+## 6. TestFlight → App Review flow
+
+1. **Create the record(s)** in App Store Connect (needs the Account Holder agreement signed).
+2. **Archive + upload** a build (§5). Processing takes minutes to ~1 hour.
+3. **Export compliance**: the iOS app sets `INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO`
+   (`project.yml`), so the export-compliance question is answered automatically. Confirm per build.
+4. **TestFlight**: builds appear under the app’s TestFlight tab. Internal testers (up to 100, team
+   members) get the build immediately; **external** testing needs Apple’s Beta App Review (usually
+   < 24 h) and a test-information note.
+5. **Submit for App Review**: pick the build, fill the metadata (this runbook), answer the App
+   Privacy questionnaire, attach the demo reviewer notes, and submit. First review is typically
+   24–48 h. Rejections here are mostly metadata (Guideline 2.3) — the validator in §3.1 guards the
+   copy limits, and the URLs in §3 must be live.
+6. **Release**: manual or automatic after approval.
+
+**Reviewer demo access.** From `store/listing/google-play.en.json` + `deploy/demo/`: the demo hub
+resets nightly and the reviewer account is `review@vatra.dragoscatalin.ro` (owner of the demo house).
+Supply these in _App Review Information → Notes_, and note that Vatra needs a Vatra hub.
+
+---
+
+## 7. Cannot be done on this machine
+
+This is a **Windows 11** workstation. Every Apple-console, signing and build step is impossible here,
+for the reason named:
+
+| Step                                                                | Why it cannot run here                                                                               |
+| ------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
+| `xcodebuild`, `xcrun`, `xcodegen`, `swift test`                     | **Xcode and the Apple toolchain do not exist on Windows.** Only macOS ships them.                    |
+| iOS Simulator (`xcrun simctl io booted screenshot`) for screenshots | Needs the Simulator, which needs **Metal**; unavailable here (see below).                            |
+| Creating the ASC app record, accepting agreements                   | Requires an **Apple ID + the Apple Developer Program**, a browser login. Not scriptable off-console. |
+| Signing / archiving / uploading a build                             | Needs a **Developer certificate + provisioning profile** (owner-owned) and macOS.                    |
+| Screenshots for iPhone/iPad/Watch                                   | Only the Simulator or real devices produce them; neither is available.                               |
+
+**The only mac available is `vmui-mac` and it cannot sign or run the Simulator.** From
+`docs/local-kvm-macos.md`, `docs/devcloud/ADR-0003-macos-ios.md` and
+`docs/product/AUDIT-2026-12-13-publish-readiness.md` §2 macOS:
+
+- it is a **GCE `c4-standard-16` (Intel, nested KVM) running OSX-KVM**, currently **`SUSPENDED`**;
+- **no Metal** — `MTLCreateSystemDefaultDevice()` returns `NULL` (emulated VGA) → **no iOS Simulator
+  UI, so no screenshots** (`vfio/README.md`, `ADR-0003`);
+- **Xcode is not installed** and **Apple ID sign-in fails** because the SMBIOS reports the placeholder
+  serial `W00000000001` → it can build **unsigned** (`CODE_SIGNING_ALLOWED=NO`) but cannot sign or
+  upload;
+- the macOS licence permits virtualisation only on Apple hardware anyway (`ADR-0003`).
+
+So `vmui-mac` is used only for **`swift test` + an unsigned `xcodebuild` compile** — a compile-time
+smoke test, not a submission artifact.
+
+### Owner-gated steps (the complete list)
+
+1. **Apple Developer Program** enrolment for the publisher, and the **Account Holder agreement**
+   signed in ASC → Business.
+2. **App Store Connect accounts/roles** and the two app records (§1), with the SKUs above.
+3. **Signing identity**: an Apple Development/distribution certificate + provisioning profiles for
+   `ro.vatra.app` (+ `.widgets`, `.nse`, `.watchkitapp`) and `ro.vatra.desktop`; `DEVELOPMENT_TEAM`
+   set for `xcodebuild`.
+4. **An Apple-silicon build host** (GitHub `macos-26` runner or a Scaleway Mac mini M4 / Tart) for
+   archive + upload — `vmui-mac` is insufficient (no Metal, no signing). Tracked as `DC-054`.
+5. **The product domain `https://vatra.dragoscatalin.ro`** deployed, then move **all** base URLs to
+   it in one edit (privacy, support, marketing) and re-run the validator.
+6. **Confirm the mailboxes** `support@dragoscatalin.ro` and `privacy@dragoscatalin.ro` exist (they are
+   shown on `/support`, `/legal` and in the ASC Support/Privacy fields).
+7. **A postal address** for the publisher (currently `[P.O. box — owner to fill]`, `/legal`).
+8. **Screenshots** for iPhone/iPad/Watch/Mac (needs §4 + a Mac with Metal, or true devices).
+9. **Legal sign-off**: `docs/legal/PRIVACY-APPS.md` is still a DRAFT — finish it before submitting.
+10. **Reconcile the iOS version** (§2.2) and decide the macOS channel (§5).
+
+---
+
+## 8. Files
+
+| File                                                                         | Role                                        |
+| ---------------------------------------------------------------------------- | ------------------------------------------- |
+| `store/listing/apple-appstore.{en,ro}.json`                                  | iOS listing copy + URLs (one record)        |
+| `store/listing/apple-macos.{en,ro}.json`                                     | macOS listing copy + URLs (separate record) |
+| `scripts/ops/apple-submission-payload.mjs`                                   | Build/validate/print the payload            |
+| `store/scripts/check-limits.mjs`                                             | Repo-wide listing limit gate (all stores)   |
+| `apps/ios/project.yml`, `apps/ios/scripts/build.sh`, `scripts/ios-build.ps1` | The iOS build inputs                        |
+| `src/app/(legal)/{privacy,legal,support,licenses,account/delete}/page.tsx`   | The public pages Apple crawls               |
+| `src/proxy.ts`                                                               | Public allow-list for those pages           |
