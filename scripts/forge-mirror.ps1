@@ -59,7 +59,12 @@ function Get-RemoteRefs([string]$url) {
   if ($LASTEXITCODE -ne 0) { return $null }
   foreach ($line in $out) {
     $sha, $ref = $line -split "`t", 2
-    if ($ref) { $map[$ref.Trim()] = $sha.Trim() }
+    if (-not $ref) { continue }
+    $ref = $ref.Trim()
+    # ls-remote also lists peeled tag refs (refs/tags/x^{}); show-ref does not, so ignore
+    # them or every repo with an annotated tag looks permanently out of sync.
+    if ($ref -match '\^\{\}$') { continue }
+    $map[$ref] = $sha.Trim()
   }
   return $map
 }

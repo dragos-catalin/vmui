@@ -24,6 +24,7 @@ function Get-RefMap([string]$gitdir) {
     $sha, $ref = $line -split ' ', 2
     $ref = $ref.Trim()
     # only heads + tags are mirrored; refs/remotes/* and refs/backup/* are local-only
+    if ($ref -match '\^\{\}$') { continue }   # peeled tag refs are remote-only
     if ($ref -match '^refs/(heads|tags)/') { $m[$ref] = $sha.Trim() }
   }
   return $m

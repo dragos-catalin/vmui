@@ -36,7 +36,8 @@ echo "FORGE_REPOS=$n"
 echo "BAD=$bad"
 '@ -replace '__BASE__', $ForgeData
 
-$res = $remoteScript | ssh -o BatchMode=yes $Pi 'bash -s' 2>&1
+# PowerShell pipes CRLF; bash must see LF or it dies on "do\r".
+$res = ($remoteScript -replace "`r", '') | ssh -o BatchMode=yes $Pi 'bash -s' 2>&1
 $res | ForEach-Object { Log $_ }
 $forgeCount = 0; $bad = 0
 foreach ($line in $res) {
