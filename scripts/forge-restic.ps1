@@ -55,7 +55,14 @@ if ($piPassExists -ne 'yes') { $pass | ssh -o BatchMode=yes $Pi 'cat > /srv/data
 
 $restic = (Get-Command restic -ErrorAction Stop).Source
 
-function Restic([string[]]$a) { & $restic @a; if ($LASTEXITCODE -ne 0) { throw "restic $($a[0..1] -join ' ') failed ($LASTEXITCODE)" } }
+function Restic([string[]]$a) {
+  & $restic @a
+  $rc = $LASTEXITCODE
+  # restic exit 3 = "backup completed but some source files could not be read" (a running
+  # DB's WAL/socket) - a warning, not a failure. Anything else non-zero is fatal.
+  if ($rc -eq 3 -and ($a -contains 'backup')) { Write-Warning 'restic: some source files could not be read (exit 3); backup completed'; return }
+  if ($rc -ne 0) { throw "restic $($a[0..1] -join ' ') failed ($rc)" }
+}
 
 if ($Status) {
   Write-Host '== host repo (H:) =='; if (Test-Path $HostRepo) { Restic @('-r', $HostRepo, 'snapshots', '--compact') } else { Write-Host 'not created yet' }
@@ -81,8 +88,16 @@ if ($Local) {
   # Pi: forge bare repos + DB (versioned on the card; a copy also goes offsite below).
   Write-Host '== restic: Pi forge -> /srv/data/restic =='
   $ex = ($Exclude | ForEach-Object { "--exclude `"$_`"" }) -join ' '
-  ssh -o BatchMode=yes $Pi "set -e; export RESTIC_PASSWORD_FILE=/srv/data/.restic-pass; restic -r $PiRepo init 2>/dev/null || true; restic -r $PiRepo backup $PiSource --host homepi --tag forge $ex; restic -r $PiRepo forget --prune --keep-daily 7 --keep-weekly 4 --keep-monthly 6 --keep-yearly 1" 2>&1 | Select-Object -Last 8
-  if ($LASTEXITCODE -ne 0) { throw 'pi restic backup failed' }
+  $piCmd = @(
+    'set -e'
+    'export RESTIC_PASSWORD_FILE=/srv/data/.restic-pass'
+    "restic -r $PiRepo init 2>/dev/null || true"
+    "rc=0; restic -r $PiRepo backup $PiSource --host homepi --tag forge $ex || rc=`$?"
+    'if [ "`$rc" -ge 2 ]; then echo "restic backup fatal exit `$rc" >&2; exit `$rc; fi'
+    "restic -r $PiRepo forget --prune --keep-daily 7 --keep-weekly 4 --keep-monthly 6 --keep-yearly 1"
+  ) -join '; '
+  ssh -o BatchMode=yes $Pi $piCmd 2>&1 | Select-Object -Last 8
+  if ($LASTEXITCODE -ne 0) { throw "pi restic step failed ($LASTEXITCODE)" }
 
   # Host: E:\gh working trees + .git -> H: (the local layer that survives a PC disk loss).
   Write-Host '== restic: E:\gh -> H:\restic\gh =='
