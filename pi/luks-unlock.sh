@@ -30,6 +30,12 @@ if [ ! -f "$TOKEN_FILE" ]; then echo "missing $TOKEN_FILE"; exit 1; fi
 if [ ! -f "$SERVER_FILE" ]; then echo "missing $SERVER_FILE"; exit 1; fi
 TOKEN=$(cat "$TOKEN_FILE")
 SERVER=$(cat "$SERVER_FILE")
+# The host file holds the address; accept it with or without the port, because an address
+# without one silently sends this to port 80 (where nothing answers, so it just hangs).
+case "$SERVER" in
+  *:*) ;;
+  *) SERVER="$SERVER:8788" ;;
+esac
 
 i=0
 opened=0
