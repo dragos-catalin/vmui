@@ -15,14 +15,19 @@ param(
   [switch] $DoIt,
   [switch] $Auto,        # unattended: fail quietly if the stick is absent
   [string[]] $Exclude = @(
-    '**/node_modules', '**/.next', '**/.turbo', '**/.venv', '**/venv',
-    '**/dist', '**/build', '**/target', '**/obj', '**/.pnpm-store',
-    '**/__pycache__', '**/.pytest_cache', '**/coverage', '**/test-results', '**/.copilot-tmp'
+    # Bare names, no path separator: restic matches those against the BASENAME, which is what
+    # "any directory called node_modules, at any depth" needs. The `**/x` form matched nothing
+    # on Windows (backslash separators) and silently archived every build tree.
+    'node_modules', '.next', '.turbo', '.venv', 'venv', 'dist', 'build', 'target', 'obj',
+    '__pycache__', '.pytest_cache', '.pnpm-store', '.pnpm', 'coverage', 'test-results',
+    '.copilot-tmp', '.copilot-scratch', '.scratch', '.r5clone', '.git-backup'
   )
 )
 $ErrorActionPreference = 'Stop'
-$root = Split-Path $PSScriptRoot -Parent
-$passFile = Join-Path $root '.private\restic-pass'
+# NOT $root: PowerShell is case-insensitive, so `$root` would overwrite the -Root parameter
+# ('E:\gh') and the backup would silently cover only this repository.
+$repoRoot = Split-Path $PSScriptRoot -Parent
+$passFile = Join-Path $repoRoot '.private\restic-pass'
 if (-not (Test-Path $passFile)) { throw 'run scripts/forge-restic.ps1 -Local first (it creates .private/restic-pass)' }
 $env:RESTIC_PASSWORD_FILE = $passFile
 $restic = (Get-Command restic -ErrorAction Stop).Source
