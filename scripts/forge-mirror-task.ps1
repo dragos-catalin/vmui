@@ -85,10 +85,30 @@ if (-not $MirrorOnly -and $isSunday) {
 }
 
 # --- 3. heartbeat --------------------------------------------------------------------
+$mirrorLog = Get-ChildItem (Join-Path $root '.copilot-tmp\forge-mirror\mirror-*.log') -ErrorAction SilentlyContinue |
+  Sort-Object LastWriteTime | Select-Object -Last 1
+$pushed = 0; $failedRepos = 0
+if ($mirrorLog) {
+  $pushed = (Select-String -Path $mirrorLog.FullName -Pattern '^ok ').Count
+  $failedRepos = (Select-String -Path $mirrorLog.FullName -Pattern '^FAIL ').Count
+}
 @{
-  lastRun   = (Get-Date -Format o)
+  lastRun    = (Get-Date -Format o)
   mirrorCode = $code
-  durationS = [int]((Get-Date) - $start).TotalSeconds
+  pushed     = $pushed
+  failed     = $failedRepos
+  durationS  = [int]((Get-Date) - $start).TotalSeconds
 } | ConvertTo-Json | Set-Content (Join-Path $logDir 'last-run.json')
+
+# Publish the status to the Pi so the vmui /forge page can display it (best effort).
+try {
+  ssh -o BatchMode=yes -o ConnectTimeout=10 $Pi 'mkdir -p /srv/data/forge/status' 2>$null | Out-Null
+  scp -q -o BatchMode=yes -o ConnectTimeout=10 (Join-Path $logDir 'last-run.json') "${Pi}:/srv/data/forge/status/last-run.json" 2>$null
+  if ($code -ne 0) {
+    $errTmp = Join-Path $logDir 'last-error.txt'
+    (Get-Content $runLog -Tail 30) | Set-Content $errTmp
+    scp -q -o BatchMode=yes $errTmp "${Pi}:/srv/data/forge/status/last-error.txt" 2>$null
+  } else { ssh -o BatchMode=yes $Pi 'rm -f /srv/data/forge/status/last-error.txt' 2>$null | Out-Null }
+} catch { "status push to Pi failed: $($_.Exception.Message)" | Add-Content $runLog }
 
 exit $code

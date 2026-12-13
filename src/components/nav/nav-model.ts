@@ -77,6 +77,7 @@ export const NAV_GROUPS: NavGroup[] = [
       { id: "terminal", href: "/terminal", icon: TerminalSquare },
       { id: "builds", href: "/builds", icon: Hammer },
       { id: "gitops", href: "/gitops", icon: GitBranch },
+      { id: "forge", href: "/forge", icon: GitBranch },
       { id: "k8s", href: "/k8s", icon: Ship },
       { id: "mesh", href: "/mesh", icon: Spline },
       { id: "ai", href: "/ai", icon: Bot },
