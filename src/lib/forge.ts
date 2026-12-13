@@ -51,6 +51,7 @@ export interface ForgeStatus {
   durationS?: number;
   resticHost?: ForgeResticCopy;
   stick?: ForgeResticCopy;
+  offsite?: ForgeResticCopy;
 }
 
 /** One of the two copies the PC produces (H: drive, weekly stick); the Pi can only read what the heartbeat carries. */

@@ -18,7 +18,10 @@
       "driveMissing": "{drive} is not connected",
       "unplugged": "Unplugged",
       "stickHint": "Plug the stick in and run the weekly task",
-      "offsiteMissing": "The offsite copy is still missing: without a bucket (Cloudflare R2 or Backblaze B2) a fire or theft takes both local copies at once. Steps are in docs/git-forge.md."
+      "offsite": "Copy 4 — offsite",
+      "offsiteHint": "Cloud bucket, configured with scripts/forge-offsite-setup.ps1",
+      "unconfigured": "Not configured",
+      "offsiteMissing": "The offsite copy is still missing: without a cloud bucket a fire or theft takes both local copies at once. Steps are in docs/git-forge.md."
     },
     "files": {
       "title": "Files on the Pi",

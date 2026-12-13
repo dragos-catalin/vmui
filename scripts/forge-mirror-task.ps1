@@ -105,14 +105,19 @@ if ($mirrorLog) {
 $passFile = Join-Path $root '.private\restic-pass'
 
 function Get-ResticCopy([string]$repo) {
-  $out = [ordered]@{ present = (Test-Path (Join-Path $repo 'config')); snapshots = 0; lastSnapshot = $null }
-  if (-not $out.present) { return $out }
+  $isLocal = $repo -notmatch ':'
+  $out = [ordered]@{ present = $true; snapshots = 0; lastSnapshot = $null }
+  if ($isLocal) {
+    $out.present = (Test-Path (Join-Path $repo 'config'))
+    if (-not $out.present) { return $out }
+  }
   try {
     $raw = & restic -r $repo --password-file $passFile snapshots --json 2>$null | ConvertFrom-Json
     $snaps = @($raw)
     $out.snapshots = $snaps.Count
     $out.lastSnapshot = ($snaps | Sort-Object time | Select-Object -Last 1).time
   } catch {
+    if (-not $isLocal) { $out.present = $false }
     "restic probe failed for ${repo}: $($_.Exception.Message)" | Add-Content $runLog
   }
   return $out
@@ -143,6 +148,18 @@ if (-not $stick.present -or $stick.snapshots -eq 0 -or ($null -ne $stickAgeDays 
   Send-ForgeAlert 'Backup pe stick INTARZIAT' "$why`nRuleaza: pwsh -NoProfile -File scripts\forge-weekly-stick.ps1 -DoIt`nApoi scoate stick-ul si pastreaza-l in alt loc."
 }
 
+# the offsite copy (cloud bucket) - probed only when configured, so an unconfigured
+# install shows "missing" instead of erroring.
+$offsiteRepo = $cfg['RESTIC_REPOSITORY_OFFSITE']
+$offsite = [ordered]@{ present = $false; snapshots = 0; lastSnapshot = $null; repo = $null }
+if ($offsiteRepo) {
+  $copy = Get-ResticCopy $offsiteRepo
+  $offsite.present = $copy.present
+  $offsite.snapshots = $copy.snapshots
+  $offsite.lastSnapshot = $copy.lastSnapshot
+  $offsite.repo = $offsiteRepo
+}
+
 @{
   lastRun      = (Get-Date -Format o)
   mirrorCode   = $code
@@ -151,6 +168,7 @@ if (-not $stick.present -or $stick.snapshots -eq 0 -or ($null -ne $stickAgeDays 
   durationS    = [int]((Get-Date) - $start).TotalSeconds
   resticHost   = $resticHost
   stick        = $stick
+  offsite      = $offsite
 } | ConvertTo-Json -Depth 4 | Set-Content (Join-Path $logDir 'last-run.json')
 
 # Publish the status to the Pi so the vmui /forge page can display it (best effort).

@@ -1,7 +1,7 @@
 import "server-only";
 import { Alert, Button, PageHeader, PageShell, PageSection, Stat, StatGrid } from "@/components/ui";
 import { forgeRepoCount, forgeDisk, forgeStatus, forgeError, forgeHealthy, forgePublicUrl, forgeRepos } from "@/lib/forge";
-import { CheckCircle2, GitBranch, HardDrive, History, Server, XCircle } from "lucide-react";
+import { CheckCircle2, Cloud, GitBranch, HardDrive, History, Server, XCircle } from "lucide-react";
 import { getFormatter, getTranslations } from "next-intl/server";
 import Link from "next/link";
 import { MirrorButton } from "@/components/forge/mirror-button";
@@ -32,6 +32,7 @@ export default async function ForgePage() {
   const piOk = healthy && repos > 0;
   const hdd = status?.resticHost;
   const stick = status?.stick;
+  const offsite = status?.offsite;
 
   return (
     <PageShell>
@@ -117,10 +118,19 @@ export default async function ForgePage() {
             icon={<HardDrive />}
             hint={stick?.present ? t("copies.lastAt", { when: when(stick.lastSnapshot) }) : t("copies.stickHint")}
           />
+          <Stat
+            label={t("copies.offsite")}
+            value={offsite?.present ? t("copies.snapshots", { count: offsite.snapshots }) : t("copies.unconfigured")}
+            tone={offsite?.present && offsite.snapshots > 0 ? "success" : "warning"}
+            icon={<Cloud />}
+            hint={offsite?.present ? t("copies.lastAt", { when: when(offsite.lastSnapshot) }) : t("copies.offsiteHint")}
+          />
         </StatGrid>
-        <Alert tone="warning" className="mt-3">
-          {t("copies.offsiteMissing")}
-        </Alert>
+        {offsite?.present && offsite.snapshots > 0 ? null : (
+          <Alert tone="warning" className="mt-3">
+            {t("copies.offsiteMissing")}
+          </Alert>
+        )}
       </PageSection>
 
       <PageSection title={t("repos.title")} description={t("repos.description")}>

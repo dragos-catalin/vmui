@@ -15,9 +15,11 @@
 #  pwsh -NoProfile -File scripts/forge-offsite-setup.ps1 -Remove
 [CmdletBinding()]
 param(
-  [ValidateSet('r2', 'b2')] [string] $Provider = 'r2',
+  [ValidateSet('r2', 'b2', 'gcs')] [string] $Provider = 'r2',
   [string] $AccountId,          # R2: the Cloudflare account id; B2: the key id (cosmetic)
   [string] $Bucket,
+  [string] $Path = '/gh',       # GCS only: path inside the bucket
+  [switch] $CreateBucket,       # GCS only: create the bucket (needs gcloud + an active billing project)
   [string] $AccessKey,
   [string] $SecretKey,
   [string] $Endpoint,           # override; B2 needs s3.<region>.backblazeb2.com
@@ -63,15 +65,36 @@ if ($Check) {
   if (-not $repo) { Write-Host 'offsite: NOT configured (no RESTIC_REPOSITORY_OFFSITE in .private/forge.env)'; exit 2 }
   Write-Host "offsite repo: $repo"
   $passFile = Join-Path $root '.private\restic-pass'
-  $hasKey = [bool]$cfg['AWS_ACCESS_KEY_ID'] -and [bool]$cfg['AWS_SECRET_ACCESS_KEY']
-  Write-Host "credentials: $(if ($hasKey) { 'present' } else { 'MISSING' })"
-  if ($hasKey) {
-    $env:RESTIC_PASSWORD_FILE = $passFile
+  $env:RESTIC_PASSWORD_FILE = $passFile
+  if ($repo -match '^gs:') {
+    Write-Host 'credentials: Application Default Credentials (gcloud)'
+  } else {
+    $hasKey = [bool]$cfg['AWS_ACCESS_KEY_ID'] -and [bool]$cfg['AWS_SECRET_ACCESS_KEY']
+    Write-Host "credentials: $(if ($hasKey) { 'present' } else { 'MISSING' })"
+    if (-not $hasKey) { exit 2 }
     $env:AWS_ACCESS_KEY_ID = $cfg['AWS_ACCESS_KEY_ID']
     $env:AWS_SECRET_ACCESS_KEY = $cfg['AWS_SECRET_ACCESS_KEY']
-    & restic -r $repo snapshots --compact
-    Write-Host "check exit=$LASTEXITCODE"
   }
+  & restic -r $repo snapshots --compact
+  Write-Host "check exit=$LASTEXITCODE"
+  return
+}
+
+if ($Provider -eq 'gcs') {
+  if (-not $Bucket) { throw 'gcs needs -Bucket' }
+  if ($CreateBucket) {
+    Write-Host "creating bucket gs://$Bucket ..."
+    & gcloud storage buckets create "gs://$Bucket" --uniform-bucket-level-access --default-storage-class=STANDARD 2>&1 | Select-Object -Last 3
+    if ($LASTEXITCODE -ne 0) { throw "could not create gs://$Bucket (need gcloud + an active billing project: gcloud config set project <p>)" }
+  }
+  $repo = "gs:$Bucket`:$Path"
+  Set-Cfg 'RESTIC_REPOSITORY_OFFSITE' $repo
+  Del-Cfg 'AWS_ACCESS_KEY_ID'; Del-Cfg 'AWS_SECRET_ACCESS_KEY'
+  Write-Host "wrote the offsite config to .private/forge.env (repo $repo)"
+  Write-Host 'note: gs: uses Application Default Credentials - run `gcloud auth application-default login` once if the backup fails with a credentials error.'
+  & pwsh -NoProfile -File (Join-Path $PSScriptRoot 'forge-restic.ps1') -Offsite
+  if ($LASTEXITCODE -ne 0) { throw "the first offsite backup failed ($LASTEXITCODE)" }
+  Write-Host 'offsite copy created. The weekly job now runs it automatically (see forge-mirror-task.ps1).'
   return
 }
 

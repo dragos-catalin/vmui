@@ -18,7 +18,10 @@
       "driveMissing": "{drive} nu e conectat",
       "unplugged": "Scos",
       "stickHint": "Bagă stick-ul și rulează task-ul săptămânal",
-      "offsiteMissing": "Copia offsite lipsește încă: fără un bucket (Cloudflare R2 sau Backblaze B2), un incendiu sau un furt ia ambele copii locale deodată. Pașii sunt în docs/git-forge.md."
+      "offsite": "Copie 4 — offsite",
+      "offsiteHint": "Bucket în cloud, configurat cu scripts/forge-offsite-setup.ps1",
+      "unconfigured": "Neconfigurat",
+      "offsiteMissing": "Copia offsite lipsește încă: fără un bucket în cloud, un incendiu sau un furt ia ambele copii locale deodată. Pașii sunt în docs/git-forge.md."
     },
     "files": {
       "title": "Fișiere pe Pi",

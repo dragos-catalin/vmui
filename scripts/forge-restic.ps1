@@ -19,6 +19,8 @@ param(
   [string] $PiSource = '/srv/data/forge',
   [string] $HostRepo = 'H:\restic\gh',
   [string] $OffsiteRepo = $null,
+  [string[]] $OffsiteRoots = @('E:\gh\codai'),
+  [string] $ForgeStage = 'E:\forge-stage',
   [switch] $Local,
   [switch] $Offsite,
   [switch] $Status,
@@ -127,14 +129,27 @@ if ($Local) {
 
 if ($Offsite) {
   if (-not $OffsiteRepo) { $OffsiteRepo = $cfg['RESTIC_REPOSITORY_OFFSITE'] }
-  if (-not $OffsiteRepo) { throw 'no offsite repo: set RESTIC_REPOSITORY_OFFSITE in .private/forge.env (e.g. s3:https://<account>.r2.cloudflarestorage.com/<bucket>)' }
-  foreach ($k in 'AWS_ACCESS_KEY_ID', 'AWS_SECRET_ACCESS_KEY') {
-    if (-not (Get-Item "env:$k" -ErrorAction SilentlyContinue) -and $cfg[$k]) { Set-Item "env:$k" $cfg[$k] }
+  if (-not $OffsiteRepo) { throw 'no offsite repo: set RESTIC_REPOSITORY_OFFSITE in .private/forge.env (gs:<bucket>:/path for GCS, or s3:https://<account>.r2.cloudflarestorage.com/<bucket>)' }
+  # Credentials: only the s3: backend needs explicit keys. gs: uses Application Default
+  # Credentials (gcloud auth application-default login), so nothing secret goes in forge.env.
+  if ($OffsiteRepo -notmatch '^gs:') {
+    foreach ($k in 'AWS_ACCESS_KEY_ID', 'AWS_SECRET_ACCESS_KEY') {
+      if (-not (Get-Item "env:$k" -ErrorAction SilentlyContinue) -and $cfg[$k]) { Set-Item "env:$k" $cfg[$k] }
+    }
   }
   Write-Host "== restic offsite -> $OffsiteRepo =="
   try { Restic @('-r', $OffsiteRepo, 'cat', 'config') } catch { Restic @('-r', $OffsiteRepo, 'init') }
+  # Scope: the crown jewel (E:\gh\codai) plus the forge git data if the stick staged it.
+  # The rest of E:\gh is on H: and is re-creatable; offsite carries what a fire must not take.
+  $roots = $OffsiteRoots
+  $stage = Join-Path $ForgeStage 'git-repositories'
+  if (Test-Path $stage) { $roots += $stage }
   $exArgs = @(); foreach ($e in $Exclude) { $exArgs += @('--exclude', $e) }
-  Restic (@('-r', $OffsiteRepo, 'backup', $Root, '--host', $env:COMPUTERNAME, '--tag', 'gh-offsite') + $exArgs)
+  foreach ($r in $roots) {
+    if (-not (Test-Path $r)) { Write-Host "  SKIP (absent): $r"; continue }
+    Write-Host "== offsite backup $r =="
+    Restic (@('-r', $OffsiteRepo, 'backup', $r, '--host', $env:COMPUTERNAME, '--tag', 'offsite') + $exArgs)
+  }
   Restic (@('-r', $OffsiteRepo, 'forget', '--prune') + $keep)
 }
 

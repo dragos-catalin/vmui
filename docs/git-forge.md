@@ -18,11 +18,18 @@ remote on the forge, so **nothing depends on a single provider**.
  copy 1  dragos-pc  E:\gh\*            working copies            (NVMe SSD)
  copy 2  homepi     Forgejo bare repos /srv/data/forge           (microSD, other machine)
  copy 3  GitHub     all 98 repos        (offsite)                (cloud)
- copy 4  H:         restic snapshots   H:\restic\gh              (USB HDD, local)
-copy 5  USB stick  restic snapshots   F:\restic-gh: the 98 forge repos + E:\gh\codai
+ copy 4  GCS        restic snapshots   gs://vatra-offsite-backup/gh  (offsite, cloud)
+ copy 5  H:         restic snapshots   H:\restic\gh              (USB HDD, local)
+copy 6  USB stick  restic snapshots   F:\restic-gh: the 98 forge repos + E:\gh\codai
                                       (unplugged after each run) (offsite by separation)
- copy 6  R2/B2      restic snapshots   (offsite, independent)    (cloud) [optional]
 ```
+
+**Copy 4 (offsite) is live** (2026-12-13): a Google Cloud Storage bucket
+`vatra-offsite-backup` (project `dragos-devcloud`, `europe-central2`) holds a restic
+repository at `gs://vatra-offsite-backup/gh`. It carries the same crown-jewel set as the
+stick (`E:\gh\codai` + the forge git data), so a fire or a theft no longer takes both
+local copies at once. It authenticates with **Application Default Credentials**
+(`gcloud auth application-default login`) — no secret is stored in `forge.env`.
 
 **Why the stick does not hold all of `E:\gh`:** it was measured at **~385 GB** (2026-12-13,
 `.copilot-tmp-archive` alone is 128.8 GB, `.wt` 34.6 GB, `.scratch` 20.4 GB), which does not
@@ -33,16 +40,16 @@ re-cloned from the forge or GitHub.
 
 ## Components
 
-| Piece                             | Where                                              | What it does                                      |
-| --------------------------------- | -------------------------------------------------- | ------------------------------------------------- |
-| `pi/forge/compose.yaml`           | repo -> `/srv/homepi/forge/compose.yaml` on the Pi | Forgejo 17.0.3 container                          |
-| `scripts/forge-deploy.ps1`        | host                                               | deploy/update the container, create admin         |
-| `scripts/forge-init.ps1`          | host                                               | generate API token + register your SSH key (once) |
-| `scripts/forge-mirror.ps1`        | host                                               | push every repo to the forge (branches+tags+LFS)  |
-| `scripts/forge-mirror-task.ps1`   | host                                               | nightly wrapper: mirror + weekly jobs + alerts    |
-| `scripts/forge-install-tasks.ps1` | host                                               | register the `forge-maintenance` scheduled task   |
-| `scripts/forge-integrity.ps1`     | host                                               | `git fsck` over the forge + repo-count check      |
-| `scripts/forge-restic.ps1`        | host+Pi                                            | restic snapshots (Pi card, H:, offsite)           |
+| Piece                             | Where                                              | What it does                                                     |
+| --------------------------------- | -------------------------------------------------- | ---------------------------------------------------------------- |
+| `pi/forge/compose.yaml`           | repo -> `/srv/homepi/forge/compose.yaml` on the Pi | Forgejo 17.0.3 container                                         |
+| `scripts/forge-deploy.ps1`        | host                                               | deploy/update the container, create admin                        |
+| `scripts/forge-init.ps1`          | host                                               | generate API token + register your SSH key (once)                |
+| `scripts/forge-mirror.ps1`        | host                                               | push every repo to the forge (branches+tags+LFS)                 |
+| `scripts/forge-mirror-task.ps1`   | host                                               | nightly wrapper: mirror + weekly jobs + alerts                   |
+| `scripts/forge-install-tasks.ps1` | host                                               | register the `forge-maintenance` scheduled task                  |
+| `scripts/forge-integrity.ps1`     | host                                               | `git fsck` over the forge + repo-count check                     |
+| `scripts/forge-restic.ps1`        | host+Pi                                            | restic snapshots (Pi card, H:, offsite)                          |
 | `scripts/forge-weekly-stick.ps1`  | host                                               | the unplugged-stick weekly copy (forge git data + `E:\gh\codai`) |
 
 ## Access
@@ -116,26 +123,43 @@ URL is `FORGE_ALERT_NTFY` in `.private/forge.env`). On the LAN/Tailscale the top
 the only secret; add auth (`NTFY_AUTH_DEFAULT_ACCESS=deny-all` + a user) before exposing it
 on a public hostname.
 
-## Offsite setup (Cloudflare R2 or Backblaze B2)
+## Offsite setup
+
+### Google Cloud Storage (configured)
+
+One command, once the bucket exists (create it in a **billed** project — a project whose
+billing account is `closed` refuses bucket creation with HTTP 403):
+
+```powershell
+pwsh -NoProfile -File scripts/forge-offsite-setup.ps1 -Provider gcs `
+  -Bucket vatra-offsite-backup -CreateBucket     # -CreateBucket creates it via gcloud
+```
+
+It writes `RESTIC_REPOSITORY_OFFSITE=gs:<bucket>:/gh` into `.private/forge.env`, clears any
+AWS keys, and runs the first backup. `gs:` uses Application Default Credentials, so run
+`gcloud auth application-default login` once on the host if the backup fails on auth.
+Verify anytime with `scripts/forge-offsite-setup.ps1 -Check`.
+
+### Cloudflare R2 or Backblaze B2 (alternative)
+
+If you would rather not use GCS, the same script drives an S3-compatible bucket:
 
 1. Cloudflare dashboard → **R2** → _Create bucket_ (e.g. `vatra-backup`). Note the
    **S3 endpoint** (`https://<account_id>.r2.cloudflarestorage.com`).
 2. R2 → **Manage R2 API Tokens** → _Create API token_ → permissions **Object Read & Write**,
    scoped to that bucket. Copy the **Access Key ID** and **Secret Access Key** (shown once).
-3. Put them in `.private/forge.env`:
+3. Write the keys and run the first backup with one command:
 
+```powershell
+pwsh -NoProfile -File scripts/forge-offsite-setup.ps1 -Provider r2 `
+  -AccountId <account_id> -Bucket vatra-backup -AccessKey <id> -SecretKey <secret>
 ```
-RESTIC_REPOSITORY_OFFSITE=s3:https://<account_id>.r2.cloudflarestorage.com/vatra-backup
-AWS_ACCESS_KEY_ID=<access key id>
-AWS_SECRET_ACCESS_KEY=<secret>
-```
-
-4. Init + first run: `pwsh -NoProfile -File scripts/forge-restic.ps1 -Offsite`
-   (retention 7 daily / 4 weekly / 6 monthly / 1 yearly). It is also wired into the weekly
-   block, so it runs by itself after that.
 
 Backblaze B2 is identical with the S3-compatible endpoint
-`s3:https://s3.<region>.backblazeb2.com/<bucket>`.
+`-Provider b2 -Endpoint s3.<region>.backblazeb2.com`.
+
+Retention is 7 daily / 4 weekly / 6 monthly / 1 yearly, and the run is wired into the
+weekly block, so it repeats on its own after the first setup.
 
 ## Disaster recovery
 
