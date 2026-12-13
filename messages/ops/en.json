@@ -1,4 +1,34 @@
 {
+  "forge": {
+    "title": "Git forge",
+    "description": "The self-hosted Forgejo on this Pi mirrors every repository (Pi + GitHub + restic).",
+    "open": "Open Forgejo",
+    "up": "Up",
+    "down": "Down",
+    "unknown": "—",
+    "never": "Never",
+    "stats": {
+      "service": "Service",
+      "serviceHint": "Forgejo health endpoint",
+      "repos": "Repositories",
+      "reposHint": "Mirrored on the forge",
+      "disk": "Data disk",
+      "diskValue": "{free} GB free of {total} GB",
+      "diskHint": "microSD at /srv/data",
+      "lastMirror": "Last mirror",
+      "lastMirrorHint": "{pushed} pushed · {failed} failed · {s}s",
+      "lastMirrorHintNone": "No run recorded yet"
+    },
+    "lastError": {
+      "title": "Last mirror reported errors",
+      "description": "The nightly mirror task failed; details below."
+    },
+    "repos": {
+      "title": "Repositories",
+      "description": "Every repo under E:\\gh is pushed here as well as to GitHub.",
+      "body": "{count, plural, =0 {No repositories yet.} =1 {# repository mirrored.} other {# repositories mirrored.}}"
+    }
+  },
   "logViewer": {
     "lines": "{count, plural, =1 {# line} other {# lines}}",
     "matches": "{count, plural, =0 {no matches} =1 {# match} other {# matches}}",
