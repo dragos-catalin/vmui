@@ -33,7 +33,11 @@ param(
     # backup was really archiving every node_modules in E:\gh.
     'node_modules', '.next', '.turbo', '.venv', 'venv', 'dist', 'build', 'target', 'obj',
     '__pycache__', '.pytest_cache', '.pnpm-store', '.pnpm', 'coverage', 'test-results',
-    '.copilot-tmp', '.copilot-scratch', '.scratch', '.r5clone', '.git-backup'
+    '.copilot-tmp', '.copilot-scratch', '.scratch', '.r5clone', '.git-backup',
+    # Measured 2026-12-13 (see .copilot-tmp/git-recon/size-probe.log): these were the bulk of a
+    # 385 GB E:\gh. Scratch archives and leased worktree slots are re-creatable and had been
+    # pushing the backup past what the disk can hold.
+    '.copilot-tmp-archive', '.wt', '.sesclone', '.gradle', '.kotlin', '.cache'
   )
 )
 $ErrorActionPreference = 'Stop'
