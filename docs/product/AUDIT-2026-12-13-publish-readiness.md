@@ -90,12 +90,15 @@ not OS images.
 
 ### Android — PARTIAL (app ready, Play ops missing)
 
-- One listing, three form factors (phone + Wear standalone + TV leanback), `applicationId ro.vatra.app`.
+- One listing, three form factors (phone + Wear standalone + TV leanback), `applicationId ro.vatra.home`
+  (**renamed on 2026-12-13: `ro.vatra.app` was already taken on Google Play**; the Kotlin namespace and the
+  Apple bundle id remain `ro.vatra.app`).
 - `targetSdk 36` meets the 2026 floor. Versions env-driven with no release process.
 - Release key only from env; **no keystore / Play App Signing**; release builds unsigned without it.
 - No Android release CI; `scripts/android-release.ps1` is the legacy Tauri target.
-- Play Console artefacts: **none** (no listing, Data safety, content rating, graphics). Missing
-  declarations: background-location, full-screen-intent.
+- Play Console: the **app record was created 2026-12-13** (name "Vatra", app id `4972574016405698896`,
+  default language en-US, App / Free) after `ro.vatra.app` proved taken on Google Play → the Android
+  `applicationId` is now **`ro.vatra.home`**. Listing, Data safety, content rating and graphics still to fill.
 - **Blocker:** Play account + keystore/App Signing + 12-tester closed test (12×14 days) + privacy/deletion URLs.
 
 ### iOS — PARTIAL (app ready, ASC ops missing)

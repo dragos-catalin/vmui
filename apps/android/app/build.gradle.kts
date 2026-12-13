@@ -14,7 +14,8 @@ android {
     defaultConfig {
         // Shared with :wear (the Data Layer only connects apps with one id + signing key)
         // and :tv (another artefact of the same Play listing).
-        applicationId = "ro.vatra.app"
+        // Play package name (ro.vatra.app is taken on Google Play); namespace stays ro.vatra.app.
+        applicationId = "ro.vatra.home"
         minSdk = 29
         targetSdk = 36
         versionCode = System.getenv("VATRA_VERSION_CODE")?.toIntOrNull() ?: 1

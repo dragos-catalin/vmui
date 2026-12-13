@@ -10,7 +10,7 @@ android {
     compileSdk = 37
 
     defaultConfig {
-        applicationId = "ro.vatra.app"
+        applicationId = "ro.vatra.home"
         minSdk = 29
         targetSdk = 36
         versionCode = 2_000_000 + (System.getenv("VATRA_VERSION_CODE")?.toIntOrNull() ?: 1)

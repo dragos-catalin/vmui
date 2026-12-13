@@ -1,15 +1,15 @@
-# Google Play — Vatra (`ro.vatra.app`)
+# Google Play — Vatra (`ro.vatra.home`)
 
 `play.json` is the **source of truth** for the Google Play listing (copy, track config,
 Data safety answers, content-rating questionnaire). The app ships one listing for three form
 factors — **phone**, **Wear OS** and **Google TV** — all under the application id
-`ro.vatra.app` (`apps/android/app`, `apps/android/wear`, `apps/android/tv`).
+`ro.vatra.home` (`apps/android/app`, `apps/android/wear`, `apps/android/tv`).
 
 Facts it encodes, and where they come from:
 
 | Field                | Value                                                                          |
 | -------------------- | ------------------------------------------------------------------------------ |
-| packageName          | `ro.vatra.app` (`apps/android/app/build.gradle.kts` `applicationId`)            |
+| packageName          | `ro.vatra.home` (`apps/android/app/build.gradle.kts` `applicationId`)            |
 | defaultLanguage      | `en-US`                                                                        |
 | Listings             | `en-US`, `ro-RO` (app declares `en`, `ro` in `res/xml/locale_config.xml`)       |
 | Version code         | env `VATRA_VERSION_CODE` / versionName env `VATRA_VERSION` (build.gradle.kts)   |
@@ -36,7 +36,7 @@ Facts it encodes, and where they come from:
 # android/fastlane/Fastfile  (metadata read from a generated fastlane layout)
 lane :play_metadata do
   supply(
-    package_name: "ro.vatra.app",
+    package_name: "ro.vatra.home",
     json_key: "play-service-account.json",   # Play Developer API service-account JSON
     metadata_path: "metadata",               # generated from play.json (see below)
     track: "production",                     # direct-to-production
@@ -53,7 +53,7 @@ layout. Generate that tree from `play.json` (one small script), or paste the cop
 
 ```text
 1. exchange the service-account JSON for an OAuth token          (scope .../auth/androidpublisher)
-2. POST /androidpublisher/v3/applications/ro.vatra.app/edits            -> editId
+2. POST /androidpublisher/v3/applications/ro.vatra.home/edits            -> editId
 3. PUT  .../edits/{editId}/listings/en-US   { title, shortDescription, fullDescription }
    PUT  .../edits/{editId}/listings/ro-RO   { ... }
 4. PUT  .../edits/{editId}/tracks/production

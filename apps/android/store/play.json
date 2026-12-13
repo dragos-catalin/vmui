@@ -1,6 +1,6 @@
 {
-  "$comment": "Source of truth for the Google Play listing of ro.vatra.app (phone + Wear OS + Google TV: one listing, three form factors). Push it with the Play Developer API or fastlane supply — see README.md. Copy is derived from apps/desktop/store/partner-center.json (EN+RO); dataSafety/contentRating are stubs reconciled against apps/android/app/src/main/AndroidManifest.xml and docs/legal/PRIVACY-APPS.md. Reviewer/owner must confirm every `<...>` placeholder and every `needsOwnerConfirmation: true` before submitting.",
-  "packageName": "ro.vatra.app",
+  "$comment": "Source of truth for the Google Play listing of ro.vatra.home (phone + Wear OS + Google TV: one listing, three form factors). Push it with the Play Developer API or fastlane supply — see README.md. Copy is derived from apps/desktop/store/partner-center.json (EN+RO); dataSafety/contentRating are stubs reconciled against apps/android/app/src/main/AndroidManifest.xml and docs/legal/PRIVACY-APPS.md. Reviewer/owner must confirm every `<...>` placeholder and every `needsOwnerConfirmation: true` before submitting.",
+  "packageName": "ro.vatra.home",
   "defaultLanguage": "en-US",
   "appName": "Vatra",
   "contactDetails": {

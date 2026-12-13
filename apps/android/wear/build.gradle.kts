@@ -10,7 +10,7 @@ android {
 
     defaultConfig {
         // Same id as the phone: one Play listing, and the Data Layer only connects one id + signing key.
-        applicationId = "ro.vatra.app"
+        applicationId = "ro.vatra.home"
         minSdk = 30
         targetSdk = 36
         // Play rejects two artefacts of one app with the same versionCode.

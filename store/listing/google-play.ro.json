@@ -1,9 +1,9 @@
 {
-  "$comment": "Listare Google Play — aplicația Vatra (pachet ro.vatra.app; telefon + Wear OS standalone + Google TV leanback într-o singură listare). Limite: title <= 30, shortDescription <= 80, fullDescription <= 4000. dataSafety oglindește docs/legal/PRIVACY-APPS.md și permisiunile din apps/android/*/src/main/AndroidManifest.xml.",
+  "$comment": "Listare Google Play — aplicația Vatra (pachet ro.vatra.home; telefon + Wear OS standalone + Google TV leanback într-o singură listare). Limite: title <= 30, shortDescription <= 80, fullDescription <= 4000. dataSafety oglindește docs/legal/PRIVACY-APPS.md și permisiunile din apps/android/*/src/main/AndroidManifest.xml.",
   "meta": {
     "store": "Google Play",
     "surface": "android (telefon + Wear OS + Google TV)",
-    "package": "ro.vatra.app",
+    "package": "ro.vatra.home",
     "locale": "ro",
     "language": "Română",
     "generatedBy": "store/scripts/check-limits.mjs este poarta; textul este scris de mână din brand/BRAND.md + docs/legal/PRIVACY-APPS.md",

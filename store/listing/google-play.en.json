@@ -1,9 +1,9 @@
 {
-  "$comment": "Google Play listing — Vatra app (package ro.vatra.app; phone + Wear OS standalone + Google TV leanback in one listing). Limits: title <= 30, shortDescription <= 80, fullDescription <= 4000. dataSafety mirrors docs/legal/PRIVACY-APPS.md and the permissions declared in apps/android/*/src/main/AndroidManifest.xml.",
+  "$comment": "Google Play listing — Vatra app (package ro.vatra.home; phone + Wear OS standalone + Google TV leanback in one listing). Limits: title <= 30, shortDescription <= 80, fullDescription <= 4000. dataSafety mirrors docs/legal/PRIVACY-APPS.md and the permissions declared in apps/android/*/src/main/AndroidManifest.xml.",
   "meta": {
     "store": "Google Play",
     "surface": "android (phone + Wear OS + Google TV)",
-    "package": "ro.vatra.app",
+    "package": "ro.vatra.home",
     "locale": "en-US",
     "language": "English",
     "generatedBy": "store/scripts/check-limits.mjs is the gate; copy is hand-authored from brand/BRAND.md + docs/legal/PRIVACY-APPS.md",

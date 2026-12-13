@@ -1,7 +1,7 @@
 # Privacy policy — Vatra apps (Android, iOS, Windows)
 
 > **DRAFT — for lawyer review, not legal advice.** Placeholders in `[brackets]` must be filled by
-> the publisher before store launch. Version 0.1, 2026-11-07. Applies to `ro.vatra.app` (Android,
+> the publisher before store launch. Version 0.1, 2026-11-07. Applies to `ro.vatra.home` (Android,
 > Wear OS, Google TV), `ro.vatra.app` (iOS, watchOS) and `ro.vatra.desktop` (Windows).
 
 ---
