@@ -134,6 +134,8 @@
     "terminal": "Terminal",
     "builds": "Builds",
     "gitops": "GitOps",
+    "forge": "Git forge",
+    "forgeFiles": "Pi files",
     "k8s": "Kubernetes",
     "mesh": "Mesh",
     "ai": "AI agent",
