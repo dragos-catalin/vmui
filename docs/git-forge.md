@@ -228,6 +228,7 @@ pwsh -NoProfile -File scripts/forge-restic.ps1 -Status
   LFS server (`/data/git/lfs`). Verify with `git lfs ls-files` on a fresh clone.
 - The forge is **not** the CI engine yet (`actions ENABLED=false`); GitHub Actions stays
   the CI/deploy path. Enable Forgejo Actions later if you want to move off GitHub CI.
-- Offsite (R2/B2) needs a bucket + keys; add `RESTIC_REPOSITORY_OFFSITE`,
-  `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` to `.private/forge.env` and run
-  `scripts/forge-restic.ps1 -Offsite` (it is also wired into the weekly block).
+- Offsite is **active on GCS** (`gs:vatra-offsite-backup:/gh`, via ADC). To switch to
+  R2/B2 instead, run `scripts/forge-offsite-setup.ps1 -Provider r2|b2 …` (it writes
+  `RESTIC_REPOSITORY_OFFSITE` + `AWS_*` to `.private/forge.env`). Either way it is wired
+  into the weekly block; check it with `scripts/forge-offsite-setup.ps1 -Check`.
