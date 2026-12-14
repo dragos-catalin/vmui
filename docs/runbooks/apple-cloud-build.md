@@ -546,7 +546,10 @@ provided path`) and the job ended `failure` — with the error naming the STEP, 
   the `blank` verdict and the retry) printed all six verdicts and passed: `== screen (iphone en): in-app`
   at 18:32:16, `ipad en` 18:34:38, `watch en` 18:38:18, `iphone ro` 18:39:46, `ipad ro` 18:40:46,
   `watch ro` 18:41:49 — **no retry was needed**, and the six PNGs of its artifact carry the same 16×16
-  aHash and the same nearest distance as the files committed in `store/graphics/appstore/`. That is the
+  aHash and the same nearest distance as the files committed in `store/graphics/appstore/`. The RETRY path
+  itself has therefore never fired in a real run: it is covered by the suite in `screen.test.mjs` and by a
+  shell-level proof of `shot_screen` (`5/5`, including a stubbed judge), not by a live bad-first capture.
+  That is the
   strongest evidence available that the committed set and the pipeline agree.
 - **A queued macOS job can be cancelled before it ever starts.** Measured 2026-12-14: run `49356806024`
   (workflow_dispatch) sat in the macOS queue from 18:10 to 18:25 and ended `cancelled` with its job showing
