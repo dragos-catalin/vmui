@@ -54,16 +54,24 @@ log() { printf '== %s\n' "$*"; }
 logerr() { printf '== %s\n' "$*" >&2; }
 die() { printf '!! %s\n' "$*" >&2; exit 1; }
 
-# Is this PNG a capture of an onboarding screen rather than the app in use? Answered by the repo's own
-# recogniser (`scripts/store-shots/screen.mjs`), the same one the store-checks gate runs, so the capture
-# run and CI judge a shot the same way. If the module is missing (an old checkout) the answer is "no
-# idea", which must not fail a capture: it prints a NOTE and returns 1.
-screenshot_is_onboarding() {
-  local shot="$1" out
-  [ -f "$HERE/../../scripts/store-shots/screen.mjs" ] || { log "NOTE: scripts/store-shots/screen.mjs is absent — not checking $shot"; return 1; }
-  out="$(node "$HERE/../../scripts/store-shots/screen.mjs" "$shot" 2>&1 | tail -1)"
-  log "screen: $out"
-  case "$out" in *onboarding) return 0 ;; *) return 1 ;; esac
+# What does this PNG show? Answered by the repo's own recogniser (`scripts/store-shots/screen.mjs`), the
+# same one the store-checks gate runs, so the capture run and CI judge a shot the same way.
+#
+# Prints exactly one word: `onboarding`, `in-app`, or `unknown` — and `unknown` is a THIRD state, not a
+# synonym for "fine". It is what you get when the judge cannot run at all (no `node`, no module): a first
+# version folded that into "not onboarding" and a proof caught it, because with no `node` on PATH every
+# file — including a known onboarding screen — came back as in-app. Callers decide what to do with an
+# unknown, and with a seeded hub they must refuse the shot rather than ship something unjudged.
+shot_screen() {
+  local shot="$1" mod="$HERE/../../scripts/store-shots/screen.mjs" out
+  command -v node >/dev/null 2>&1 || { printf 'unknown\n'; return 0; }
+  [ -f "$mod" ] || { printf 'unknown\n'; return 0; }
+  out="$(node "$mod" "$shot" 2>&1 | tail -1)"
+  case "$out" in
+    *onboarding) printf 'onboarding\n' ;;
+    *in-app) printf 'in-app\n' ;;
+    *) printf 'unknown\n' ;;
+  esac
 }
 
 [ "$(uname -s)" = "Darwin" ] || die "this script needs macOS (xcrun simctl); see docs/runbooks/apple-cloud-build.md"
@@ -329,13 +337,17 @@ PY
     ipad)   [ "$size" = "2064x2752" ] || log "NOTE: iPad shots are $size, not the documented 2064x2752" ;;
   esac
 
-  # Same judge as the watch (see shoot_watch): with a seeded hub an onboarding screen means the seeding
-  # silently failed, and that must fail the run rather than upload a screenshot of the join screen.
-  # The references are the watch's onboarding screen, so this catches a phone/pad app that fell back to
-  # ITS join screen only when the two look alike; it is a cheap extra net, not the primary signal.
-  if [ -n "$token" ] && screenshot_is_onboarding "$shot"; then
-    rm -f "$shot"
-    die "the ${lang} ${tag} shot is an onboarding screen even though the device was paired — refusing to ship it"
+  # Same judge as the watch (see shoot_watch). The references are the WATCH onboarding screen, so this
+  # catches a phone/pad app that fell back to ITS join screen only when the two look alike; it is a cheap
+  # extra net, and with a seeded hub an `unknown` is refused too.
+  if [ -n "$token" ]; then
+    local verdict
+    verdict="$(shot_screen "$shot")"
+    log "screen ($tag $lang): $verdict"
+    case "$verdict" in
+      onboarding) rm -f "$shot"; die "the ${lang} ${tag} shot is an onboarding screen even though the device was paired — refusing to ship it" ;;
+      unknown) rm -f "$shot"; die "the screen judge could not run for the ${lang} ${tag} shot, so an unjudged capture must not ship" ;;
+    esac
   fi
 }
 
@@ -454,16 +466,19 @@ PY
   # a FALSE negative in run 49306568032 — the run printed "did NOT report a seeded hub" while every shot
   # was a correct demo home — so the log is no longer consulted.
   #
-  # With pairing ON, an onboarding screen is a FAILURE, not a skip: it is exactly the shot Apple's 2.3.3
-  # rejects, and shipping it would look like success. Without a token the screen is expected, so it is only
-  # reported.
-  if screenshot_is_onboarding "$shot"; then
-    if [ -n "$token" ]; then
-      rm -f "$shot"
-      die "the ${lang} watch shot is the onboarding screen even though the watch was paired — refusing to ship it (was: $shot)"
-    fi
-    log "NOTE: the ${lang} watch shot is the onboarding screen (pairing was off, so that is expected)"
-  fi
+  # With pairing ON, an onboarding screen (or an unjudgeable shot) is a FAILURE, not a skip: an onboarding
+  # shot is exactly what Apple's 2.3.3 rejects, and shipping it would look like success. Without a token
+  # the onboarding screen is expected, so it is only reported.
+  local verdict
+  verdict="$(shot_screen "$shot")"
+  log "screen (watch ${lang}): $verdict"
+  case "$verdict" in
+    onboarding)
+      if [ -n "$token" ]; then rm -f "$shot"; die "the ${lang} watch shot is the onboarding screen even though the watch was paired — refusing to ship it"; fi
+      log "NOTE: the ${lang} watch shot is the onboarding screen (pairing was off, so that is expected)" ;;
+    unknown)
+      if [ -n "$token" ]; then rm -f "$shot"; die "the screen judge could not run for the ${lang} watch shot, so an unjudged capture must not ship"; fi ;;
+  esac
 }
 
 # Pair each device that gets captured, before the loop, so every shot of it shows a home. One token per
