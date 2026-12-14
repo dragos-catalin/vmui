@@ -57,21 +57,56 @@ die() { printf '!! %s\n' "$*" >&2; exit 1; }
 # What does this PNG show? Answered by the repo's own recogniser (`scripts/store-shots/screen.mjs`), the
 # same one the store-checks gate runs, so the capture run and CI judge a shot the same way.
 #
-# Prints exactly one word: `onboarding`, `in-app`, or `unknown` — and `unknown` is a THIRD state, not a
-# synonym for "fine". It is what you get when the judge cannot run at all (no `node`, no module): a first
-# version folded that into "not onboarding" and a proof caught it, because with no `node` on PATH every
-# file — including a known onboarding screen — came back as in-app. Callers decide what to do with an
-# unknown, and with a seeded hub they must refuse the shot rather than ship something unjudged.
+# Prints exactly one word: `onboarding`, `blank`, `in-app`, or `unknown`. The verdict is the FOURTH
+# tab-separated field of the module's line, read with awk rather than by pattern-matching the tail: the
+# detail text mentions the onboarding REFERENCES even for an in-app shot (`nearest=watch-onboarding-en`),
+# so a suffix match would call every good capture onboarding.
+#
+# `unknown` is a real state, not a synonym for "fine": it is what you get when the judge cannot run at all
+# (no `node` on PATH, no module). A first version folded that into "not onboarding" and a proof caught it —
+# with no `node`, every file including a known onboarding screen came back as in-app.
 shot_screen() {
   local shot="$1" mod="$HERE/../../scripts/store-shots/screen.mjs" out
   command -v node >/dev/null 2>&1 || { printf 'unknown\n'; return 0; }
   [ -f "$mod" ] || { printf 'unknown\n'; return 0; }
-  out="$(node "$mod" "$shot" 2>&1 | tail -1)"
+  out="$(node "$mod" "$shot" 2>/dev/null | awk -F '\t' 'NR==1 { print $4 }')"
   case "$out" in
-    *onboarding) printf 'onboarding\n' ;;
-    *in-app) printf 'in-app\n' ;;
+    onboarding|blank|in-app) printf '%s\n' "$out" ;;
     *) printf 'unknown\n' ;;
   esac
+}
+
+# Launch the app on a device with the capture's language/region, and — when paired — the demo hub.
+# Relaunching with the language arguments is what makes the app render EN or RO.
+launch_app() {
+  local device="$1" lang="$2" token="${3:-}" region
+  # The region half of the locale must be upper case, and macOS ships bash 3.2, where ${lang^^} is a
+  # parse error ("bad substitution", line 177 of the first run that got this far): use tr.
+  region="$(printf '%s' "$lang" | tr '[:lower:]' '[:upper:]')"
+  xcrun simctl terminate "$device" "$BUNDLE_ID" >/dev/null 2>&1 || true
+  xcrun simctl launch "$device" "$BUNDLE_ID" \
+    $(if [ -n "$token" ]; then printf '%s' "-vatra-demo-hub $DEMO_HUB -vatra-demo-token $token"; fi) \
+    -AppleLanguages "($lang)" -AppleLocale "${lang}_${region}" >/dev/null
+}
+
+# The pixel size of a PNG, read from its IHDR.
+png_size() {
+  python3 - "$1" <<'PY'
+import struct,sys
+with open(sys.argv[1],'rb') as f: head = f.read(33)
+w,h = struct.unpack('>II', head[16:24])
+print(f'{w}x{h}')
+PY
+}
+
+# Launch the embedded watch app on its simulator, with the demo hub when one was seeded.
+launch_watch() {
+  local device="$1" lang="$2" token="${3:-}" region demo_args=""
+  region="$(printf '%s' "$lang" | tr '[:lower:]' '[:upper:]')"
+  if [ -n "$token" ]; then demo_args="-vatra-demo-hub $DEMO_HUB -vatra-demo-token $token"; fi
+  xcrun simctl terminate "$device" "$BUNDLE_ID_WATCH" >/dev/null 2>&1 || true
+  run_bounded 120 xcrun simctl launch "$device" "$BUNDLE_ID_WATCH" $demo_args \
+    -AppleLanguages "($lang)" -AppleLocale "${lang}_${region}" >/dev/null
 }
 
 [ "$(uname -s)" = "Darwin" ] || die "this script needs macOS (xcrun simctl); see docs/runbooks/apple-cloud-build.md"
@@ -308,27 +343,13 @@ shoot() {
   xcrun simctl install "$device" "$APP"
 
   log "capturing ${device} (${lang})"
-  # Relaunching with the language arguments is what makes the app render EN or RO.
-  xcrun simctl terminate "$device" "$BUNDLE_ID" >/dev/null 2>&1 || true
-  # The region half of the locale must be upper case, and macOS ships bash 3.2, where ${lang^^} is a
-  # parse error ("bad substitution", line 177 of the first run that got this far): use tr.
-  local region
-  region="$(printf '%s' "$lang" | tr '[:lower:]' '[:upper:]')"
-  xcrun simctl launch "$device" "$BUNDLE_ID" $(if [ -n "$token" ]; then printf '%s' "-vatra-demo-hub $DEMO_HUB -vatra-demo-token $token"; fi) \
-    -AppleLanguages "($lang)" -AppleLocale "${lang}_${region}" >/dev/null
-  # A seeded hub fetches the state over the network, so it needs longer than a local screen to render.
+  launch_app "$device" "$lang" "$token"
   sleep "$([ -n "$token" ] && echo 20 || echo "$wait_s")"
 
   local shot="$OUT/${tag}-${lang}.png"
   xcrun simctl io "$device" screenshot "$shot"
-  local size
-  size="$(python3 - "$shot" <<'PY'
-import struct,sys
-with open(sys.argv[1],'rb') as f: head = f.read(33)
-w,h = struct.unpack('>II', head[16:24])
-print(f'{w}x{h}')
-PY
-)"
+  local size verdict
+  size="$(png_size "$shot")"
   printf '   %s  %s\n' "$(basename "$shot")" "$size"
 
   # The whole point of capturing is a size the store accepts — say so, do not assume it.
@@ -337,16 +358,27 @@ PY
     ipad)   [ "$size" = "2064x2752" ] || log "NOTE: iPad shots are $size, not the documented 2064x2752" ;;
   esac
 
-  # Same judge as the watch (see shoot_watch). The references are the WATCH onboarding screen, so this
-  # catches a phone/pad app that fell back to ITS join screen only when the two look alike; it is a cheap
-  # extra net, and with a seeded hub an `unknown` is refused too.
+  # Same judge as the watch (see shoot_watch), and the same ONE retry: a shot taken before the app rendered
+  # is a flat rectangle (measured on the committed ipad-13-ro.png, 119 KB of white), and relaunching with a
+  # longer wait is what turns that into a real capture instead of a lost run.
   if [ -n "$token" ]; then
-    local verdict
     verdict="$(shot_screen "$shot")"
+    if [ "$verdict" != "in-app" ]; then
+      log "screen ($tag $lang): $verdict — the app may still have been rendering; relaunching with a longer wait, once"
+      rm -f "$shot"
+      launch_app "$device" "$lang" "$token"
+      sleep 45
+      xcrun simctl io "$device" screenshot "$shot"
+      size="$(png_size "$shot")"
+      printf '   %s  %s (retry)\n' "$(basename "$shot")" "$size"
+      verdict="$(shot_screen "$shot")"
+    fi
     log "screen ($tag $lang): $verdict"
     case "$verdict" in
+      in-app) : ;;
       onboarding) rm -f "$shot"; die "the ${lang} ${tag} shot is an onboarding screen even though the device was paired — refusing to ship it" ;;
       unknown) rm -f "$shot"; die "the screen judge could not run for the ${lang} ${tag} shot, so an unjudged capture must not ship" ;;
+      *) rm -f "$shot"; die "the ${lang} ${tag} shot is $verdict even after a relaunch — not a store screenshot" ;;
     esac
   fi
 }
@@ -415,8 +447,7 @@ boot_bounded() {
 }
 
 shoot_watch() {
-  local device="$1" lang="$2" wait_s="${3:-12}" token="${4:-$WATCH_TOKEN}" region watch_app size shot
-  local demo_args=""
+  local device="$1" lang="$2" wait_s="${3:-12}" token="${4:-$WATCH_TOKEN}" watch_app size shot
   [ -n "$device" ] || { log "NOTE: no watchOS simulator on this runtime — skipping the watch shot"; return 0; }
   watch_app="$(find "$APP/Watch" -maxdepth 1 -name 'VatraWatch.app' -type d 2>/dev/null | head -1)"
   [ -n "$watch_app" ] || { log "NOTE: Watch/VatraWatch.app is not in the bundle — skipping the watch shot"; return 0; }
@@ -434,26 +465,14 @@ shoot_watch() {
   run_bounded 180 xcrun simctl install "$device" "$watch_app" \
     || { log "NOTE: installing the watch app on $device failed or timed out — skipping the watch shot"; return 0; }
 
-  region="$(printf '%s' "$lang" | tr '[:lower:]' '[:upper:]')"
-  if [ -n "$token" ]; then
-    demo_args="-vatra-demo-hub $DEMO_HUB -vatra-demo-token $token"
-  fi
-  xcrun simctl terminate "$device" "$BUNDLE_ID_WATCH" >/dev/null 2>&1 || true
-  run_bounded 120 xcrun simctl launch "$device" "$BUNDLE_ID_WATCH" $demo_args -AppleLanguages "($lang)" -AppleLocale "${lang}_${region}" >/dev/null \
-    || { log "NOTE: the watch app did not launch on $device within 120 s — skipping the watch shot"; return 0; }
+  launch_watch "$device" "$lang" "$token"
   # A seeded hub fetches /api/v1/app/state over the network, so give it longer than a local screen.
   sleep "$([ -n "$token" ] && echo 20 || echo "$wait_s")"
 
   shot="$OUT/watch-${lang}.png"
   run_bounded 60 xcrun simctl io "$device" screenshot "$shot" \
     || { rm -f "$shot"; log "NOTE: the watch screenshot on $device timed out — skipping it"; return 0; }
-  size="$(python3 - "$shot" <<'PY'
-import struct,sys
-with open(sys.argv[1],'rb') as f: head = f.read(33)
-w,h = struct.unpack('>II', head[16:24])
-print(f'{w}x{h}')
-PY
-)"
+  size="$(png_size "$shot")"
   printf '   %s  %s\n' "$(basename "$shot")" "$size"
   case "$size" in
     416x496|396x484|422x514) : ;;
@@ -466,18 +485,31 @@ PY
   # a FALSE negative in run 49306568032 — the run printed "did NOT report a seeded hub" while every shot
   # was a correct demo home — so the log is no longer consulted.
   #
-  # With pairing ON, an onboarding screen (or an unjudgeable shot) is a FAILURE, not a skip: an onboarding
-  # shot is exactly what Apple's 2.3.3 rejects, and shipping it would look like success. Without a token
-  # the onboarding screen is expected, so it is only reported.
+  # With pairing ON, anything that is not `in-app` is a FAILURE, not a skip: an onboarding shot is exactly
+  # what Apple's 2.3.3 rejects, a blank one shows nothing at all, and an unjudgeable one must not ship
+  # either — all three would look like success. A flat capture is retried once after a relaunch, because a
+  # cold watch app is slow to draw. Without a token the onboarding screen is expected, so it is only
+  # reported.
   local verdict
   verdict="$(shot_screen "$shot")"
+  if [ -n "$token" ] && [ "$verdict" != "in-app" ]; then
+    log "screen (watch $lang): $verdict — relaunching with a longer wait, once"
+    rm -f "$shot"
+    launch_watch "$device" "$lang" "$token"
+    sleep 45
+    run_bounded 60 xcrun simctl io "$device" screenshot "$shot" || { rm -f "$shot"; log "NOTE: the retried watch screenshot timed out — skipping it"; return 0; }
+    size="$(png_size "$shot")"
+    printf '   %s  %s (retry)\n' "$(basename "$shot")" "$size"
+    verdict="$(shot_screen "$shot")"
+  fi
   log "screen (watch ${lang}): $verdict"
   case "$verdict" in
+    in-app) : ;;
     onboarding)
       if [ -n "$token" ]; then rm -f "$shot"; die "the ${lang} watch shot is the onboarding screen even though the watch was paired — refusing to ship it"; fi
       log "NOTE: the ${lang} watch shot is the onboarding screen (pairing was off, so that is expected)" ;;
-    unknown)
-      if [ -n "$token" ]; then rm -f "$shot"; die "the screen judge could not run for the ${lang} watch shot, so an unjudged capture must not ship"; fi ;;
+    *)
+      if [ -n "$token" ]; then rm -f "$shot"; die "the ${lang} watch shot is $verdict even after a relaunch — not a store screenshot"; fi ;;
   esac
 }
 

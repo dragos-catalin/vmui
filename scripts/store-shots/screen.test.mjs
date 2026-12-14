@@ -18,6 +18,9 @@ import {
   looksLikeOnboarding,
   readPng,
   REPO_ROOT,
+  uniformity,
+  verdict,
+  VERDICTS,
 } from "./screen.mjs";
 
 // Committed fixtures: a suite that reads its positive sample from `.copilot-tmp` (gitignored) fails on
@@ -27,6 +30,10 @@ import {
 const SAMPLE_EN = join(REPO_ROOT, "scripts", "store-shots", "fixtures", "watch-onboarding-en.png");
 const SAMPLE_RO = join(REPO_ROOT, "scripts", "store-shots", "fixtures", "watch-onboarding-ro.png");
 const IN_APP_PHONE = join(REPO_ROOT, "store", "graphics", "appstore", "iphone-6.9-en.png");
+// The REAL defect this class was added for: `ipad-13-ro.png` was committed as 119 KB of white with a
+// status bar, and every earlier check passed it — a size check sees a valid PNG, and the onboarding
+// comparison sees "not the onboarding screen". Kept as a fixture so it can never come back quietly.
+const BLANK_IPAD = join(REPO_ROOT, "scripts", "store-shots", "fixtures", "blank-ipad-ro.png");
 
 test("readPng decodes a real screenshot and reports its dimensions", () => {
   const png = readPng(SAMPLE_EN);
@@ -120,8 +127,48 @@ test("CLI --check exits 1 on an onboarding screen and 0 on the committed shots",
 
   const onb = runCli([join(root, "scripts", "store-shots", "fixtures", "watch-onboarding-en.png"), "--check"]);
   assert.equal(onb.status, 1, onb.stdout + onb.stderr);
-  assert.match(onb.stderr, /onboarding screen is not a store screenshot/);
+  assert.match(onb.stderr, /not a store screenshot — onboarding/);
 
-  const committed = runCli([join(root, "store", "graphics", "appstore"), "--check"]);
-  assert.equal(committed.status, 0, committed.stdout + committed.stderr);
+  // ONE known-good file, not the whole committed directory: that directory's state is what the
+  // store-checks gate judges, and a unit test asserting "the repo is clean right now" fails the moment a
+  // real defect is found — which is how this assertion first broke, on the blank ipad shot.
+  const good = runCli([join(root, "store", "graphics", "appstore", "iphone-6.9-en.png"), "--check"]);
+  assert.equal(good.status, 0, good.stdout + good.stderr);
+});
+
+// ---------------------------------------------------------------------------
+// `blank` — a capture taken before the app rendered. Added because the committed ipad-13-ro.png WAS one
+// and every check passed it: the size gate sees a valid 2064×2752 PNG, and the onboarding comparison
+// correctly says "not the onboarding screen". Apple's 2.3.3 wants the app in use, so this is its own class.
+// ---------------------------------------------------------------------------
+test("uniformity: a blank capture is one colour, a rendered screen is not", () => {
+  const blank = uniformity(readPng(BLANK_IPAD));
+  assert.ok(blank.uniformFraction >= 0.99, `blank shot should be one colour, got ${blank.uniformFraction}`);
+  assert.equal(blank.dominant, "255,255,255", "and it should be white");
+
+  const rendered = uniformity(readPng(IN_APP_PHONE));
+  assert.ok(rendered.uniformFraction < 0.9, `a rendered screen must not read as uniform, got ${rendered.uniformFraction}`);
+});
+
+test("verdict: blank, onboarding and in-app are three distinct answers", () => {
+  assert.equal(verdict(BLANK_IPAD).verdict, VERDICTS.blank);
+  assert.equal(verdict(SAMPLE_EN).verdict, VERDICTS.onboarding);
+  assert.equal(verdict(SAMPLE_RO).verdict, VERDICTS.onboarding);
+  for (const shot of ["iphone-6.9-en.png", "iphone-6.9-ro.png", "ipad-13-en.png"]) {
+    assert.equal(verdict(join(REPO_ROOT, "store", "graphics", "appstore", shot)).verdict, VERDICTS.inApp, shot);
+  }
+});
+
+test("the blank class is not a re-labelled onboarding class: each has its own reason", () => {
+  assert.match(verdict(BLANK_IPAD).detail, /^\d+,\d+,\d+ on \d+(\.\d+)?% of \d+ sampled pixels$/);
+  assert.match(verdict(SAMPLE_EN).detail, /^nearest=watch-onboarding-(en|ro) distance=\d+ <= \d+$/);
+  assert.match(verdict(IN_APP_PHONE).detail, /^nearest=watch-onboarding-(en|ro) distance=\d+$/);
+});
+
+test("CLI --check refuses a blank capture too", () => {
+  const here = dirname(fileURLToPath(import.meta.url));
+  const cli = resolve(here, "screen.mjs");
+  const r = spawnSync(process.execPath, [cli, BLANK_IPAD, "--check"], { encoding: "utf8" });
+  assert.equal(r.status, 1, r.stdout + r.stderr);
+  assert.match(r.stderr, /not a store screenshot — blank/);
 });

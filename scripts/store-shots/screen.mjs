@@ -251,6 +251,71 @@ export function looksLikeOnboarding(path, options = {}) {
   };
 }
 
+/**
+ * How uniform is this image? A capture taken before the app rendered is a flat rectangle — status bar and
+ * nothing else — and no size check or onboarding comparison can see that: measured 2026-12-14, the
+ * committed `ipad-13-ro.png` was 119 KB of white with a status bar, and every gate passed it, because a
+ * blank screen is simply "not the onboarding screen". Apple's 2.3.3 wants the app in use, so a blank
+ * capture is a defect of its own class.
+ *
+ * `uniformFraction` is the share of pixels equal to the image's most common colour, sampled on a grid so a
+ * 2064×2752 shot does not cost 5.7 M comparisons. A rendered screen is far below the threshold; a blank
+ * one is above it. The bar is deliberately generous (0.97): the goal is to catch "nothing rendered", not
+ * to judge design.
+ *
+ * @param {{width:number,height:number,rgba:Uint8ClampedArray}} png
+ * @param {{step?:number}} [options]
+ * @returns {{ uniformFraction: number, dominant: string, sampled: number }}
+ */
+export function uniformity(png, options = {}) {
+  const step = Math.max(1, options.step ?? 4);
+  const counts = new Map();
+  let sampled = 0;
+  for (let y = 0; y < png.height; y += step) {
+    for (let x = 0; x < png.width; x += step) {
+      const i = (y * png.width + x) * 4;
+      const key = `${png.rgba[i]},${png.rgba[i + 1]},${png.rgba[i + 2]}`;
+      counts.set(key, (counts.get(key) ?? 0) + 1);
+      sampled += 1;
+    }
+  }
+  let dominant = null;
+  let most = 0;
+  for (const [key, n] of counts) if (n > most) { most = n; dominant = key; }
+  return { uniformFraction: sampled ? most / sampled : 1, dominant, sampled };
+}
+
+/** One word per capture: what does it show? */
+export const VERDICTS = { onboarding: "onboarding", blank: "blank", inApp: "in-app" };
+
+/**
+ * The single judge both the CI gate and the capture run use: `onboarding` | `blank` | `in-app`.
+ * Order matters — a blank screen cannot be the onboarding screen, and both are worse than "in-app".
+ *
+ * @param {string} path
+ * @param {{ reference?: string, maxUniform?: number }} [options]
+ */
+export function verdict(path, options = {}) {
+  const png = readPng(path);
+  const { uniformFraction, dominant, sampled } = uniformity(png);
+  const maxUniform = options.maxUniform ?? 0.97;
+  if (uniformFraction >= maxUniform) {
+    return { verdict: VERDICTS.blank, detail: `${dominant} on ${(uniformFraction * 100).toFixed(1)}% of ${sampled} sampled pixels` };
+  }
+  const table = loadReferences(options.reference ?? DEFAULT_REFERENCE);
+  const side = options.side ?? table.side ?? 16;
+  const fp = fingerprint(png, side);
+  let best = null;
+  for (const ref of table.references) {
+    const d = distance(fp, ref.fingerprint);
+    if (!best || d < best.distance) best = { name: ref.name, distance: d };
+  }
+  if (best.distance <= table.threshold) {
+    return { verdict: VERDICTS.onboarding, detail: `nearest=${best.name} distance=${best.distance} <= ${table.threshold}` };
+  }
+  return { verdict: VERDICTS.inApp, detail: `nearest=${best.name} distance=${best.distance}` };
+}
+
 /** Enumerate the PNG files at a path (the file itself, or every *.png directly inside a directory). */
 export function listTargets(path) {
   const stat = statSync(path); // throws for a missing path — caller decides what that means
@@ -333,18 +398,19 @@ export function buildReferences(root = REPO_ROOT) {
 // CLI
 // ---------------------------------------------------------------------------
 
-const HELP = `store-shots · screen — recognise the watch onboarding ("Join a home") screen
+const HELP = `store-shots · screen — say what a store capture shows: in-app, onboarding, or blank
 
 usage:
   node scripts/store-shots/screen.mjs <png|dir>
-  node scripts/store-shots/screen.mjs <png|dir> --check   # exit 1 if any file is an onboarding screen
+  node scripts/store-shots/screen.mjs <png|dir> --check   # exit 1 on onboarding OR blank
   node scripts/store-shots/screen.mjs --write-references
 
-Prints one line per PNG: name, size, fingerprint, nearest onboarding reference, Hamming
-distance and the verdict (onboarding | in-app). Exit 0 for every readable file; non-zero
-only when a file cannot be read or decoded — unless --check is given, which is the CI form:
-the run then fails on an onboarding verdict too, so a capture that silently fell back to
-"Join a home" cannot pass as an in-app shot.`;
+Prints one line per PNG: name, size, fingerprint, nearest onboarding reference, Hamming distance and the
+verdict (in-app | onboarding | blank). \`blank\` is a capture taken before the app rendered — measured
+2026-12-14 on the committed ipad-13-ro.png, 119 KB of white with a status bar, which every size check and
+the onboarding comparison passed because "blank" is not "the onboarding screen". Exit 0 for every readable
+file, non-zero when one cannot be read or decoded; with --check (the CI form) an onboarding OR blank
+verdict fails too, so neither a fallback shot nor an unrendered one can ship as a store screenshot.`;
 
 function run(argv) {
   if (argv.includes("--help") || argv.includes("-h") || argv.length === 0) {
@@ -376,31 +442,24 @@ function run(argv) {
   }
   const table = loadReferences();
   let failed = 0;
-  let onboarding = 0;
+  let rejected = 0;
   for (const file of files) {
     try {
       const png = readPng(file);
       const fp = fingerprint(png, table.side ?? 16);
-      let best = null;
-      for (const ref of table.references) {
-        const d = distance(fp, ref.fingerprint);
-        if (!best || d < best.distance) best = { name: ref.name, distance: d };
-      }
-      const verdict = best.distance <= table.threshold ? "onboarding" : "in-app";
-      console.log(`${file}\t${png.width}x${png.height}\t${fp}\tnearest=${best.name}\tdistance=${best.distance}\t${verdict}`);
-      if (verdict === "onboarding") {
-        onboarding += 1;
-        if (strict) {
-          console.error(`${file}: an onboarding screen is not a store screenshot (nearest=${best.name} distance=${best.distance} <= ${table.threshold})`);
-        }
+      const v = verdict(file);
+      console.log(`${file}\t${png.width}x${png.height}\t${fp}\t${v.verdict}\t${v.detail}`);
+      if (v.verdict !== "in-app") {
+        rejected += 1;
+        if (strict) console.error(`${file}: not a store screenshot — ${v.verdict} (${v.detail})`);
       }
     } catch (err) {
       failed += 1;
       console.error(`${file}: ${err.message}`);
     }
   }
-  if (strict && onboarding > 0) {
-    console.error(`${onboarding} of ${files.length} file(s) are onboarding screens`);
+  if (strict && rejected > 0) {
+    console.error(`${rejected} of ${files.length} file(s) cannot ship as store screenshots`);
     return 1;
   }
   return failed > 0 ? 1 : 0;
