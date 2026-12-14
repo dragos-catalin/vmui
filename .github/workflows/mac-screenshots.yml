@@ -75,6 +75,12 @@ jobs:
         timeout-minutes: 70
         env:
           OUT: build/mac-screenshots
+          # Pair with the demo hub first, so the shots show a home and not the unpaired error banner
+          # (the script writes `<app data>/hub.json`, the only place the app reads its hub from). Same
+          # secrets the iOS capture uses. Missing secrets are fine — the shots then show the unpaired app.
+          VATRA_DEMO_HUB: https://vatra-demo-oouyuce4fq-lm.a.run.app
+          VATRA_DEMO_EMAIL: ${{ secrets.VATRA_DEMO_EMAIL }}
+          VATRA_DEMO_PASSWORD: ${{ secrets.VATRA_DEMO_PASSWORD }}
         run: bash scripts/store-shots/mac-capture.sh "$OUT"
 
       - name: Upload the screenshots

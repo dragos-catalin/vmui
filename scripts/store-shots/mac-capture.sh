@@ -152,6 +152,33 @@ SWIFT
 DATA="$HOME/Library/Application Support/ro.vatra.desktop"
 mkdir -p "$DATA"
 
+# Optional pairing, so the shots show a HOME instead of the unpaired error banner. The app reads its hub
+# ONLY from `<app data>/hub.json` (`{url, token: hex(raw), protected:false}` — `hub.rs`), never from the
+# environment, so the token is minted through the same API the app calls (`POST /api/devices/pair`, as
+# the iOS capture does) and written there. Silent when the demo credentials are absent: the shots then
+# show the unpaired app, which is still real UI, merely with connection errors.
+seed_hub() {
+  if [ -z "${VATRA_DEMO_HUB:-}" ] || [ -z "${VATRA_DEMO_EMAIL:-}" ] || [ -z "${VATRA_DEMO_PASSWORD:-}" ]; then
+    log "no VATRA_DEMO_* credentials: the shots will show the unpaired app"
+    return 0
+  fi
+  python3 -c 'import json,os;print(json.dumps({"name":"Vatra (screenshots)","platform":"macos","email":os.environ["VATRA_DEMO_EMAIL"],"password":os.environ["VATRA_DEMO_PASSWORD"]}))' > "$DATA/pair-body.json"
+  if ! resp="$(curl -fsS -H 'content-type: application/json' --data-binary "@$DATA/pair-body.json" "$VATRA_DEMO_HUB/api/devices/pair")"; then
+    rm -f "$DATA/pair-body.json"
+    log "pairing with the demo hub FAILED; the shots will show the unpaired app"
+    return 0
+  fi
+  rm -f "$DATA/pair-body.json"
+  tok="$(printf '%s' "$resp" | python3 -c 'import json,sys;print(json.load(sys.stdin).get("token",""))')"
+  if [ -z "$tok" ]; then
+    log "pairing returned no token; the shots will show the unpaired app"
+    return 0
+  fi
+  python3 -c 'import json,sys,pathlib;pathlib.Path(sys.argv[1]).write_text(json.dumps({"url":sys.argv[2],"token":sys.argv[3].encode().hex(),"protected":False}))' "$DATA/hub.json" "$VATRA_DEMO_HUB" "$tok"
+  log "paired with $VATRA_DEMO_HUB for the shots"
+}
+seed_hub
+
 for locale in "${LOCALES[@]}"; do
   file="$OUT/mac-${locale}.png"
   log "capturing $locale"
