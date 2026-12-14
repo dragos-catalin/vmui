@@ -65,7 +65,11 @@ jobs:
       - name: Install XcodeGen
         run: brew install xcodegen
 
+      # A wedged Simulator must not run the job to its ceiling with nothing to show: the step is bounded
+      # (the script bounds each of its own simulator calls too), and the upload below runs even when this
+      # step fails, so a partial capture still reaches the artefact and the log says where it stopped.
       - name: Capture screenshots
+        timeout-minutes: 35
         env:
           # Pair the simulator with the demo home first, so the shots show a home and not the pairing
           # screen (Apple 2.3.3). It goes through the app's OWN sign-in form (VatraUITests), not the
@@ -83,6 +87,7 @@ jobs:
         run: bash apps/ios/scripts/screenshots.sh capture
 
       - name: Upload the screenshots
+        if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: vatra-appstore-screenshots
