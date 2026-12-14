@@ -61,8 +61,8 @@ the publisher must fill before store launch.
 
 - [ui/AUDIT-2026-10-18.md](ui/AUDIT-2026-10-18.md) — UI, brand and performance audit.
 - Trackers are **generated views** of an append-only `*.ledger.jsonl`; never edit a CSV by hand. Record with `node scripts/track.mjs add|set|close|note` and the views regenerate:
-	- [VMUI.csv](VMUI.csv) / [VMUI.md](VMUI.md) — the master tracker, from `VMUI.ledger.jsonl`.
-	- [product/TRACKER.csv](product/TRACKER.csv), [devcloud/TRACKER.csv](devcloud/TRACKER.csv), [desktop/TRACKER.csv](desktop/TRACKER.csv), [ui/TRACKER.csv](ui/TRACKER.csv).
+  - [VMUI.csv](VMUI.csv) / [VMUI.md](VMUI.md) — the master tracker, from `VMUI.ledger.jsonl`.
+  - [product/TRACKER.csv](product/TRACKER.csv), [devcloud/TRACKER.csv](devcloud/TRACKER.csv), [desktop/TRACKER.csv](desktop/TRACKER.csv), [ui/TRACKER.csv](ui/TRACKER.csv).
 
 ## Convention
 
