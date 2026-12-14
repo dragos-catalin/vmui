@@ -80,6 +80,20 @@ const ASSET_RULES = {
       return null;
     },
   },
+  // Wear OS screenshots: exactly square (1:1), every side 384–3840, and — Play's own wording —
+  // "PNG or JPEG with no transparency". The watch hands out RGBA frames, so the alpha channel is
+  // the trap: flatten them onto the app background before uploading.
+  "wear-screenshot": {
+    label: "square 1:1, 384–3840, no transparency",
+    check(w, h, head) {
+      if (w !== h) return `not square (${w}×${h})`;
+      if (w < 384 || w > 3840) return `side out of 384–3840 (${w}×${h})`;
+      if (head && (head.colourType === 4 || head.colourType === 6)) {
+        return `has an alpha channel (colour type ${head.colourType}) — Play wants no transparency`;
+      }
+      return null;
+    },
+  },
   // Android TV screenshots: landscape 16:9, at least 1366×768.
   "tv-screenshot": {
     label: "landscape 16:9, ≥1366×768",
@@ -110,7 +124,7 @@ const FORM_FACTOR_ASSETS = {
   },
   wear: {
     platform: "Google Play · Wear OS",
-    groups: [{ kind: "screenshots", rule: "phone-wear", need: 1, glob: `${GRAPHICS_DIR}/wear-*.png` }],
+    groups: [{ kind: "screenshots", rule: "wear-screenshot", need: 1, glob: `${GRAPHICS_DIR}/wear-*.png` }],
   },
   tv: {
     platform: "Google Play · Android TV",
@@ -176,7 +190,8 @@ export function parseDeclaredPatterns(value) {
 function readPngHeader(buf) {
   if (!(buf.length >= 24)) return { ok: false, reason: "too short for a PNG header" };
   if (buf.toString("hex", 0, 8) !== "89504e470d0a1a0a") return { ok: false, reason: "not a PNG (bad signature)" };
-  return { ok: true, width: buf.readUInt32BE(16), height: buf.readUInt32BE(20) };
+  // byte 25 of the IHDR is the colour type: 0 grey, 2 RGB, 3 palette, 4 grey+alpha, 6 RGBA.
+  return { ok: true, width: buf.readUInt32BE(16), height: buf.readUInt32BE(20), colourType: buf[25] };
 }
 
 const defaultFs = {
@@ -220,10 +235,18 @@ function evaluateGroup(group, patterns, fs, root) {
       continue;
     }
     const md5 = createHash("md5").update(buf).digest("hex");
-    let reason = ASSET_RULES[group.rule].check(head.width, head.height);
+    let reason = ASSET_RULES[group.rule].check(head.width, head.height, head);
     if (!reason && md5Seen.has(md5)) reason = `duplicate of ${md5Seen.get(md5)}`;
     if (!reason) md5Seen.set(md5, rel);
-    files.push({ file: rel, ok: !reason, reason: reason ?? null, width: head.width, height: head.height, md5 });
+    files.push({
+      file: rel,
+      ok: !reason,
+      reason: reason ?? null,
+      width: head.width,
+      height: head.height,
+      colourType: head.colourType,
+      md5,
+    });
   }
 
   const found = files.length;
@@ -290,6 +313,16 @@ export function buildFormFactorAssets(raw, { root = REPO_ROOT, fs = defaultFs } 
   };
 }
 
+/**
+ * The exit code for `--assets-only`: 1 the moment ANY declared form factor has missing or invalid
+ * graphics, 0 when they are all usable. An absent report (no form-factors file) is not an error —
+ * there is simply nothing to gate. Pure, so the CI decision is unit-tested instead of trusted.
+ */
+export function assetsOnlyExit(assets) {
+  if (!assets?.present) return 0;
+  return assets.factors.some((f) => f.status !== "ok") ? 1 : 0;
+}
+
 // A desktop User-Agent: the Play page serves a redirect/consent wall to a bot-like UA.
 const DESKTOP_UA =
   "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
@@ -301,10 +334,11 @@ const DEFAULT_WATCH_TOTAL_MIN = 720; // 12 h bound so --watch never runs forever
 const HELP = `watch-vatra-submissions — check Vatra's store presence + legal URLs (no credentials)
 
 usage:
-  node scripts/ops/watch-vatra-submissions.mjs [--json] [--watch <min>] [--duration <min>] [--timeout <ms>]
+  node scripts/ops/watch-vatra-submissions.mjs [--json] [--assets-only] [--watch <min>] [--duration <min>] [--timeout <ms>]
 
 options:
   --json             emit a single JSON report instead of human-readable lines
+  --assets-only      check only the repo-side form-factor graphics (no network, deterministic)
   --watch <min>      re-probe every <min> minutes (0 = a single pass)
   --duration <min>   total bound for the watch loop (default ${DEFAULT_WATCH_TOTAL_MIN})
   --timeout <ms>     per-request timeout (default ${DEFAULT_TIMEOUT_MS})
@@ -323,6 +357,7 @@ function parseArgs(argv) {
   const o = {
     json: false,
     help: false,
+    assetsOnly: false,
     timeoutMs: DEFAULT_TIMEOUT_MS,
     watchMin: null,
     durationMin: null,
@@ -337,6 +372,9 @@ function parseArgs(argv) {
     switch (a) {
       case "--json":
         o.json = true;
+        break;
+      case "--assets-only":
+        o.assetsOnly = true;
         break;
       case "--help":
       case "-h":
@@ -635,6 +673,23 @@ async function main(argv) {
   }
 
   const emit = (report) => (opts.json ? printJson(report) : printText(report));
+
+  if (opts.assetsOnly) {
+    // Offline and deterministic: only the repo-side graphics check, no network at all.
+    const report = { formFactorAssets: readFormFactorAssets() };
+    if (opts.json) printJson(report);
+    else printFormFactorAssets(report);
+    const code = assetsOnlyExit(report.formFactorAssets);
+    if (!opts.json) {
+      const bad = report.formFactorAssets.factors.filter((f) => f.status !== "ok").length;
+      console.log(
+        code
+          ? `✗ ${bad} declared form factor(s) have missing or invalid assets`
+          : "✓ every declared form factor has its assets",
+      );
+    }
+    return code;
+  }
 
   if (opts.watchMin == null) {
     const report = await probeAll(opts.timeoutMs);

@@ -15,11 +15,17 @@
 // usage:
 //   node scripts/ci/check-legal-urls.mjs                 # scan the default store-visible set
 //   node scripts/ci/check-legal-urls.mjs --files a.json,b.json   # scan explicit files (also used by the test)
+//   node scripts/ci/check-legal-urls.mjs --allow-hosts vatra.dragoscatalin.ro   # tolerated second host
 //   VATRA_PUBLIC_URL=https://vatra.dragoscatalin.ro node scripts/ci/check-legal-urls.mjs
 //
 // exit: 0 = every store-visible URL uses the base host
 //       1 = at least one URL names a different host (findings printed as `path:line`)
 //       2 = bad input (the base could not be read)
+//
+// `--allow-hosts a,b` marks hosts as TOLERATED: their findings are still printed, but they do not
+// fail the gate. It exists for one real situation — the Microsoft/winget listings name the product
+// domain while the base is still the interim demo host, a drift the owner is closing by deploying
+// the domain. Without the flag the gate fails loudly, which is the correct default.
 import { readFileSync, statSync, readdirSync } from "node:fs";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { dirname, join, resolve, relative } from "node:path";
@@ -125,6 +131,19 @@ export function scanText(text, baseHost) {
   return findings;
 }
 
+/**
+ * Split findings into the ones that FAIL the gate and the ones TOLERATED by `--allow-hosts`.
+ * Pure, so the CI decision is unit-tested rather than trusted; hosts are compared case-insensitively.
+ * @returns {{ failing: Array, tolerated: Array }}
+ */
+export function splitFindings(findings, allowedHosts = []) {
+  const allowed = new Set(allowedHosts.map((h) => String(h).trim().toLowerCase()).filter(Boolean));
+  const failing = [];
+  const tolerated = [];
+  for (const f of findings) (allowed.has(String(f.host).toLowerCase()) ? tolerated : failing).push(f);
+  return { failing, tolerated };
+}
+
 /** Expand targets to a flat, repo-relative file list (directories are walked for json/yaml). */
 function expandTargets(repoRoot, targets) {
   const out = [];
@@ -173,6 +192,8 @@ function main(argv) {
   const repoRoot = process.env.VATRA_REPO_ROOT || resolve(dirname(fileURLToPath(import.meta.url)), "..", "..");
   const i = argv.indexOf("--files");
   const files = i !== -1 && argv[i + 1] ? argv[i + 1].split(",").map((s) => s.trim()).filter(Boolean) : undefined;
+  const h = argv.indexOf("--allow-hosts");
+  const allowedHosts = h !== -1 && argv[h + 1] ? argv[h + 1].split(",") : [];
 
   let res;
   try {
@@ -182,18 +203,26 @@ function main(argv) {
     return 2;
   }
 
+  const { failing, tolerated } = splitFindings(res.findings, allowedHosts);
   for (const f of res.findings) {
-    console.error(`✗ ${f.file}:${f.line}  ${f.key} = ${f.url}  (host ${f.host} ≠ base ${res.base.host})`);
+    const known = tolerated.includes(f);
+    console.error(
+      `${known ? "•" : "✗"} ${f.file}:${f.line}  ${f.key} = ${f.url}  (host ${f.host} ≠ base ${res.base.host}` +
+        `${known ? ", tolerated" : ""})`,
+    );
   }
   console.log(`allowed base: ${res.base.base}  (${res.base.source})`);
-  if (!res.ok) {
+  if (failing.length > 0) {
     console.error(
-      `✗ ${res.findings.length} legal/store URL(s) in ${res.files.length} file(s) name a host other than the base — ` +
+      `✗ ${failing.length} legal/store URL(s) in ${res.files.length} file(s) name a host other than the base — ` +
         `switch them together (scripts/ops/map-vatra-domain.ps1) or set the base`,
     );
     return 1;
   }
-  console.log(`✓ ${res.files.length} store-visible file(s) all use the base host ${res.base.host}`);
+  console.log(
+    `✓ ${res.files.length} store-visible file(s) all use the base host ${res.base.host}` +
+      (tolerated.length ? ` (${tolerated.length} tolerated finding(s) on ${allowedHosts.join(", ")})` : ""),
+  );
   return 0;
 }
 

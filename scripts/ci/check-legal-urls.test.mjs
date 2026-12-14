@@ -5,15 +5,17 @@
 // scripts/ci/ci-notify.test.mjs: this is CI/Node code, run through the node:test runner.
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { dirname } from "node:path";
 
-import { check, readAllowedBase, scanText, DEFAULT_TARGETS } from "./check-legal-urls.mjs";
+import { check, readAllowedBase, scanText, splitFindings, DEFAULT_TARGETS } from "./check-legal-urls.mjs";
 
 const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..");
+const CLI = resolve(dirname(fileURLToPath(import.meta.url)), "check-legal-urls.mjs");
 const DEMO_HOST = "vatra-demo-oouyuce4fq-lm.a.run.app";
 const PRODUCT_HOST = "vatra.dragoscatalin.ro";
 
@@ -110,4 +112,60 @@ test("check: the default target set is non-empty and resolves to real files", ()
   assert.ok(DEFAULT_TARGETS.length >= 8);
   const res = check({ repoRoot: REPO_ROOT, env: {} });
   assert.ok(res.files.length >= 8, `expected >=8 store-visible files, got ${res.files.length}`);
+});
+
+// `--allow-hosts` exists for one real situation: the Microsoft/winget listings name the product
+// domain while the base is still the interim demo host. Tolerated hosts must still be PRINTED, and
+// every unfunded host must still fail — so the split is a pure function with its own tests.
+test("splitFindings: tolerated hosts are separated, everything else keeps failing", () => {
+  const findings = [
+    { host: "vatra.dragoscatalin.ro", file: "a.json", line: 1 },
+    { host: "evil.example.com", file: "b.json", line: 2 },
+    { host: "VATRA.DRAGOSCATALIN.RO", file: "c.json", line: 3 },
+  ];
+  const { failing, tolerated } = splitFindings(findings, ["vatra.dragoscatalin.ro"]);
+  assert.equal(tolerated.length, 2); // case-insensitive
+  assert.deepEqual(
+    failing.map((f) => f.file),
+    ["b.json"],
+  );
+  assert.deepEqual(splitFindings(findings, []).failing.length, 3);
+  assert.deepEqual(splitFindings(findings, []).tolerated.length, 0);
+});
+
+test("cli: --allow-hosts tolerates the product host but not a stranger host", () => {
+  const dir = mkdtempSync(join(tmpdir(), "legal-urls-allow-"));
+  try {
+    writeFileSync(
+      join(dir, "store.json"),
+      // The scanner reads ONE url per line, so the fixture has to be pretty-printed: a single-line
+      // JSON would only ever surface its first URL and the test would prove nothing about the second.
+      JSON.stringify(
+        {
+          privacyPolicyUrl: "https://vatra.dragoscatalin.ro/privacy",
+          supportUrl: "https://evil.example.com/support",
+        },
+        null,
+        2,
+      ),
+    );
+    const run = (extra) =>
+      spawnSync(process.execPath, [CLI, "--files", "store.json", ...extra], {
+        cwd: dir,
+        env: { ...process.env, VATRA_REPO_ROOT: dir, VATRA_PUBLIC_URL: "https://vatra-demo-oouyuce4fq-lm.a.run.app" },
+        encoding: "utf8",
+      });
+
+    const strict = run([]);
+    assert.equal(strict.status, 1, "without the flag both findings fail");
+    assert.match(strict.stderr, /vatra\.dragoscatalin\.ro/);
+    assert.match(strict.stderr, /evil\.example\.com/);
+
+    const tolerant = run(["--allow-hosts", "vatra.dragoscatalin.ro"]);
+    assert.equal(tolerant.status, 1, "the stranger host must still fail");
+    assert.match(tolerant.stderr, /tolerated/);
+    assert.match(tolerant.stderr, /evil\.example\.com/);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 });

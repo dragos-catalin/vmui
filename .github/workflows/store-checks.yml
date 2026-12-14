@@ -89,73 +89,15 @@ jobs:
 
       - name: Legal / store URLs name the allowed base host (fail on NEW drift only)
         run: |
-          node --input-type=module <<'NODE_EOF'
-          import { readFileSync } from "node:fs";
-          import { join } from "node:path";
-          import { pathToFileURL } from "node:url";
-
-          const { check } = await import(pathToFileURL(join(process.cwd(), "scripts/ci/check-legal-urls.mjs")).href);
-          const res = check({ repoRoot: process.cwd() });
-
-          let prodHost = "";
-          try {
-            const cfg = readFileSync("src/lib/legal/config.ts", "utf8");
-            const m = cfg.match(/export\s+const\s+PRODUCT_DOMAIN\s*=\s*"([^"]+)"/);
-            if (m) prodHost = new URL(m[1]).host;
-          } catch {
-            /* base host alone is the allow-list */
-          }
-
-          const known = new Set([res.base.host, prodHost].filter(Boolean));
-          for (const f of res.findings) {
-            console.log(`  ${known.has(f.host) ? "known" : "NEW  "}  ${f.file}:${f.line}  ${f.key} = ${f.url}`);
-          }
-          console.log(`allowed base host:    ${res.base.host}  (${res.base.source})`);
-          console.log(`tracked product host: ${prodHost || "(none)"}`);
-
-          const fresh = res.findings.filter((f) => !known.has(f.host));
-          if (fresh.length) {
-            console.error(`::error::${fresh.length} NEW legal/store URL finding(s) name a host that is neither the base nor the tracked product domain`);
-            for (const f of fresh) console.error(`  ${f.file}:${f.line}  ${f.key} = ${f.url}  (host ${f.host})`);
-            process.exit(1);
-          }
-          console.log(`OK: ${res.findings.length} known finding(s) (the demo-hub vs product-domain switch is in flight), 0 new — see docs/runbooks/store-status-checks.md`);
-          NODE_EOF
+          # vatra.dragoscatalin.ro is TOLERATED: the Microsoft/winget listings already name the
+          # product domain while the base is still the interim demo host — a drift the owner is
+          # closing by publishing the domain. Tolerated findings are printed, never silent; any
+          # OTHER host fails. See docs/runbooks/store-status-checks.md.
+          node scripts/ci/check-legal-urls.mjs --allow-hosts vatra.dragoscatalin.ro
 
       - name: Form-factor assets a form factor DECLARES are present, sized and unique
         run: |
-          node --input-type=module <<'NODE_EOF'
-          import { readFileSync } from "node:fs";
-          import { join } from "node:path";
-          import { pathToFileURL } from "node:url";
-
-          const { readFormFactorAssets } = await import(pathToFileURL(join(process.cwd(), "scripts/ops/watch-vatra-submissions.mjs")).href);
-          const ffPath = "apps/android/store/form-factors.json";
-          const raw = JSON.parse(readFileSync(ffPath, "utf8"));
-          const declares = (v) => v && typeof v === "object" && !Array.isArray(v) && (v.screenshots != null || v.graphics != null);
-          const declaredIds = Object.entries(raw).filter(([, v]) => declares(v)).map(([k]) => k);
-
-          const assets = readFormFactorAssets(ffPath);
-          for (const f of assets.factors ?? []) console.log(`  ${f.line}`);
-
-          const byId = Object.fromEntries((assets.factors ?? []).map((f) => [f.id, f]));
-          const bad = [];
-          for (const id of declaredIds) {
-            const f = byId[id];
-            if (!f) {
-              bad.push(`${id}: form-factors.json declares assets but the check produced no result`);
-              continue;
-            }
-            if (f.status === "ok") continue;
-            const offenders = f.groups.flatMap((g) => g.files.filter((x) => !x.ok).map((x) => `${x.file}: ${x.reason}`));
-            const short = f.groups.filter((g) => g.found < g.need).map((g) => `${g.kind} needs ${g.need}, found ${g.found} (${g.patterns.join(", ")})`);
-            bad.push(`${id}: ${f.status} — ${[...offenders, ...short].join("; ")}`);
-          }
-
-          console.log(`declaring form factor(s): ${declaredIds.length ? declaredIds.join(", ") : "(none)"}`);
-          if (bad.length) {
-            for (const b of bad) console.error(`::error::declared form-factor asset unusable — ${b}`);
-            process.exit(1);
-          }
-          console.log("OK: every declaring form factor has usable, correctly-sized, unique graphics (convention-glob factors such as phone/wear stay informational — see docs/runbooks/store-status-checks.md)");
-          NODE_EOF
+          # Offline, deterministic, no network: the repo-side graphics check alone. Exits 1 when a
+          # form factor declares screenshots/banner and the files are missing, mis-sized, duplicate
+          # or (Wear) carry an alpha channel Play refuses.
+          node scripts/ops/watch-vatra-submissions.mjs --assets-only

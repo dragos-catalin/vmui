@@ -11,6 +11,7 @@ import assert from "node:assert/strict";
 import {
   buildFormFactors,
   buildFormFactorAssets,
+    assetsOnlyExit,
   buildReport,
   computeExit,
   parseDeclaredPatterns,
@@ -141,14 +142,17 @@ test("JSON shape: the report carries a formFactors key", () => {
 // ---------------------------------------------------------------------------------------------
 
 /** A minimal PNG-shaped buffer: signature + IHDR carrying (w, h); `tag` varies the MD5. */
-function mkPng(w, h, tag = 0) {
-  const buf = Buffer.alloc(25);
+function mkPng(w, h, tag = 0, colourType = 2) {
+  // 26 bytes: the IHDR fields the checker reads end at byte 25 (the colour type). A shorter buffer
+  // silently drops that write — Buffer writes past the end are a no-op, not an error.
+  const buf = Buffer.alloc(26);
   Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]).copy(buf, 0);
   buf.writeUInt32BE(13, 8); // IHDR length
   buf.write("IHDR", 12, "ascii");
   buf.writeUInt32BE(w, 16);
   buf.writeUInt32BE(h, 20);
   buf[24] = tag;
+  buf[25] = colourType; // 2 = RGB, 6 = RGBA
   return buf;
 }
 
@@ -223,10 +227,11 @@ test("assets (wrong dimension): a below-minimum TV screenshot is the exact findi
   assert.equal(tv.groups.find((g) => g.kind === "screenshots").files[0].reason, "below 1366×768 (1024×768)");
 
   // A Wear shot that is neither square nor 16:9 fails the phone/Wear rule.
+  // A Wear shot is held to Play's Wear rule: exactly square, 384–3840, no transparency.
   const wear = RUN({ wear: {} }, { "store/graphics/wear-1-pair.png": mkPng(480, 500, 1) });
   assert.equal(
     factor(wear, "wear").groups[0].files[0].reason,
-    "not square or 16:9 (480×500)",
+    "not square (480×500)",
   );
 });
 
@@ -313,4 +318,37 @@ test("integration: finds the REAL graphics present in this repo (MEASURED 2026-1
   assert.equal(factor(r, "tv").line, "tv: 5/5 screenshots + 2/2 banner OK");
   assert.equal(factor(r, "wear").status, "ok");
   assert.equal(factor(r, "wear").line, "wear: 6/6 screenshots OK");
+});
+
+// Wear OS screenshots: Play's own wording is "PNG or JPEG with no transparency". The watch hands
+// out RGBA frames, so an alpha channel is the trap this rule exists to catch.
+test("assets (wear): an RGBA square screenshot is INVALID — Play refuses transparency", () => {
+  const files = { "store/graphics/wear-1.png": mkPng(480, 480, 1, 6) };
+  const r = RUN({ wear: { screenshots: "store/graphics/wear-*.png" } }, files);
+  const f = factor(r, "wear");
+  assert.equal(f.status, "invalid");
+  assert.match(f.line, /wear: 0\/1 screenshots invalid/);
+  assert.match(f.groups[0].files[0].reason, /alpha channel \(colour type 6\)/);
+});
+
+test("assets (wear): the same frame flattened to RGB is OK", () => {
+  const files = { "store/graphics/wear-1.png": mkPng(480, 480, 1, 2) };
+  const r = RUN({ wear: { screenshots: "store/graphics/wear-*.png" } }, files);
+  const f = factor(r, "wear");
+  assert.equal(f.status, "ok");
+  assert.equal(f.groups[0].files[0].colourType, 2);
+});
+
+test("assets (wear): a non-square frame is invalid even when it is opaque", () => {
+  const files = { "store/graphics/wear-1.png": mkPng(480, 300, 1, 2) };
+  const r = RUN({ wear: { screenshots: "store/graphics/wear-*.png" } }, files);
+  assert.match(factor(r, "wear").groups[0].files[0].reason, /not square \(480×300\)/);
+});
+
+// The `--assets-only` decision (the mode CI runs): pure, so it is asserted instead of trusted.
+test("assetsOnlyExit: 0 when every declared factor is usable, 1 on any gap, 0 without a report", () => {
+  assert.equal(assetsOnlyExit({ present: false }), 0);
+  assert.equal(assetsOnlyExit({ present: true, factors: [{ status: "ok" }, { status: "ok" }] }), 0);
+  assert.equal(assetsOnlyExit({ present: true, factors: [{ status: "ok" }, { status: "missing" }] }), 1);
+  assert.equal(assetsOnlyExit({ present: true, factors: [{ status: "invalid" }] }), 1);
 });

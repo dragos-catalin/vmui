@@ -32,10 +32,10 @@ store/legal file (`store/listing/**`, `store/graphics/**`, `apps/android/store/*
 `apps/desktop/store/**`, `src/lib/legal/config.ts`, or either script), plus `workflow_dispatch`. Pure
 Node, ~2 s, no network, no secret — so path filters keep it off unrelated PRs.
 
-| Gate                | What it asserts                                                                                                  | Fails when                                                                     |
-| ------------------- | ---------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------ |
-| **Legal / store URLs** | every store/legal URL names the ONE allowed base host (`scripts/ci/check-legal-urls.mjs`)                          | a finding names a host that is **neither** the allowed base **nor** the tracked product domain |
-| **Form-factor assets** | the graphics each form factor's listing **declares** (`screenshots`/`graphics` in `form-factors.json`) exist, are the right size and are unique | a **declaring** factor has a missing, mis-sized or duplicate file               |
+| Gate                   | What it asserts                                                                                                                                 | Fails when                                                                                     |
+| ---------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
+| **Legal / store URLs** | every store/legal URL names the ONE allowed base host (`scripts/ci/check-legal-urls.mjs`)                                                       | a finding names a host that is **neither** the allowed base **nor** the tracked product domain |
+| **Form-factor assets** | the graphics each form factor's listing **declares** (`screenshots`/`graphics` in `form-factors.json`) exist, are the right size and are unique | a **declaring** factor has a missing, mis-sized or duplicate file                              |
 
 Both gates first run the scripts' own unit tests (`node --test …`), so a broken check is caught before it gates.
 
@@ -81,11 +81,23 @@ step from [`.github/workflows/store-checks.yml`](../../.github/workflows/store-c
 
 ### Known follow-up (one line in each script)
 
-Both gates are inlined in the workflow as `node --input-type=module` heredocs because
-`scripts/ci/check-legal-urls.mjs` and `scripts/ops/watch-vatra-submissions.mjs` are owned by other
-agents and cannot take a new flag right now. The clean version is a single flag in each —
-`check-legal-urls.mjs` a `--allow-hosts <a,b>` (or a baseline file), `watch-vatra-submissions.mjs` a
-`--require-assets` — after which each workflow step becomes one `node scripts/...` call.
+### The flags the workflow uses (2026-12-14)
+
+Each CI step is ONE call to the real script — the earlier heredoc reimplementations are gone:
+
+```
+node scripts/ci/check-legal-urls.mjs --allow-hosts vatra.dragoscatalin.ro
+node scripts/ops/watch-vatra-submissions.mjs --assets-only
+```
+
+- `--allow-hosts <a,b>` marks a host **tolerated**: its findings are still printed (a bullet, not a
+  cross) but they do not fail. It exists for one real drift — the Microsoft/winget listings name the
+  product domain while the base is still the interim demo host, which the owner closes by publishing
+  the domain. Any OTHER host still fails, and without the flag the toleration is off entirely.
+- `--assets-only` runs the graphics check alone: no network, deterministic, exit 1 the moment a form
+  factor that **declares** `screenshots`/`graphics` has a missing, mis-sized, duplicate or
+  (Wear) alpha-carrying file. Both flags are unit-tested, including the tolerance split and the exit
+  decision, so the CI behaviour is asserted rather than trusted.
 
 ## What it can see (public, no login)
 
@@ -169,6 +181,7 @@ Play's rule for that slot, plus MD5 uniqueness within a group:
 node scripts/ops/watch-vatra-submissions.mjs        # the block prints after "Form factors"
 pnpm store:status                                    # same thing
 node scripts/ops/watch-vatra-submissions.mjs --json  # the same data as the formFactorAssets key
+node scripts/ops/watch-vatra-submissions.mjs --assets-only   # ONLY that check: no network, exit 1 on any gap
 ```
 
 The block prints one line per factor, `<id>: <ok>/<max(found, need)> <kind> [ + … ] <verdict>`, and
