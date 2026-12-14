@@ -104,14 +104,6 @@ jobs:
           # or (Wear) carry an alpha channel Play refuses.
           node scripts/ops/watch-vatra-submissions.mjs --assets-only
 
-      - name: Committed App Store screenshots are at sizes the App Store accepts
-        run: |
-          # store/graphics/appstore/*.png are the files an operator uploads verbatim, and Apple
-          # refuses a wrong size silently. The set comes from apple-screenshots.yml on a hosted macOS
-          # runner (apps/ios/scripts/screenshots.sh); this step re-reads what is committed so a stray
-          # or re-shot file cannot ship at a size the store rejects.
-          node scripts/store-shots/check-committed.mjs
-
       - name: security.txt is valid and not about to lapse (RFC 9116)
         run: |
           # A5 in docs/legal/LAWYER-CHECKLIST.md used to be "the owner keeps a calendar reminder".
@@ -120,3 +112,14 @@ jobs:
           # already-passed Expires, one more than a year away, or one inside the 60-day window all
           # fail here. `--warn-days` moves that window.
           node scripts/ci/check-security-txt.mjs
+
+      # LAST on purpose: GitHub skips every later step in a job after the first failure, so a gate that
+      # can be red for a known reason (a shot the capture run has not produced yet) must not sit in
+      # front of independent gates. A red here masks nothing.
+      - name: Committed App Store screenshots are at sizes the App Store accepts
+        run: |
+          # store/graphics/appstore/*.png are the files an operator uploads verbatim, and Apple
+          # refuses a wrong size silently. The set comes from apple-screenshots.yml on a hosted macOS
+          # runner (apps/ios/scripts/screenshots.sh); this step re-reads what is committed so a stray
+          # or re-shot file cannot ship at a size the store rejects.
+          node scripts/store-shots/check-committed.mjs
