@@ -98,3 +98,12 @@ uploaded to reach five screenshots are:
 Everything shown is the demo hub's simulated house (rooms, device names, the water ring, "Signed in as
 App Review") — no real household data. The "Join a home" screen is intentionally NOT included: its
 Wi-Fi discovery lists the real LAN hub (`Vatra on homepi`), which must not go to the store.
+
+## Normalised to Play's 9:16
+
+The device frames come out at 1440x3120 (9:19.5), which Play refuses for phone screenshots — its rule
+is 16:9 or 9:16, each side 320-3840 px. Every file here is therefore scaled to width 1080 and
+centre-cropped to **1080x1920 (9:16)**, the same recipe that produced the three screenshots already
+live (`normalise-phone.ps1`; it writes through a temp file so a failure cannot leave a half-written
+PNG). The asset check in `store:status` verifies this — `phone: 5/5 screenshots OK` — and it is what
+caught the un-normalised first attempt.
