@@ -9,16 +9,38 @@ name: Apple screenshots
 #
 # Manual before a submission. It also runs when the iOS UI changes, so a reviewer sees the screens
 # that change produced.
+#
+# Every path here is one this workflow can actually break on. `Shared/`, `VatraWidgets/` and
+# `VatraWatchWidgets/` are in the list because a defect lived in exactly one of them
+# (`Shared/Theme.swift` did not compile) while the three-turn list of "the UI" did not name it.
+# Commits land on `main` directly in this repo, so `push` is the trigger that sees them.
 on:
   workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "apps/ios/Vatra/**"
+      - "apps/ios/VatraCore/**"
+      - "apps/ios/Shared/**"
+      - "apps/ios/VatraWidgets/**"
+      - "apps/ios/VatraNotificationService/**"
+      - "apps/ios/VatraWatch/**"
+      - "apps/ios/VatraWatchWidgets/**"
+      - "apps/ios/project.yml"
+      - "apps/ios/scripts/screenshots.sh"
+      - ".github/workflows/apple-screenshots.yml"
   pull_request:
     paths:
-      - 'apps/ios/Vatra/**'
-      - 'apps/ios/VatraCore/**'
-      - 'apps/ios/VatraWatch/**'
-      - 'apps/ios/project.yml'
-      - 'apps/ios/scripts/screenshots.sh'
-      - '.github/workflows/apple-screenshots.yml'
+      - "apps/ios/Vatra/**"
+      - "apps/ios/VatraCore/**"
+      - "apps/ios/Shared/**"
+      - "apps/ios/VatraWidgets/**"
+      - "apps/ios/VatraNotificationService/**"
+      - "apps/ios/VatraWatch/**"
+      - "apps/ios/VatraWatchWidgets/**"
+      - "apps/ios/project.yml"
+      - "apps/ios/scripts/screenshots.sh"
+      - ".github/workflows/apple-screenshots.yml"
 
 permissions:
   contents: read
