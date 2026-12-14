@@ -264,6 +264,28 @@ PY
 # bootstatus -b` has no timeout of its own: an unbounded wait parks the job until the 6 h limit.
 # macOS ships no `timeout`, so the bound is a watchdog on the backgrounded bootstatus. A watch that
 # does not come up costs the watch shot, never the whole run.
+# Run a command with a hard bound, reporting 124 when the bound expires (the `timeout` convention).
+# `simctl install|launch|io` wait on a device that can wedge, and each of those would otherwise park
+# the run: a stuck simulator costs the watch shot, never the job.
+run_bounded() {
+  local seconds="$1"; shift
+  local pid waited=0 rc
+  "$@" &
+  pid=$!
+  while kill -0 "$pid" 2>/dev/null; do
+    if [ "$waited" -ge "$seconds" ]; then
+      kill "$pid" 2>/dev/null || true
+      wait "$pid" 2>/dev/null || true
+      return 124
+    fi
+    sleep 2
+    waited=$((waited + 2))
+  done
+  wait "$pid"
+  rc=$?
+  return "$rc"
+}
+
 boot_bounded() {
   local device="$1" seconds="${2:-300}" waited=0 pid
   xcrun simctl boot "$device" 2>/dev/null || true
@@ -291,15 +313,18 @@ shoot_watch() {
   boot_bounded "$device" 300 \
     || { log "NOTE: $device did not finish booting in 300 s — skipping the watch shot for ${lang}"; return 0; }
   log "installing $watch_app on the watch"
-  xcrun simctl install "$device" "$watch_app"
+  run_bounded 180 xcrun simctl install "$device" "$watch_app" \
+    || { log "NOTE: installing the watch app on $device failed or timed out — skipping the watch shot"; return 0; }
 
   region="$(printf '%s' "$lang" | tr '[:lower:]' '[:upper:]')"
   xcrun simctl terminate "$device" "$BUNDLE_ID_WATCH" >/dev/null 2>&1 || true
-  xcrun simctl launch "$device" "$BUNDLE_ID_WATCH" -AppleLanguages "($lang)" -AppleLocale "${lang}_${region}" >/dev/null
+  run_bounded 120 xcrun simctl launch "$device" "$BUNDLE_ID_WATCH" -AppleLanguages "($lang)" -AppleLocale "${lang}_${region}" >/dev/null \
+    || { log "NOTE: the watch app did not launch on $device within 120 s — skipping the watch shot"; return 0; }
   sleep "$wait_s"
 
   shot="$OUT/watch-${lang}.png"
-  xcrun simctl io "$device" screenshot "$shot"
+  run_bounded 60 xcrun simctl io "$device" screenshot "$shot" \
+    || { rm -f "$shot"; log "NOTE: the watch screenshot on $device timed out — skipping it"; return 0; }
   size="$(python3 - "$shot" <<'PY'
 import struct,sys
 with open(sys.argv[1],'rb') as f: head = f.read(33)
