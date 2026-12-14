@@ -457,7 +457,7 @@ web-console step, because there is no API (or it is IARC/legal-gated):
 | **Age rating** (IARC questionnaire)    | The IARC questionnaire is answered in the console and produces the age rating; the API only exposes the resulting `appStoreAgeRating`.                                                                                                                             |
 | **App Privacy answers**                | The privacy questionnaire (data-collection declarations) is console-only.                                                                                                                                                                                          |
 | **Pricing** and **Availability**       | Territory pricing / availability are set in the console (no push here).                                                                                                                                                                                            |
-| **Screenshots** (uploading them)       | The **files** exist (iPhone / iPad / Watch are captured in CI, §4) **and a script uploads them** — `node scripts/ops/appstore-shots.mjs --upload --apply` (§9.5) — so it is no longer a console drag-and-drop. **Mac** shots still need a macOS target plus a Mac. |
+| **Screenshots** (uploading them)       | The **files** exist (iPhone / iPad / Watch are captured in CI, §4) **and a script uploads them** — `node scripts/ops/appstore-shots.mjs --upload --apply` (§9.5) — so it is no longer a console drag-and-drop. **Mac** shots still need an Apple-silicon host and a capture script for the Tauri window (see the blocker below). |
 | **App icon** (1024 × 1024)             | Console upload; the source is `store/graphics/apple-icon-1024.png` (§9.5).                                                                                                                                                                                         |
 | **"What's New"** per version           | Build/version-specific; not part of the listing JSONs.                                                                                                                                                                                                             |
 | **Encryption / export-compliance**     | Answered per build (`ITSAppUsesNonExemptEncryption = NO`), confirmed in the console (§6).                                                                                                                                                                          |
@@ -516,14 +516,17 @@ by the same code) and prints a verdict per file; its test proves the check is no
 negative control that a one-line mutation breaks. The watch shot in particular must show the paired home,
 and the capture run prints a line saying whether the watch app reported its seeded hub.
 
-**Remaining blocker (VERIFIED 2026-12-14).** Only the **Mac** class is missing: those shots need a Mac
-App Store record plus a Mac — **and, verified again on 2026-12-14, the app has no macOS target at all**:
-`apps/ios/project.yml` declares `platform: iOS` and `platform: watchOS` only (the Mac App Store listing
-JSONs exist, the bundle does not). This host is Windows, and the one available mac (`vmui-mac`) has **no
-Metal** (§7). **What would unblock it:** (1) a `platform: macOS` target that builds the app for the Mac,
-and (2) an Apple-silicon build host (a GitHub `macos-26` runner or a Scaleway Mac mini). Until both
-exist there is nothing to capture, so no Mac job is wired up — a job that can never run would only look
-like coverage.
+**Remaining blocker (VERIFIED 2026-12-14, corrected).** Only the **Mac** class is missing: those shots
+need a Mac App Store record plus a Mac to run on. The Mac app is **not** this iOS project: the macOS
+record is `ro.vatra.desktop` and that bundle is the **Tauri desktop app** (`apps/desktop`;
+`tauri.conf.json:6` sets the identifier), which is also why `apps/ios/project.yml` correctly declares
+`platform: iOS` and `platform: watchOS` only. An earlier revision of this runbook called the missing iOS
+`platform: macOS` target a blocker — that was WRONG and would have produced a second Mac app nobody asked
+for; the Tauri window is the thing to photograph (same shape as `apple-cloud-build.md` §4 and the
+`vitals` `macos-screenshots.yml`). **What unblocks it:** (1) an Apple-silicon host to RUN it on (a GitHub
+`macos-26` runner or a Scaleway Mac mini — this host is Windows and the one available mac, `vmui-mac`,
+has **no Metal**, §7) and (2) a capture script for the Tauri window. Until a host exists there is nothing
+to capture, so no Mac job is wired up — a job that can never run would only look like coverage.
 
 ---
 
