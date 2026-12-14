@@ -491,6 +491,15 @@ provided path`) and the job ended `failure` — with the error naming the STEP, 
   (`the pairing test … did not finish within 900 s`). The ceilings moved with the measurement: job
   60 → **90** min, capture step 45 → **75** min, and the watch log check runs once at 30 s instead of
   twice at 60 s.
+- **A capture can be BLANK, and neither the size check nor the onboarding comparison sees it.** Measured
+  2026-12-14: the committed `ipad-13-ro.png` was 119 KB of white with a status bar (255,255,255 on 99.9 %
+  of sampled pixels) and passed everything — the size gate sees a valid 2064×2752 PNG, and the recogniser
+  correctly says "not the onboarding screen". Apple's 2.3.3 wants the app in use, so `screen.mjs` grew a
+  third verdict, `blank` (`uniformity()`: the most common colour on ≥ 97 % of a sampled grid), `--check`
+  fails on it, and the fixture `scripts/store-shots/fixtures/blank-ipad-ro.png` IS that artifact. The
+  capture script now relaunches once and waits 45 s before it gives up on a device, on phone, iPad and
+  watch alike. Lesson worth keeping: **a judge with two classes (`X` / `not X`) cannot notice "nothing
+  rendered"** — add a uniformity test rather than another reference image.
 - **A failed capture step can leave NOTHING to upload.** The upload step runs `if: always()` with
   `if-no-files-found: error` — correct (a silent empty artifact would be worse), but it means the only
   evidence of where a capture stopped is the **run log**, so read the `== ` lines with their timestamps
