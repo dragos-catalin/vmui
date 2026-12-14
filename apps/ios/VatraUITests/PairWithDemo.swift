@@ -14,7 +14,6 @@ import XCTest
 ///
 /// Credentials reach the runner as `TEST_RUNNER_VATRA_DEMO_*` build settings, which Xcode hands to
 /// this process without the prefix.
-final class PairWithDemo: XCTestCase {
   // Swift 6 with SWIFT_STRICT_CONCURRENCY=complete (see project.yml): every XCUITest element API is
   // main-actor isolated, so the test must be too — without this the UI test target fails to compile
   // ("Call to main actor-isolated instance method 'tap()' in a synchronous nonisolated context").
