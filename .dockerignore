@@ -23,6 +23,10 @@ apps/desktop/dist
 apps/desktop/src-tauri/gen/android/**/build
 apps/desktop/src-tauri/gen/android/build
 apps/desktop/src-tauri/gen/android/.gradle
+# The whole generated Android/Tauri scaffolding belongs to the DESKTOP app; the hub image never needs
+# it, and its Gradle files are the only thing in the committed tree that names the JNI library
+# directory — the directory Turbopack refuses to resolve a file from (see the note above).
+apps/desktop/src-tauri/gen
 apps/android/**/build
 apps/android/**/.gradle
 **/.gradle
