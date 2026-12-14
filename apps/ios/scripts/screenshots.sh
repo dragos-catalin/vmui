@@ -35,6 +35,11 @@ SCHEME="Vatra"
 # The pairing deep link the QR flow mints (vatra://pair?h=<hub>&c=<invite>). Export it in the
 # environment; without it the captures show the "Join a home" screen, which is not a store shot.
 INVITE_URL="${VATRA_INVITE_URL:-}"
+# Demo-hub credentials: when all three are present the script pairs the simulator itself (see
+# pair_with_demo_hub), which is what makes the shots show a real home instead of the pairing screen.
+DEMO_HUB="${VATRA_DEMO_HUB:-}"
+DEMO_EMAIL="${VATRA_DEMO_EMAIL:-}"
+DEMO_PASSWORD="${VATRA_DEMO_PASSWORD:-}"
 
 log() { printf '== %s\n' "$*"; }
 die() { printf '!! %s\n' "$*" >&2; exit 1; }
@@ -162,6 +167,37 @@ APP="$(find "$DERIVED/Build/Products" -maxdepth 2 -name 'Vatra.app' -type d | he
 [ -n "$APP" ] || die "Vatra.app not found under $DERIVED/Build/Products"
 
 # Swift accepts several -AppleLanguages forms; the parenthesised list is the documented one.
+# Pairs the simulator with the demo hub so the shots show a real home, not the pairing screen.
+# Two ways in, in this order:
+#   1. DEMO_HUB + DEMO_EMAIL + DEMO_PASSWORD -> sign in, then mint a one-time pair link. The link is
+#      minted HERE and not stored, because a pairing invite lives 5 minutes (src/lib/devices/pairing.ts
+#      INVITE_TTL_MS) while a macOS runner takes ten; a secret holding one would always be dead.
+#   2. INVITE_URL -> use a link someone prepared (family invites last 7 days).
+# The password travels on stdin, never in argv.
+pair_with_demo_hub() {
+  local device="$1" tok link
+  if [ -n "$DEMO_HUB" ] && [ -n "$DEMO_EMAIL" ] && [ -n "$DEMO_PASSWORD" ]; then
+    log "signing in to $DEMO_HUB as the demo member (one-shot device token)"
+    tok="$(curl -fsS -X POST "$DEMO_HUB/api/devices/pair" -H 'content-type: application/json' --data @- <<JSON | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const j=JSON.parse(s);if(!j.token){process.exit(1)}process.stdout.write(j.token)})'
+{"name":"App Store shots","platform":"vatra-ios","email":"${DEMO_EMAIL}","password":"${DEMO_PASSWORD}"}
+JSON
+)" || { log "WARNING: the demo sign-in failed; the shots will show the pairing screen"; return 1; }
+    log "minting a one-time pairing link (valid 5 minutes, used immediately)"
+    link="$(curl -fsS -X POST "$DEMO_HUB/api/devices/pair/invite" -H "authorization: Bearer ${tok}" | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const j=JSON.parse(s);if(!j.link){process.exit(1)}process.stdout.write(j.link)})')" \
+      || { log "WARNING: could not mint a pairing link; the shots will show the pairing screen"; return 1; }
+  elif [ -n "$INVITE_URL" ]; then
+    link="$INVITE_URL"
+    log "pairing with the link from VATRA_INVITE_URL"
+  else
+    log "NOTE: neither the demo credentials nor VATRA_INVITE_URL are set, so the shots show the pairing screen"
+    return 1
+  fi
+  xcrun simctl launch "$device" "$BUNDLE_ID" >/dev/null 2>&1 || true
+  xcrun simctl openurl "$device" "$link" || { log "WARNING: could not open the pairing link"; return 1; }
+  sleep 8
+  return 0
+}
+
 shoot() {
   local device="$1" lang="$2" tag="$3" wait_s="${4:-12}"
   log "booting $device"
@@ -171,12 +207,9 @@ shoot() {
   log "installing $APP"
   xcrun simctl install "$device" "$APP"
 
-  if [ -n "$INVITE_URL" ]; then
-    log "pairing with the demo hub through the invite deep link"
-    xcrun simctl launch "$device" "$BUNDLE_ID" >/dev/null 2>&1 || true
-    xcrun simctl openurl "$device" "$INVITE_URL" || die "could not open $INVITE_URL on the device"
-    sleep 8
-  fi
+  # Always try to pair: the function picks the way (demo credentials first, then a prepared link) and
+  # says what it did. A failure here is reported, never fatal — the shots are still worth having.
+  pair_with_demo_hub "$device" || true
 
   log "capturing ${device} (${lang})"
   # Relaunching with the language arguments is what makes the app render EN or RO.
@@ -214,4 +247,6 @@ done
 
 log "done: $(ls -1 "$OUT" | tr '\n' ' ')"
 log "upload these under App Store Connect > the app > Previews and Screenshots (per locale)."
-[ -n "$INVITE_URL" ] || log "NOTE: VATRA_INVITE_URL was not set, so the shots show the pairing screen."
+if [ -z "$DEMO_HUB" ] && [ -z "$INVITE_URL" ]; then
+  log "NOTE: no demo credentials and no VATRA_INVITE_URL, so the shots show the pairing screen."
+fi

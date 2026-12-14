@@ -64,6 +64,13 @@ jobs:
       - name: Capture screenshots
         env:
           VATRA_INVITE_URL: ${{ secrets.VATRA_INVITE_URL }}
+          # The demo hub is public, so it is a plain value; only the credentials are secrets. With
+          # all three set, the script signs in and mints a one-time pair link (5-minute TTL) right
+          # before capturing, which is the only way the shots can show the demo home: a link kept as
+          # a secret would be long dead by the time a macOS runner is ready.
+          VATRA_DEMO_HUB: https://vatra-demo-oouyuce4fq-lm.a.run.app
+          VATRA_DEMO_EMAIL: ${{ secrets.VATRA_DEMO_EMAIL }}
+          VATRA_DEMO_PASSWORD: ${{ secrets.VATRA_DEMO_PASSWORD }}
         run: bash apps/ios/scripts/screenshots.sh capture
 
       - name: Upload the screenshots
