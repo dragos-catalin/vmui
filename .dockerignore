@@ -14,15 +14,20 @@ playwright-report
 audit-archive
 apps/desktop/src-tauri/target
 apps/desktop/dist
-# Android Gradle build output. Leaving it in the context broke `next build` inside the image with
-# "Path apps/desktop/src-tauri/gen/android/app/src/main/jniLibs/arm64-v8a/libvmui_desktop_lib.so could
-# not be resolved because a component does not exist": the tracer reads the JNI merge manifests under
-# gen/android/**/build/intermediates/**/merger.xml, which name that .so, and the .so itself is a
-# gitignored build artifact that is not there. Measured 2026-12-14 — this is why the hub image could
-# not be built at all.
+# Everything the Android/Tauri builds produce. Leaving this in the context broke `next build` INSIDE the
+# image: "path .../jniLibs/<abi>/<lib>.so could not be resolved because a component does not exist".
+# The build tracer reads these outputs (the JNI merge manifests name the .so path, the APK and Gradle's
+# execution history carry it too) and resolves each named path as a file reference; the .so itself is a
+# gitignored artifact and is not there, so the build dies. Measured 2026-12-14 — it made the hub image
+# unbuildable from any tree that had ever run an Android build.
 apps/desktop/src-tauri/gen/android/**/build
 apps/desktop/src-tauri/gen/android/build
+apps/desktop/src-tauri/gen/android/.gradle
 apps/android/**/build
+apps/android/**/.gradle
+**/.gradle
+**/*.apk
+**/*.aab
 cli
 vfio
 toolkit
