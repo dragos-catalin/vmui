@@ -39,25 +39,33 @@ A Wear bundle uploaded to the phone track is refused verbatim with:
   Advanced settings" sits in the Publishing overview change list. Both were sent for review on
   2026-12-13 (the in-flight review restarted, which Play warned about).
 - **wear** — `wear-release.aab` `1000003 (0.4.0)` **published to the Wear-OS-only internal testing
-  track** ("Available to internal testers"), tester list "Vatra internal". Play reports
-  **"Wear OS 1 of 3 complete"**: the artifact step is done, screenshots and the opt-in are not.
-- Both **form factors are added** (Advanced settings → Form factors shows Android TV and Wear OS).
+  track** ("Available to internal testers"), tester list "Vatra internal". **Form factor now 3 of 3**:
+  the 6 watch screenshots are uploaded (captured on the SM-L315F) and the Wear OS opt-in is done —
+  the page reads "Form factor Wear OS by Google set to opted-in". The 3 pending changes (phone
+  screenshots, Wear screenshots, the Wear opt-in) were submitted for review on 2026-12-14.
+- **BOTH form factors are Active**: Advanced settings → Form factors shows Android TV and Wear OS,
+  each with an **Opt-out** button and no pending step. The submission that carried them is in review.
 
-## Resume: Wear OS (steps 1 and 3 remain)
+## Wear OS — DONE 2026-12-14 (kept as the recipe)
 
-Prerequisite: the default store listing must have LEFT the "In review" state — asset editing is
-disabled while a listing is in review, and the Wear step 1 link leads straight into that editor.
+The screenshots step goes through the same store-listing editor as Android TV (Step 1 Assets → Step 2
+Review). Measured on 2026-12-14: the editor IS editable while a submission is in review, so the
+"asset editing is disabled" note is not a hard block — try it before waiting.
 
 1. Play Console → **Test and release → Advanced settings → Form factors → Wear OS →
    "Upload Wear OS screenshots for all store listings"**. Upload 1–10 square (1:1) screenshots,
-   320–3840 px per side, PNG/JPEG, ≤ 8 MB. Capture them on a real Wear device; `adb shell screencap`
-   - `adb pull` works and does not corrupt the PNG (a PowerShell `>` redirection does).
+   **384–3840 px** per side, PNG/JPEG **with no transparency**, ≤ 8 MB — play's own wording. The watch
+   yields 480x480 **RGBA** frames, and Play refuses transparency: flatten them onto the app's own
+   background first (`flatten-wear.ps1` writes a 24bpp copy through a temp file, IHDR colour type 2),
+   and verify uniqueness (Play rejects duplicates). `adb shell screencap` + `adb pull` does not
+   corrupt the PNG; a PowerShell `>` redirect does.
 2. "Release a Wear OS app bundle or APK to a testing track" is already complete — if Play shows it
    as pending again, the bundle's version code was consumed: rebuild with
    `$env:VATRA_VERSION_CODE='<n+1>'` and re-upload to the Wear-only track (Test and release →
    Internal testing → the _Wear OS only_ selector → Create new release).
-3. **"Opt-in to Wear OS and agree to the review policy"** — it unlocks only after 1 and 2 are
-   complete. Read the policy, then opt in.
+3. **"Opt-in to Wear OS and agree to the review policy"** — it unlocks as soon as 1 and 2 are
+   complete (the screenshots step counts as done the moment the assets are attached). Read the
+   policy, then opt in; the form factor then reads **Active** with an Opt-out button.
 4. Update `apps/android/store/form-factors.json` (`wear.status`) and, if the pins above moved, this
    table.
 

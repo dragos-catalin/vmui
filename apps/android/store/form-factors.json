@@ -7,12 +7,13 @@
     "note": "Production release 1 (0.4.0) versionCode 2 is In review (direct-to-production, 30 countries, no testers). A saved draft release 3 (0.4.0) carries the newer phone bundle (versionCode 3) plus the TV bundle 2000002, with release notes in both languages."
   },
   "wear": {
-    "status": "1 of 3 complete",
+    "status": "Active",
     "artifact": "wear-release.aab",
     "versionCode": 1000003,
     "testerList": "Vatra internal",
-    "note": "1000003 (0.4.0) published to the Wear-OS-only internal testing track (Available to internal testers).",
-    "blocker": "Wear OS screenshots cannot be uploaded while the store listing is In review (asset editing is disabled), and the opt-in is locked until the screenshots step is done"
+    "screenshots": "store/graphics/wear-{1-pair,2-dashboard,3-lights,4-lights-more,5-devices,6-light-on}.png (6x 480x480, captured on the SM-L315F watch)",
+    "note": "1000003 (0.4.0) published to the Wear-OS-only internal testing track; the 6 watch screenshots are uploaded (Play requires 1:1 with no transparency, so they are flattened to RGB) and the Wear OS opt-in is done - Play shows the form factor as Active (2026-12-14).",
+    "blocker": "none"
   },
   "tv": {
     "status": "Active",
