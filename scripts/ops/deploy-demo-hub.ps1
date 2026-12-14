@@ -74,6 +74,23 @@ $tmp = Join-Path $env:TEMP "vatra-demo-$Tag.yaml"
 Set-Content -Path $tmp -Value $rendered -NoNewline
 
 Write-Host '== applying the service description'
+# The runtime service account must be able to READ the two secrets, or every new revision fails with
+# "Permission denied on secret ... for Revision service account ...". Measured 2026-12-14: the grant
+# was missing, and the running revision survived only on the value its instances had already read —
+# the next cold start would have failed to boot. Idempotent, so it runs on every deploy.
+$runtimeSa = (Invoke-Gcloud @('run', 'services', 'describe', $Service, '--project', $Project, '--region', $Region,
+    '--format=value(spec.template.spec.serviceAccountName)') | Select-Object -First 1).Trim()
+if (-not $runtimeSa) { $runtimeSa = "$((Invoke-Gcloud @('config', 'get-value', 'project', '--project', $Project) | Select-Object -First 1).Trim().Replace(':', ''))-compute@developer.gserviceaccount.com" }
+if (-not $runtimeSa) {
+  $number = (Invoke-Gcloud @('projects', 'describe', $Project, '--format=value(projectNumber)') | Select-Object -First 1).Trim()
+  $runtimeSa = "$number-compute@developer.gserviceaccount.com"
+}
+if (-not $runtimeSa) { throw 'could not determine the runtime service account of the service' }
+foreach ($secret in @('vatra-demo-review-password', 'vatra-demo-invite')) {
+  Invoke-Gcloud @('secrets', 'add-iam-policy-binding', $secret, '--member', "serviceAccount:$runtimeSa",
+    '--role', 'roles/secretmanager.secretAccessor', '--project', $Project) | Out-Null
+  Write-Host "== $runtimeSa can read $secret"
+}
 Invoke-Gcloud @('run', 'services', 'replace', $tmp, '--project', $Project, '--region', $Region) | Out-Null
 Invoke-Gcloud @('run', 'services', 'add-iam-policy-binding', $Service, '--member', 'allUsers', '--role', 'roles/run.invoker',
   '--project', $Project, '--region', $Region) | Out-Null
