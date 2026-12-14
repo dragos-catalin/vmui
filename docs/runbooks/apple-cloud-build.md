@@ -504,5 +504,14 @@ provided path`) and the job ended `failure` — with the error naming the STEP, 
   reads in Simulator builds only (`seedCaptureHub` in `Vatra/AppModel.swift` and
   `VatraWatch/VatraWatchApp.swift`, both gated on `targetEnvironment(simulator)`). The UI test stays in
   the repo as a manual test; the capture path does not depend on it.
+- **The build is the remaining long pole, and it is cached.** **MEASURED 2026-12-14** on run
+  `49323542082`: the capture step took 47.7 min, of which the **build is 38 min** (five targets for the
+  Simulator) and the six captures ~9 min. The workflow restores `apps/ios/build/sim` — the
+  `-derivedDataPath` the script builds into — from `actions/cache`, keyed on the runner's **Xcode version**
+  and the project structure (`project.yml`, `VatraCore/Package.swift`), NOT on the sources: a source change
+  must still hit the cache and get an **incremental** build, which is the point. `restore-keys` falls back
+  to an older cache with the same Xcode, so the first run after an Xcode or project-structure change pays
+  the full build and the ones after it are fast. If a restored tree ever produces a stale build, bump the
+  `sim-build-v1` key prefix to bust every entry.
 - The `apple-asc.mjs help` verb errored (`Cannot read properties of undefined (reading 'startsWith')`);
   usage was read from the file header instead. Non-blocking.
