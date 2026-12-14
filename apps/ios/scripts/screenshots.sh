@@ -251,14 +251,20 @@ pair_device() {
   fi
   pair_log="$DERIVED/pair-$(printf '%s' "$device" | tr ' ' '-').log"
   log "pairing $device with $DEMO_HUB through the app's sign-in form (VatraUITests)"
-  env TEST_RUNNER_VATRA_DEMO_HUB="$DEMO_HUB" \
+  # BOUNDED, and the bound is not cosmetic: measured 2026-12-14 (run 49284806070) this test hung for
+  # 24 minutes with no output, `xcodebuild` was still running when the 45-minute step bound killed it,
+  # and the job produced NO artifact at all — the failure named the step, not the cause. A hung UI test
+  # must cost one bounded wait and then say so. (macOS ships no `timeout`; run_bounded is the watchdog.)
+  if ! run_bounded 900 env TEST_RUNNER_VATRA_DEMO_HUB="$DEMO_HUB" \
       TEST_RUNNER_VATRA_DEMO_EMAIL="$DEMO_EMAIL" \
       TEST_RUNNER_VATRA_DEMO_PASSWORD="$DEMO_PASSWORD" \
       TEST_RUNNER_VATRA_REQUIRE_PAIRING=1 \
-    xcodebuild -project "$HERE/Vatra.xcodeproj" -scheme "$SCHEME" -configuration Debug \
-      -destination "platform=iOS Simulator,name=${device}" -derivedDataPath "$DERIVED" \
-      -only-testing:VatraUITests/PairWithDemo/testPairWithDemoHub test >"$pair_log" 2>&1 \
-    || { tail -40 "$pair_log" >&2; die "the pairing test failed on $device (full log: $pair_log)"; }
+      xcodebuild -project "$HERE/Vatra.xcodeproj" -scheme "$SCHEME" -configuration Debug \
+        -destination "platform=iOS Simulator,name=${device}" -derivedDataPath "$DERIVED" \
+        -only-testing:VatraUITests/PairWithDemo/testPairWithDemoHub test >"$pair_log" 2>&1; then
+    tail -40 "$pair_log" >&2
+    die "the pairing test on $device failed or did not finish within 900 s (full log: $pair_log)"
+  fi
   if grep -q "testPairWithDemoHub]' skipped" "$pair_log"; then
     tail -40 "$pair_log" >&2
     die "the pairing test SKIPPED on $device, so the credentials never reached the runner (full log: $pair_log)"
@@ -431,6 +437,24 @@ shoot_watch() {
     || { log "NOTE: the watch app did not launch on $device within 120 s — skipping the watch shot"; return 0; }
   # A seeded hub fetches /api/v1/app/state over the network, so give it longer than a local screen.
   sleep "$([ -n "$WATCH_TOKEN" ] && echo 20 || echo "$wait_s")"
+
+  # The screenshot cannot say whether the hub was seeded or the app fell back to "Join a home"; the app's
+  # own log can, and a reader of the run should not have to open the PNG to find out. Advisory only: the
+  # `log` command itself is moody on a fresh simulator, so a failure to read it is not a failed capture.
+  # Once, on the first capture: the answer is the same for both, and `log show` is not cheap on a
+  # watch simulator.
+  if [ -n "$WATCH_TOKEN" ] && [ "$lang" = "en" ]; then
+    if run_bounded 30 xcrun simctl spawn "$device" log show --last 3m --style compact \
+      --predicate 'eventMessage CONTAINS "vatra capture"' > "$DERIVED/watch-log.txt" 2>&1; then
+      if grep -q 'vatra capture: seeded hub' "$DERIVED/watch-log.txt"; then
+        log "watch app reported the seeded hub (log: $DERIVED/watch-log.txt)"
+      else
+        log "NOTE: the watch app did NOT report a seeded hub — check $DERIVED/watch-log.txt and expect a join-a-home shot"
+      fi
+    else
+      log "NOTE: could not read the watch app's log to confirm the seeded hub (the shot is still captured)"
+    fi
+  fi
 
   shot="$OUT/watch-${lang}.png"
   run_bounded 60 xcrun simctl io "$device" screenshot "$shot" \
