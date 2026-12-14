@@ -1242,6 +1242,40 @@
         }
       }
     },
+    "hub_refused": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The hub refused this request."
+          }
+        },
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hub-ul a refuzat această cerere."
+          }
+        }
+      }
+    },
+    "hub_unbound": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This phone isn't linked to a member yet. Open Vatra on the hub (Family → Devices) and link it."
+          }
+        },
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Acest telefon nu este încă legat de un membru. Deschide Vatra pe hub (Familie → Dispozitive) și leagă-l."
+          }
+        }
+      }
+    },
     "intent.action.description": {
       "extractionState": "manual",
       "localizations": {
@@ -1758,13 +1792,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "On the next screen choose \"Allow all the time\", otherwise Vatra cannot notice when you arrive."
+            "value": "On the next screen choose \"While using the app\", otherwise Vatra cannot notice when you arrive."
           }
         },
         "ro": {
           "stringUnit": {
             "state": "translated",
-            "value": "Pe ecranul următor alege „Permite tot timpul”, altfel Vatra nu poate observa când ajungi."
+            "value": "Pe ecranul următor alege „Cât timp folosești aplicația”, altfel Vatra nu poate observa când ajungi."
           }
         }
       }
@@ -1809,13 +1843,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Vatra uses your location in the background, even when the app is closed, only to notice when you arrive at or leave this home. The hub receives just \"home\" or \"away\", never your position. You can turn this off at any time in Settings."
+            "value": "Vatra uses your location while the app is in use, only to notice when you arrive at or leave this home. The hub receives just \"home\" or \"away\", never your position. You can turn this off at any time in Settings."
           }
         },
         "ro": {
           "stringUnit": {
             "state": "translated",
-            "value": "Vatra folosește locația în fundal, chiar și cu aplicația închisă, doar ca să observe când ajungi sau pleci din această casă. Hubul primește doar „acasă” sau „plecat”, niciodată poziția ta. Poți opri oricând din Setări."
+            "value": "Vatra folosește locația cât timp aplicația e în uz, doar ca să observe când ajungi sau pleci din această casă. Hubul primește doar „acasă” sau „plecat”, niciodată poziția ta. Poți opri oricând din Setări."
           }
         }
       }

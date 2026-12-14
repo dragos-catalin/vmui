@@ -12,6 +12,11 @@ const config = [
       ".copilot-tmp/**",
       "**/dist/**",
       "**/src-tauri/target/**",
+      // Rust lets a build use a suffixed target dir (CARGO_TARGET_DIR=target-p9, and the macOS
+      // cross-builds do exactly that). Those hold tauri-codegen bundles whose JS carries a BOM,
+      // which ESLint reports as "Parsing error: Unexpected character '\uFEFF'" — a red `pnpm lint`
+      // for anyone who has built the desktop app, with nothing wrong in any source file.
+      "**/src-tauri/target-*/**",
     ],
   },
   {
