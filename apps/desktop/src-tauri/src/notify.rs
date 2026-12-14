@@ -251,6 +251,9 @@ fn toast(app: &AppHandle, c: &Value) -> anyhow::Result<()> {
     t.show().map_err(|e| anyhow::anyhow!("{e:?}"))
 }
 
+/// Only the Windows toast's activation callback opens a URL (the body tap and its action buttons),
+/// so without this cfg the function is dead code on macOS and `-D warnings` fails the build there.
+#[cfg(windows)]
 fn open_url(app: &AppHandle, url: &str) {
     use tauri_plugin_opener::OpenerExt;
     if let Err(e) = app.opener().open_url(url, None::<&str>) {

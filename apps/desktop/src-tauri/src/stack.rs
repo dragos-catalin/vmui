@@ -148,6 +148,8 @@ pub fn write_settings(patch: Value) -> Result<Value> {
 // ---------------------------------------------------------------- processes
 
 fn cmd(program: &str) -> Command {
+    // `mut` is only needed by the Windows branch below; elsewhere it is an `unused_mut` error under -D warnings.
+    #[allow(unused_mut)]
     let mut c = Command::new(program);
     #[cfg(windows)]
     {
