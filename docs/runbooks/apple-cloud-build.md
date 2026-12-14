@@ -329,15 +329,31 @@ The value of running this on macOS is that three defects showed up that no stati
    (`DEVICE_PREFS_IPHONE` / `DEVICE_PREFS_IPAD`) and its `verify` mode prints the real pixel size of every
    capture, so a wrong-size set is visible instead of silent.
 4. **`Shared/Theme.swift` did not compile, and nothing but a Mac could say so:**
-  `Theme.swift:82:57: error: ambiguous use of operator '/'`. The mark geometry arrives from `VatraCore`
-  as `Double` (`bbox: [Double]`, `stroke: Double`) while the canvas passes `CGFloat`; mixing the two is
-  fine for `+` and `*`, but the literal `/ 2` has no single winning overload. Fixed by converting the
-  geometry to `CGFloat` once (`let w = CGFloat(b[1] - b[0])`) instead of sprinkling conversions.
-  `swift test` in `VatraCore` never saw it — this file lives in `Shared/` and is only compiled by the
-  Xcode targets.
+   `Theme.swift:82:57: error: ambiguous use of operator '/'`. The mark geometry arrives from `VatraCore`
+   as `Double` (`bbox: [Double]`, `stroke: Double`) while the canvas passes `CGFloat`; mixing the two is
+   fine for `+` and `*`, but the literal `/ 2` has no single winning overload. Fixed by converting the
+   geometry to `CGFloat` once (`let w = CGFloat(b[1] - b[0])`) instead of sprinkling conversions.
+   `swift test` in `VatraCore` never saw it — this file lives in `Shared/` and is only compiled by the
+   Xcode targets.
 
 `macos-15` currently resolves to **Xcode 16.4 / iOS 18.5 SDK**, and a watch target built for the iOS
 simulator is the tell to look for (`arm64-apple-ios-simulator` in the path of a `*WatchWidgets` build).
+
+**VERIFIED end to end 2026-12-14 — run `49193762675` on `3372af1d` is green in every step**, and the
+captures it produced are the App Store sizes, not a claim about them:
+
+| File                   | Size        | Slot                     |
+| ---------------------- | ----------- | ------------------------ |
+| `iphone-en.png`        | 1320×2868   | iPhone 6.9″              |
+| `iphone-ro.png`        | 1320×2868   | iPhone 6.9″ (Romanian)   |
+| `ipad-en.png`          | 2064×2752   | iPad 13″                 |
+| `ipad-ro.png`          | 2064×2752   | iPad 13″ (Romanian)      |
+
+The same run proves the watch half is real: `== watch app embedded: Watch/VatraWatch.app`, and the
+simulators it picked are `iPhone 17 Pro Max` / `iPad Pro 13-inch (M4)`. Artefact
+`vatra-appstore-screenshots` (4 PNG, 30 days). Without `VATRA_INVITE_URL` the shots show the pairing
+screen — the script says so itself, and that is what a reviewer would see before the demo invite is
+available to the run (a fresh invite lives 5 minutes; the runner needs more).
 
 - The **Mac** screenshots belong to the _macOS Tauri_ record, which is not built here at all (the macOS
   product is still `MISSING` per the publish-readiness audit) — a separate, larger gap than iOS.
