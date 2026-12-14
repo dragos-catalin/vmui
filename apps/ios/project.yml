@@ -179,6 +179,10 @@ targets:
         INFOPLIST_KEY_CFBundleDisplayName: Vatra
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         SKIP_INSTALL: YES
+        # 4 = Apple Watch. Without it the target inherits the project's iOS families and Xcode builds
+        # the watch code against the iOS SDK, where watch-only API (widgetLabel, the accessory gauge
+        # styles) does not exist — the first macOS-runner build failed exactly there.
+        TARGETED_DEVICE_FAMILY: "4"
 
   VatraWatchWidgets:
     type: app-extension
@@ -208,6 +212,7 @@ targets:
         GENERATE_INFOPLIST_FILE: YES
         INFOPLIST_KEY_CFBundleDisplayName: Vatra
         SKIP_INSTALL: YES
+        TARGETED_DEVICE_FAMILY: "4"
 
 schemes:
   Vatra:
