@@ -118,8 +118,11 @@ per-locale localizations and the screenshot sets that already exist; `--upload` 
 console drag-and-drop. `store/graphics/appstore/shots.json` decides the order and records the caption
 each shot is meant to carry — App Store Connect has **no caption field** for iOS screenshots, so that
 text has to be drawn on the image itself; `node scripts/store-shots/order.mjs --check` keeps the
-manifest honest. `scripts/store-shots/screen.mjs` recognises an onboarding screenshot from its pixels,
-so a capture that silently fell back to "Join a home" cannot pass as an in-app shot.
+manifest honest. `scripts/store-shots/screen.mjs` judges each capture from its pixels and gives one of
+three answers — `in-app`, `onboarding` (a capture that silently fell back to "Join a home"), or `blank`
+(a flat screen taken before the app rendered) — and the capture run acts on them: a bad verdict deletes
+the file and relaunches once with a longer wait, and a second bad verdict fails the run instead of
+shipping it.
 
 ## External URLs
 
