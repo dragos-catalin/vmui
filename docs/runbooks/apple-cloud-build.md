@@ -15,26 +15,38 @@
 
 **Feasible-with-X — on a GitHub-hosted macOS runner, not on this machine.**
 
-The repo already contains everything to *build* the iOS app and (via one workflow) *sign, archive and
-upload it*: an XcodeGen spec, a `build.sh`, and a `macos-15` `ios` job in `.github/workflows/release-apps.yml`
+The repo already contains everything to _build_ the iOS app and (via one workflow) _sign, archive and
+upload it_: an XcodeGen spec, a `build.sh`, and a `macos-15` `ios` job in `.github/workflows/release-apps.yml`
 that archives + exports + uploads, gated on four App Store Connect secrets. What is missing is **not a
 Mac** — it is **X**:
 
-| # | Missing | Gate | Who |
-| - | ------- | ---- | --- |
-| X1 | The App Store Connect **app record** for `ro.vatra.app` | Web UI only (Apple exposes no API) | Owner |
-| X2 | The Apple **App ID** `ro.vatra.app` in the account (the `bundleIds` list is empty too) | Web UI / developer portal | Owner |
-| X3 | Four **Repository Actions secrets** (`ASC_*`) | Settings → Secrets | Owner |
-| X4 | A **screenshots workflow** + `apps/ios/scripts/screenshots.sh` (none exist today) | Code | Agent |
+| #   | Missing                                                                                | Gate                               | Who   |
+| --- | -------------------------------------------------------------------------------------- | ---------------------------------- | ----- |
+| X1  | The App Store Connect **app record** for `ro.vatra.app`                                | Web UI only (Apple exposes no API) | Owner |
+| X2  | The Apple **App ID** `ro.vatra.app` in the account (the `bundleIds` list is empty too) | Web UI / developer portal          | Owner |
+| X3  | Four **Repository Actions secrets** (`ASC_*`)                                          | Settings → Secrets                 | Owner |
+| X4  | A **screenshots workflow** + `apps/ios/scripts/screenshots.sh` (none exist today)      | Code                               | Agent |
 
-None of X1–X3 can be done from Windows, and none is a hardware problem. X4 is ordinary work.
+**X4 is DONE (2026-12-14).** `apps/ios/scripts/screenshots.sh` (modes `list` / `capture` / `verify`)
+and `.github/workflows/apple-screenshots.yml` exist — dispatch the workflow, or run
+`bash apps/ios/scripts/screenshots.sh capture` on any Apple-silicon Mac. The workflow uploads the
+PNGs as the `vatra-appstore-screenshots` artefact and prints every captured size (a size the store
+refuses is otherwise a silent failure).
+
+Two honest caveats, both stated in the script itself: it has **never been run on a Mac** (it is
+written from the working `vitals` pattern + Apple's published sizes, so treat the first run's log as
+the proof), and the captures only show the demo house if `VATRA_INVITE_URL` (the demo hub's
+`vatra://pair?h=…&c=…` invite, a single-use secret) is exported — without it they show the pairing
+screen, which is not a store shot.
+
+None of X1–X3 can be done from Windows, and none is a hardware problem.
 
 **Not feasible on this machine at all** (and not on `vmui-mac`): the iOS archive, the App Store
 upload, and every `xcrun simctl` screenshot need the Apple toolchain, which is macOS-only **VERIFIED** —
 `xcodebuild`, `xcrun`/`simctl`, `xcodegen` are all `NOT FOUND` on this box (only `swift.exe` from the
 Windows Swift 6.3.3 toolchain is present, and it cannot build or sign an iOS app). `vmui-mac` is a
 `suspended` GCE `c4-standard-16` (Intel, nested KVM, **no Metal**, Xcode not installed, Apple-ID
-sign-in fails on a placeholder SMBIOS) — it can only produce an *unsigned* `iphoneos` compile, never a
+sign-in fails on a placeholder SMBIOS) — it can only produce an _unsigned_ `iphoneos` compile, never a
 signable/uploadable artifact, and never a Simulator screenshot (**VERIFIED** in
 `docs/devcloud/ADR-0003-macos-ios.md` and `docs/runbooks/appstore-connect-submission.md` §7).
 
@@ -123,6 +135,7 @@ team are healthy and this is genuinely a Vatra gap, not a credential problem.
 `docs/devcloud/needs-per-repo-2026-11-25.md`:
 
 > | iOS / macOS screenshots | OS darwin; xcode; Apple hardware | **no** — macOS is not a declared family and the owner path has no Xcode/Metal |
+>
 > - **No family is `darwin`.** … the only macOS paths are the owner OSX-KVM VM (no Metal, no Xcode —
 >   ADR-0003) and hosted runners.
 
@@ -153,14 +166,14 @@ No Apple build, sign, archive or Simulator step can run here. Stated plainly, no
 
 ## What the tree already contains (so the runner needs no new app code)
 
-| Piece | Path | Read |
-| ----- | ---- | ---- |
-| XcodeGen spec | `apps/ios/project.yml` | Targets `Vatra` (`ro.vatra.app`), `VatraWidgets` (`.widgets`), `VatraNotificationService` (`.nse`), `VatraWatch` (`.watchkitapp`), `VatraWatchWidgets` (`.watchkitapp.widgets`); `MARKETING_VERSION 0.4.0`, `CURRENT_PROJECT_VERSION 1`, `SWIFT_VERSION 6.0`, `DEVELOPMENT_TEAM: ${DEVELOPMENT_TEAM}`, `CODE_SIGN_STYLE: Automatic`; entitlements declared inline (aps-environment, keychain group `ro.vatra.shared`, app group `group.ro.vatra`, NFC, time-sensitive). |
-| Build script | `apps/ios/scripts/build.sh` | `test` = `swift test VatraCore`; `build` = app-icon → `xcodegen` → `xcodebuild … CODE_SIGNING_ALLOWED=NO` (unsigned). Pinned XcodeGen **2.46.0** (sha256 checked). |
-| Swift package | `apps/ios/VatraCore/` | Wire models, `HubClient`, `Pairing`, `PushPayload`, contract tests against `docs/api/fixtures/`. |
-| Windows driver | `scripts/ios-build.ps1` | Ships the committed tree over Tailscale SSH to `vmui-mac` and runs `build.sh` — **unsigned smoke test only**; not a submission path. |
-| Signing secrets | `.github/workflows/release-apps.yml` (header + `ios` job) | Names `ASC_KEY_ID`, `ASC_ISSUER_ID`, `ASC_KEY_P8`, `ASC_TEAM_ID`; runs on **`macos-15`**; archives, exports an App Store `.ipa`, uploads with `xcrun altool --upload-app`. |
-| Screenshot automation | — | **Absent.** `rg` over `apps/ios/**` finds no `simctl`/`screenshot` script. This is X4. |
+| Piece                 | Path                                                      | Read                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| --------------------- | --------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| XcodeGen spec         | `apps/ios/project.yml`                                    | Targets `Vatra` (`ro.vatra.app`), `VatraWidgets` (`.widgets`), `VatraNotificationService` (`.nse`), `VatraWatch` (`.watchkitapp`), `VatraWatchWidgets` (`.watchkitapp.widgets`); `MARKETING_VERSION 0.4.0`, `CURRENT_PROJECT_VERSION 1`, `SWIFT_VERSION 6.0`, `DEVELOPMENT_TEAM: ${DEVELOPMENT_TEAM}`, `CODE_SIGN_STYLE: Automatic`; entitlements declared inline (aps-environment, keychain group `ro.vatra.shared`, app group `group.ro.vatra`, NFC, time-sensitive). |
+| Build script          | `apps/ios/scripts/build.sh`                               | `test` = `swift test VatraCore`; `build` = app-icon → `xcodegen` → `xcodebuild … CODE_SIGNING_ALLOWED=NO` (unsigned). Pinned XcodeGen **2.46.0** (sha256 checked).                                                                                                                                                                                                                                                                                                      |
+| Swift package         | `apps/ios/VatraCore/`                                     | Wire models, `HubClient`, `Pairing`, `PushPayload`, contract tests against `docs/api/fixtures/`.                                                                                                                                                                                                                                                                                                                                                                        |
+| Windows driver        | `scripts/ios-build.ps1`                                   | Ships the committed tree over Tailscale SSH to `vmui-mac` and runs `build.sh` — **unsigned smoke test only**; not a submission path.                                                                                                                                                                                                                                                                                                                                    |
+| Signing secrets       | `.github/workflows/release-apps.yml` (header + `ios` job) | Names `ASC_KEY_ID`, `ASC_ISSUER_ID`, `ASC_KEY_P8`, `ASC_TEAM_ID`; runs on **`macos-15`**; archives, exports an App Store `.ipa`, uploads with `xcrun altool --upload-app`.                                                                                                                                                                                                                                                                                              |
+| Screenshot automation | —                                                         | **Absent.** `rg` over `apps/ios/**` finds no `simctl`/`screenshot` script. This is X4.                                                                                                                                                                                                                                                                                                                                                                                  |
 
 The `ios` job already in `release-apps.yml` is the archive/upload half; the **screenshots half has no
 workflow at all**.
@@ -169,18 +182,18 @@ workflow at all**.
 
 ## The two routes, compared
 
-| | **(a) GitHub-hosted macOS runner** | **(b) Cloud Mac we control (Scaleway M4 + Tart, or AWS EC2 Mac)** |
-| --- | --- | --- |
-| What it is | `runs-on: macos-15` / `macos-latest` on GitHub's Apple silicon; real Xcode + iOS/watchOS Simulators | A leased Apple-silicon host running Tart clones of a golden Xcode image |
+|                         | **(a) GitHub-hosted macOS runner**                                                                                                                                                                                                 | **(b) Cloud Mac we control (Scaleway M4 + Tart, or AWS EC2 Mac)**                                                                         |
+| ----------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| What it is              | `runs-on: macos-15` / `macos-latest` on GitHub's Apple silicon; real Xcode + iOS/watchOS Simulators                                                                                                                                | A leased Apple-silicon host running Tart clones of a golden Xcode image                                                                   |
 | Cost (estimate, source) | **Free** for this public repo (GitHub-hosted Actions minutes are free on public repositories — `vitals/ios-screenshots.yml` comment; GitHub pricing docs). If it were private: **macOS $0.062/min**, no minimum (`RESEARCH.md` §3) | **€0.22/h with a 24 h minimum ≈ €5.28 per host start** (Scaleway, `RESEARCH.md` §7 / ADR-0003); AWS mac-m4 **~$1.23/h, 24 h min ≈ $29.5** |
-| What it unblocks | Archive + sign + App Store upload **and** iPhone/iPad/Watch Simulator screenshots | The same, plus interactive/ephemeral Mac sessions for other repos |
-| Blockers | X1 (record), X2 (App ID), X3 (secrets); already-public repo; the `macos-15` job exists | Everything in (a) **plus** provisioning a new Scaleway/AWS host + a golden Tart Xcode image (tracker **DC-054**, still `todo`) |
-| Proven here? | **Yes** — `vitals` runs both `ios-screenshots.yml` and `macos-screenshots.yml` on `macos-latest` | No live host exists; `vmui-mac` is Intel/no-Metal and cannot be used |
-| Cold cost | Minutes only, no idle charge | 24 h minimum per start even for a 6-minute job |
+| What it unblocks        | Archive + sign + App Store upload **and** iPhone/iPad/Watch Simulator screenshots                                                                                                                                                  | The same, plus interactive/ephemeral Mac sessions for other repos                                                                         |
+| Blockers                | X1 (record), X2 (App ID), X3 (secrets); already-public repo; the `macos-15` job exists                                                                                                                                             | Everything in (a) **plus** provisioning a new Scaleway/AWS host + a golden Tart Xcode image (tracker **DC-054**, still `todo`)            |
+| Proven here?            | **Yes** — `vitals` runs both `ios-screenshots.yml` and `macos-screenshots.yml` on `macos-latest`                                                                                                                                   | No live host exists; `vmui-mac` is Intel/no-Metal and cannot be used                                                                      |
+| Cold cost               | Minutes only, no idle charge                                                                                                                                                                                                       | 24 h minimum per start even for a 6-minute job                                                                                            |
 
 **Recommended: route (a).** It is free at this repo's visibility, needs no new infrastructure (the
 `macos-15` job and the fleet's screenshot workflow shape already exist), and has zero idle cost. Route
-(b) only earns its 24 h floor once someone needs *interactive* Apple-silicon sessions across several
+(b) only earns its 24 h floor once someone needs _interactive_ Apple-silicon sessions across several
 repos — that is what DC-054 is for, and it is not required to ship Vatra iOS.
 
 **First concrete step (route a):** the **owner creates the App Store Connect record** for `ro.vatra.app`
@@ -227,6 +240,7 @@ xcrun altool --upload-app -f "$RUNNER_TEMP/export/Vatra.ipa" -t ios \
 ```
 
 Notes (**EXPECTED**, verify on the runner):
+
 - `-allowProvisioningUpdates` + the ASC API key is what makes distribution signing work **without a
   manually exported certificate** — Xcode creates the provisioning profile for the team. This is why
   no `.p12`/`.mobileprovision` secret is listed.
@@ -246,12 +260,12 @@ Notes (**EXPECTED**, verify on the runner):
 Set at **Settings → Secrets and variables → Actions** on `dragos-catalin/vmui`. All four are already
 referenced by `release-apps.yml`; the same key the helper uses today (team `S6D533QSV2`) supplies them.
 
-| Secret | Meaning | Source on this machine |
-| ------ | ------- | ---------------------- |
-| `ASC_KEY_ID` | App Store Connect API key id (this account: `H7M88F6NNP`) | Secret Manager `dragos-devcloud` (`apple-asc-key-id`) |
-| `ASC_ISSUER_ID` | ASC API issuer id (this account: `71a8e97c-ad13-4f01-b444-7c9f341a274b`) | Secret Manager `apple-asc-issuer` |
-| `ASC_KEY_P8` | The `.p8` private key, raw or base64 | Secret Manager `apple-asc-key-p8` |
-| `ASC_TEAM_ID` | Apple Developer team id (this account: `S6D533QSV2`) | Secret Manager `apple-team-id` |
+| Secret          | Meaning                                                                  | Source on this machine                                |
+| --------------- | ------------------------------------------------------------------------ | ----------------------------------------------------- |
+| `ASC_KEY_ID`    | App Store Connect API key id (this account: `H7M88F6NNP`)                | Secret Manager `dragos-devcloud` (`apple-asc-key-id`) |
+| `ASC_ISSUER_ID` | ASC API issuer id (this account: `71a8e97c-ad13-4f01-b444-7c9f341a274b`) | Secret Manager `apple-asc-issuer`                     |
+| `ASC_KEY_P8`    | The `.p8` private key, raw or base64                                     | Secret Manager `apple-asc-key-p8`                     |
+| `ASC_TEAM_ID`   | Apple Developer team id (this account: `S6D533QSV2`)                     | Secret Manager `apple-team-id`                        |
 
 `GITHUB_TOKEN` is provided automatically. **No `.p12` / `.mobileprovision` secret is needed** because
 `-allowProvisioningUpdates` + the ASC key handle signing (**EXPECTED**).
@@ -276,19 +290,20 @@ Everything else (build, sign, archive, export, upload, screenshots) is scriptabl
 Accepted pixel sizes (Apple, verified 2026-12-13 in `docs/runbooks/appstore-connect-submission.md` §4;
 “provide screenshots for the **highest required resolution** only”). Least-effort set in **bold**.
 
-| Class | Accepted sizes (portrait · landscape) | Automatable on `macos-15`? | How |
-| ----- | ------------------------------------- | -------------------------- | --- |
-| iPhone — Duo / Dynamic Island (medium) | 1398×2034 · 2007×2853 | **Yes** | Boot an iPhone Simulator, launch the app, `xcrun simctl io booted screenshot shot.png` |
-| iPhone 6.9″ / 6.5″ | **1320×2868** · 1290×2796 · 1260×2736 | **Yes** | same |
-| iPad 13″ | **2064×2752** · 2048×2732 | **Yes** | Boot an iPad Pro 13″ Simulator, same command |
-| Apple Watch | 422×514 · 410×502 · **416×496** · 396×484 · 368×448 · 312×390 | **Yes** | watchOS Simulator (`vitals` does exactly this; **skip-with-warning** if the runner has no watchOS runtime) |
-| Mac (separate `ro.vatra.desktop` record) | 1280×800 · 1440×900 · **2560×1600** · 2880×1800 | **No** (not via simctl) | Must run the **Tauri macOS app** on a Mac and capture with `screencapture`/the window — the `vitals` `macos-screenshots.yml` shape |
+| Class                                    | Accepted sizes (portrait · landscape)                         | Automatable on `macos-15`? | How                                                                                                                                |
+| ---------------------------------------- | ------------------------------------------------------------- | -------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| iPhone — Duo / Dynamic Island (medium)   | 1398×2034 · 2007×2853                                         | **Yes**                    | Boot an iPhone Simulator, launch the app, `xcrun simctl io booted screenshot shot.png`                                             |
+| iPhone 6.9″ / 6.5″                       | **1320×2868** · 1290×2796 · 1260×2736                         | **Yes**                    | same                                                                                                                               |
+| iPad 13″                                 | **2064×2752** · 2048×2732                                     | **Yes**                    | Boot an iPad Pro 13″ Simulator, same command                                                                                       |
+| Apple Watch                              | 422×514 · 410×502 · **416×496** · 396×484 · 368×448 · 312×390 | **Yes**                    | watchOS Simulator (`vitals` does exactly this; **skip-with-warning** if the runner has no watchOS runtime)                         |
+| Mac (separate `ro.vatra.desktop` record) | 1280×800 · 1440×900 · **2560×1600** · 2880×1800               | **No** (not via simctl)    | Must run the **Tauri macOS app** on a Mac and capture with `screencapture`/the window — the `vitals` `macos-screenshots.yml` shape |
 
 **Missing artefacts today (VERIFIED):**
+
 - **No** `apps/ios/scripts/screenshots.sh` and **no** screenshots workflow exist in `vmui`. The `vitals`
   pair (`apps/ios/scripts/build.sh screenshots` + `.github/workflows/ios-screenshots.yml`) is the
   template.
-- The **Mac** screenshots belong to the *macOS Tauri* record, which is not built here at all (the macOS
+- The **Mac** screenshots belong to the _macOS Tauri_ record, which is not built here at all (the macOS
   product is still `MISSING` per the publish-readiness audit) — a separate, larger gap than iOS.
 - `store/graphics/apple-icon-1024.png` (1024×1024) already exists (**VERIFIED**, `docs/store-artefacts.md` §3).
 
@@ -322,7 +337,7 @@ permissions:
 
 jobs:
   screenshots:
-    runs-on: macos-15              # Apple silicon + iOS/watchOS Simulators
+    runs-on: macos-15 # Apple silicon + iOS/watchOS Simulators
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
@@ -378,7 +393,7 @@ I did not invent it.
 - **watchOS runtime availability on `macos-15`.** `vitals` warns-and-skips when the watch Simulator
   runtime is missing, so Watch screenshots may need `xcrun simctl runtime` to be installed first —
   **EXPECTED**.
-- **Which device names map to the required pixel sizes on the runner's Xcode.** The Simulator *device*
+- **Which device names map to the required pixel sizes on the runner's Xcode.** The Simulator _device_
   (e.g. “iPhone 16 Pro Max” = 1320×2868) depends on the installed OS/runtime; the script should assert
   the produced PNG dimensions rather than trust the device name — **EXPECTED**.
 - The `apple-asc.mjs help` verb errored (`Cannot read properties of undefined (reading 'startsWith')`);

@@ -74,6 +74,34 @@ answer 200, but `/support` answers **307 → `/sign-in`**, because the deployed 
 
 ## Path A — Cloud Run domain mapping + DNS record (recommended)
 
+## ⛔ Path A is NOT AVAILABLE in this region (measured 2026-12-14)
+
+`gcloud beta run domain-mappings create --domain vatra.dragoscatalin.ro --region europe-central2`
+answers **`501 Creating domain mappings is not allowed in europe-central2`** (UNIMPLEMENTED). Cloud
+Run custom domains exist in other regions; this project's region does not offer them, and moving the
+service would move every other resource with it. **Do not plan on Path A.** The working routes are:
+
+| Route | What it costs | What it needs |
+| --- | --- | --- |
+| **Global external HTTPS load balancer** with a serverless NEG to `vatra-demo` | a few dollars a month, works in every region, Google-managed cert | the DNS record below + ~10 min of gcloud |
+| **Caddy on `homepi`** (it already runs there) proxying to the service | nothing (the Pi is already on) | the DNS pointing at the home IP + a public reachable port, or a Tailscale Funnel (which is how the hub already publishes `/api/v1/me/health`) |
+| **A CDN/proxy in front** (Cloudflare, Vercel) terminating TLS for the domain | free tiers exist | a zone you can edit + the origin URL |
+
+Measured again on the same run: the zone **does** route mail (MX `mx.fabricai.ro`, SPF
+`v=spf1 mx -all`) and `dragoscatalin.ro` itself is served by Brivio's nameservers — so the DNS write
+is the only piece the owner holds.
+
+### The switch itself is unchanged and safe
+
+`scripts/ops/map-vatra-domain.ps1` now **probes** `https://vatra.dragoscatalin.ro/privacy` first and
+refuses to touch a single store URL unless that answers 2xx (measured 2026-12-14: it answers `0`, so
+the script exits 1 and rewrites nothing). Once whichever route above is live, the same command does
+the URL switch in one go.
+
+---
+
+## Path A (historical — the plan before the 501 above was measured)
+
 Google issues and renews the TLS certificate for you; nothing runs on the Pi.
 
 **Owner step (needs DNS write):** add the returned record in **Brivio > DNS > zone `dragoscatalin.ro`**.

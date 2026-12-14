@@ -1,0 +1,58 @@
+name: Apple screenshots
+
+# App Store screenshots of the iPhone / iPad app, captured on a macOS runner: real Simulator
+# captures, EN + RO, uploaded as an artefact for the App Store Connect record.
+#
+# Why a hosted runner and not the dev machines: this repo's Windows box has no Simulator, and the
+# devcloud Mac is Intel without Metal. A public repository's macOS minutes are free, which is what
+# makes this viable — see docs/runbooks/apple-cloud-build.md.
+#
+# Manual before a submission. It also runs when the iOS UI changes, so a reviewer sees the screens
+# that change produced.
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - 'apps/ios/Vatra/**'
+      - 'apps/ios/VatraCore/**'
+      - 'apps/ios/VatraWatch/**'
+      - 'apps/ios/project.yml'
+      - 'apps/ios/scripts/screenshots.sh'
+      - '.github/workflows/apple-screenshots.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  screenshots:
+    name: Screenshots
+    runs-on: macos-15
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      # VATRA_INVITE_URL is the demo hub's pairing deep link (vatra://pair?h=…&c=…). Without it the
+      # captures show the pairing screen; with it they show the demo house, which is what a store
+      # listing must show. It is a secret because the invite is single-use.
+      - name: Capture screenshots
+        env:
+          VATRA_INVITE_URL: ${{ secrets.VATRA_INVITE_URL }}
+        run: bash apps/ios/scripts/screenshots.sh capture
+
+      - name: Upload the screenshots
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: vatra-appstore-screenshots
+          path: apps/ios/build/shots/*.png
+          if-no-files-found: error
+          retention-days: 30
+
+      # The run has to say WHAT it captured: a size the store refuses is a silent failure otherwise.
+      - name: Report the sizes captured
+        if: always()
+        run: bash apps/ios/scripts/screenshots.sh verify

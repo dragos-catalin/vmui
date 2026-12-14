@@ -77,77 +77,54 @@ Write-Ok "account: $account"
 Write-Ok "project=$Project  region=$Region  service=$Service  domain=$Domain"
 
 # ---------- the exact commands ----------
-$create = @(
-    'gcloud', 'beta', 'run', 'domain-mappings', 'create',
-    '--service', $Service,
-    '--domain', $Domain,
-    '--region', $Region,
-    '--project', $Project
-)
-$describe = @(
-    'gcloud', 'beta', 'run', 'domain-mappings', 'describe',
-    '--domain', $Domain,
-    '--region', $Region,
-    '--project', $Project
-)
-$listService = @(
-    'gcloud', 'run', 'services', 'describe', $Service,
-    '--region', $Region,
-    '--project', $Project,
-    '--format', 'value(status.url)'
+$svcArgs = @(
+  'run', 'services', 'describe', $Service,
+  '--region', $Region,
+  '--project', $Project,
+  '--format', 'value(status.url)'
 )
 
 function Show-Cmd($argv) { Write-Host ('   $ ' + ($argv -join ' ')) -ForegroundColor DarkGray }
 
 Write-Step '1. Confirm the demo service exists (read-only)'
-Show-Cmd $listService
+Show-Cmd (@('gcloud') + $svcArgs)
 if ($dry) {
     Write-Note 'dry run: skipped. Expected to print the vatra-demo *.run.app URL.'
 } else {
-    $svcUrl = (& gcloud @($listService[1..($listService.Count - 1)]) 2>&1 | Out-String).Trim()
-    if ($LASTEXITCODE -ne 0 -or -not $svcUrl) { throw "cannot read service $Service in ${Project}/${Region}: $svcUrl" }
-    Write-Ok "service url: $svcUrl"
+  # Informational only: the switch below does not depend on it, so a read failure is a warning,
+  # never a reason to stop (it used to throw and block everything).
+  $svcUrl = (& gcloud @svcArgs 2>&1 | Out-String).Trim()
+  if ($LASTEXITCODE -ne 0 -or -not $svcUrl) { Write-Note "could not read the service URL (exit $LASTEXITCODE): $svcUrl" }
+  else { Write-Ok "service url: $svcUrl" }
 }
 
-Write-Step "2. Create the domain mapping ($Domain -> $Service)"
-Show-Cmd $create
+Write-Step "2. Does the product domain actually SERVE? (the only real precondition)"
+# A Cloud Run **domain mapping is not available here**: measured 2026-12-14, creating one in
+# europe-central2 answers `501 Creating domain mappings is not allowed in europe-central2`
+# (UNIMPLEMENTED). Do NOT build the plan on it. The domain can be published by any of:
+#   (a) a global external HTTPS load balancer in front of the service (serverless NEG) — works in
+#       every region, a few dollars a month;
+#   (b) a reverse proxy on the Pi (Caddy already runs there) with the DNS pointing at the home IP;
+#   (c) a proxy/CDN in front (Cloudflare, Vercel) that terminates TLS for the domain.
+# Whatever the route, the SWITCH below must only run once the domain answers 200 — otherwise every
+# store listing would point at a host that does not resolve.
+$ProbeUrl = "https://$Domain/privacy"
 if ($dry) {
-    Write-Note 'dry run: not executed. Re-run with -Apply.'
-    Write-Note "expected DNS record the mapping returns:"
-    Write-Note "   $ExpectedRecord"
+  Write-Note "dry run: would probe $ProbeUrl (expect HTTP 200 with the Vatra privacy page)."
+  Write-Note "dry run: the URL switch in step 3 is skipped unless that probe answers 2xx."
 } else {
-    if ($PSCmdlet.ShouldProcess("$Domain -> $Service ($Project/$Region)", 'gcloud beta run domain-mappings create')) {
-        & gcloud @($create[1..($create.Count - 1)]) 2>&1 | Out-Host
-        if ($LASTEXITCODE -ne 0) {
-            # A mapping that already exists exits non-zero; that is fine, continue to describe.
-            Write-Note "create exited $LASTEXITCODE (already mapped? continuing to describe)"
-        }
-    }
-}
-
-Write-Step '3. Print the DNS records the mapping returned'
-Show-Cmd $describe
-if ($dry) {
-    Write-Note 'dry run: not executed.'
-} else {
-    $json = (& gcloud @($describe[1..($describe.Count - 1)]) '--format=json' 2>&1 | Out-String)
-    if ($LASTEXITCODE -ne 0) { throw "cannot describe mapping: $json" }
-    $recs = @()
-    try {
-        $obj = $json | ConvertFrom-Json
-        $recs = @($obj.status.resourceRecords)
-    } catch { Write-Note "could not parse describe output as JSON; printing raw" }
-    Write-Host ''
-    if ($recs.Count) {
-        Write-Ok ("DNS record(s) to add in Brivio > DNS > dragoscatalin.ro:")
-        foreach ($r in $recs) {
-            Write-Host ("   {0}  {1}  {2}" -f $r.name, $r.type, $r.rrdata) -ForegroundColor Green
-        }
-    } else {
-        Write-Note "No resource records in the response yet (Google may need minutes to provision)."
-        Write-Note "Re-run: $($describe -join ' ') --format=json"
-        Write-Note "Expected for a subdomain: $ExpectedRecord"
-    }
+  $code = 0
+  try {
+    $code = [int](& curl.exe -sS -o NUL -w '%{http_code}' --max-time 20 $ProbeUrl 2>$null)
+  } catch { $code = 0 }
+  if ($code -lt 200 -or $code -ge 400) {
+    Write-Note "PROBE FAILED: $ProbeUrl answered '$code' (0 = could not connect/resolve)."
+    Write-Note "The domain is not serving yet, so the store URLs are deliberately NOT switched."
+    Write-Note "Publish it with one of the routes above, then re-run this script."
+    Write-Note "Expected DNS for a subdomain, if you front it with a Google load balancer: $ExpectedRecord"
+    exit 1
+  }
+  Write-Ok "$ProbeUrl answered $code - the domain serves."
 }
 
 Write-Host ''
@@ -176,7 +153,8 @@ foreach ($rel in $SwitchFiles) {
   if ($dry) {
     Write-Note "dry run: would rewrite $rel ($DemoHost -> $TargetBase)"
   } elseif ($PSCmdlet.ShouldProcess($rel, "replace $DemoHost -> $TargetBase")) {
-    Set-Content -LiteralPath $p -Value ($txt.Replace($DemoHost, $TargetBase)) -NoNewline -Encoding utf8
+    # No BOM: these are JSON files, and a BOM makes JSON.parse fail on the consumer side.
+    [System.IO.File]::WriteAllText($p, $txt.Replace($DemoHost, $TargetBase), (New-Object System.Text.UTF8Encoding($false)))
     Write-Ok "rewrote $rel"
   }
 }
