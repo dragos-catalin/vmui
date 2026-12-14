@@ -522,5 +522,7 @@ provided path`) and the job ended `failure` — with the error naming the STEP, 
   to an older cache with the same Xcode, so the first run after an Xcode or project-structure change pays
   the full build and the ones after it are fast. If a restored tree ever produces a stale build, bump the
   `sim-build-v1` key prefix to bust every entry.
+  **The saving itself is EXPECTED, not measured**: the run that landed this step was also the one that
+  filled the cache, so only the NEXT run can show a restored build. 38 min is the number to beat.
 - The `apple-asc.mjs help` verb errored (`Cannot read properties of undefined (reading 'startsWith')`);
   usage was read from the file header instead. Non-blocking.

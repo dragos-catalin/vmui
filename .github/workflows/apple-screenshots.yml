@@ -66,8 +66,10 @@ jobs:
 
       # The build is the long pole (MEASURED 2026-12-14 on run 49323542082: 38 of the 47.7-minute step;
       # the four captures and the watch are ~9 min together, because pairing is now one POST per device).
-      # `apps/ios/build/sim` is the `-derivedDataPath` the script builds into, so restoring it turns a
-      # ~38-minute cold build into an incremental one that recompiles what changed.
+      # `apps/ios/build/sim` is the `-derivedDataPath` the script builds into, so restoring it should turn
+      # a ~38-minute cold build into an incremental one that recompiles what changed — EXPECTED, not yet
+      # measured: the first run after this step landed could not restore anything (it is the run that fills
+      # the cache), so the saving is only visible on the run AFTER it. Treat 38 min as the number to beat.
       #
       # The key deliberately does NOT hash the sources: a source change must still hit the cache and get an
       # INCREMENTAL build, which is the whole point. What it keys on is what would make a restored tree
