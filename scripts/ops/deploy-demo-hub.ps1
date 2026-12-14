@@ -16,7 +16,11 @@ param(
   [string]$ImageName = 'hub',
   [string]$HubName = 'Vatra Home',
   [string]$Tag = '',
-  [switch]$SkipBuild
+  [switch]$SkipBuild,
+  # Cloud Build fails this image at `next build` (exit 1 with no message, ~16 min in, twice — while the
+  # SAME command exits 0 on this machine), so the default is to build with the local Docker daemon and
+  # push. Use -Cloud only to retry the cloud path once someone has diagnosed that difference.
+  [switch]$Cloud
 )
 
 $ErrorActionPreference = 'Stop'
@@ -40,12 +44,23 @@ $dirty = (git status --porcelain | Measure-Object).Count
 if ($dirty -gt 0) { Write-Warning "$dirty path(s) uncommitted in the working tree; the image is built from the TREE, so they WILL be baked in." }
 
 if (-not $SkipBuild) {
-  Write-Host "== building $image`:$Tag in Cloud Build with BuildKit (this is the slow step, ~5-10 min)"
-  # --config, not --tag: the Dockerfile's `RUN --mount=type=cache` needs BuildKit, and --tag builds with
-  # the legacy builder, which dies on the first cache mount.
-  Invoke-Gcloud @('builds', 'submit', '--config', 'deploy/demo/cloudbuild.yaml', '--substitutions', "_IMAGE=$image`:$Tag",
-    '--project', $Project, '--suppress-logs', '.') | Out-Null
-  Write-Host '== build submitted'
+  if ($Cloud) {
+    Write-Host "== building $image`:$Tag in Cloud Build with BuildKit"
+    # --config, not --tag: the Dockerfile's `RUN --mount=type=cache` needs BuildKit, and --tag builds
+    # with the legacy builder, which dies on the first cache mount.
+    Invoke-Gcloud @('builds', 'submit', '--config', 'deploy/demo/cloudbuild.yaml', '--substitutions', "_IMAGE=$image`:$Tag",
+      '--project', $Project, '--suppress-logs', '.') | Out-Null
+    Write-Host '== build submitted'
+  }
+  else {
+    Write-Host "== building $image`:$Tag with the LOCAL docker daemon (BuildKit) and pushing"
+    # The Dockerfile's `RUN --mount=type=cache` needs BuildKit; the docker driver in Docker Desktop 29
+    # is BuildKit by default. --push needs a registry the daemon can authenticate to — gcloud's
+    # credential helper is configured by `gcloud auth configure-docker <region>-docker.pkg.dev`.
+    & docker buildx build --platform linux/amd64 --tag "$image`:$Tag" --push .
+    if ($LASTEXITCODE -ne 0) { throw "docker buildx build --push failed (exit $LASTEXITCODE)" }
+    Write-Host '== pushed'
+  }
 }
 
 $digest = (Invoke-Gcloud @('artifacts', 'docker', 'images', 'describe', "$image`:$Tag", '--project', $Project, '--format=value(image_summary.digest)') | Select-Object -First 1).Trim()
