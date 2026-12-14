@@ -476,13 +476,13 @@ App Icon**. The macOS record takes no separate 1024 icon (its icon comes from th
 `apple-screenshots.yml`, committed and size-checked**. They all show the **demo house** (the watch is
 paired for its own capture, §4.1), so they show the app **in use** (Guideline 2.3.3), not mockups:
 
-| Class                   | Accepted sizes (Apple, §4)                                          | On disk                                          | Status                   |
-| ----------------------- | ------------------------------------------------------------------- | ------------------------------------------------ | ------------------------ |
-| iPhone 6.9″ / 6.5″      | 1260 × 2736 · 1290 × 2796 · **1320 × 2868**                         | `store/graphics/appstore/iphone-6.9-{en,ro}.png` | **present**              |
-| iPad 13″                | 2048 × 2732 · **2064 × 2752**                                       | `store/graphics/appstore/ipad-13-{en,ro}.png`    | **present**              |
-| Apple Watch             | 422 × 514 · 416 × 496 · 396 × 484 (the runtime picks the case size) | `store/graphics/appstore/watch-{en,ro}.png` (416 × 496, 23 237 / 20 677 B) | **present**              |
-| iPhone (Dynamic Island) | 1398 × 2034 · 2007 × 2853                                           | — (the 6.9″ set is the one submitted)            | not needed               |
-| Mac                     | 1280 × 800 · 1440 × 900 · 2560 × 1600 · 2880 × 1800                 | none                                             | **MISSING**              |
+| Class                   | Accepted sizes (Apple, §4)                                          | On disk                                                                    | Status      |
+| ----------------------- | ------------------------------------------------------------------- | -------------------------------------------------------------------------- | ----------- |
+| iPhone 6.9″ / 6.5″      | 1260 × 2736 · 1290 × 2796 · **1320 × 2868**                         | `store/graphics/appstore/iphone-6.9-{en,ro}.png`                           | **present** |
+| iPad 13″                | 2048 × 2732 · **2064 × 2752**                                       | `store/graphics/appstore/ipad-13-{en,ro}.png`                              | **present** |
+| Apple Watch             | 422 × 514 · 416 × 496 · 396 × 484 (the runtime picks the case size) | `store/graphics/appstore/watch-{en,ro}.png` (416 × 496, 23 237 / 20 677 B) | **present** |
+| iPhone (Dynamic Island) | 1398 × 2034 · 2007 × 2853                                           | — (the 6.9″ set is the one submitted)                                      | not needed  |
+| Mac                     | 1280 × 800 · 1440 × 900 · 2560 × 1600 · 2880 × 1800                 | none                                                                       | **MISSING** |
 
 `node scripts/store-shots/check-committed.mjs` fails in CI if any committed App Store PNG leaves the
 sizes above (Apple accepts more than one size per slot; the catalogue in `scripts/store-shots/stores.mjs`

@@ -8,15 +8,15 @@ other apps, and the API key itself is valid (`apple-asc.mjs whoami` → `http: 2
 
 ## Already done for you (do not repeat)
 
-| Thing                              | State                                                                                                                                          |
-| ---------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
-| The four Actions secrets           | `ASC_KEY_ID`, `ASC_ISSUER_ID`, `ASC_KEY_P8`, `ASC_TEAM_ID` are set on the repo                                                                 |
-| The app builds on a Mac            | `release-apps.yml` → `component: ios`, `dry_run: true` is **green** (run `49203670600`)                                                        |
-| Screenshots exist for both locales | committed in `store/graphics/appstore/` (1320×2868 iPhone, 2064×2752 iPad, 416×496 Apple Watch; en+ro), captured by `apple-screenshots.yml`   |
+| Thing                              | State                                                                                                                                                       |
+| ---------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| The four Actions secrets           | `ASC_KEY_ID`, `ASC_ISSUER_ID`, `ASC_KEY_P8`, `ASC_TEAM_ID` are set on the repo                                                                              |
+| The app builds on a Mac            | `release-apps.yml` → `component: ios`, `dry_run: true` is **green** (run `49203670600`)                                                                     |
+| Screenshots exist for both locales | committed in `store/graphics/appstore/` (1320×2868 iPhone, 2064×2752 iPad, 416×496 Apple Watch; en+ro), captured by `apple-screenshots.yml`                 |
 | Screenshots can be uploaded by API | `node scripts/ops/appstore-shots.mjs --upload --apply` — no console drag-and-drop; needs the app record to exist first (see §9.0 of the submission runbook) |
-| Listing copy, EN + RO              | `store/listing/apple-appstore.{en,ro}.json`, 34 fields, key-for-key identical, gated by `store/scripts/check-limits.mjs` (8 files, 0 failures) |
-| Legal URLs answer 200              | `/privacy`, `/legal`, `/account/delete` on the demo host, re-verified 2026-12-13                                                               |
-| The App IDs, in the Apple team     | all five registered + capabilities enabled — table below                                                                                       |
+| Listing copy, EN + RO              | `store/listing/apple-appstore.{en,ro}.json`, 34 fields, key-for-key identical, gated by `store/scripts/check-limits.mjs` (8 files, 0 failures)              |
+| Legal URLs answer 200              | `/privacy`, `/legal`, `/account/delete` on the demo host, re-verified 2026-12-13                                                                            |
+| The App IDs, in the Apple team     | all five registered + capabilities enabled — table below                                                                                                    |
 
 ## Why the bundle id is `ro.vatra.home`
 
