@@ -23,9 +23,9 @@ const report = (over = {}) => ({
   },
   apple: [
     {
-      bundleId: "ro.vatra.app",
+      bundleId: "ro.vatra.home",
       country: "us",
-      url: "https://itunes.apple.com/lookup?bundleId=ro.vatra.app&country=us",
+      url: "https://itunes.apple.com/lookup?bundleId=ro.vatra.home&country=us",
       status: 200,
       resultCount: 0,
       verdict: "NOT_LIVE",

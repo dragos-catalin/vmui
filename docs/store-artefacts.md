@@ -115,16 +115,16 @@ Screenshots: `store/graphics/windows-shots.md`.
 
 ## 3. Apple — App Store (iOS) + Mac App Store
 
-| Artefact                   | Path                                   | Bytes  | Pixels    | Feeds                                                                                                  |
-| -------------------------- | -------------------------------------- | ------ | --------- | ------------------------------------------------------------------------------------------------------ |
-| App icon                   | `store/graphics/apple-icon-1024.png`   | 11 274 | 1024×1024 | App Store / Mac App Store icon (1024×1024)                                                             |
-| App Store listing (EN)     | `store/listing/apple-appstore.en.json` | 4 359  | —         | iOS/iPadOS/watchOS listing, en-US                                                                      |
-| App Store listing (RO)     | `store/listing/apple-appstore.ro.json` | 4 744  | —         | iOS/iPadOS/watchOS listing, ro-RO                                                                      |
-| Mac App Store listing (EN) | `store/listing/apple-macos.en.json`    | 4 391  | —         | macOS listing, en-US                                                                                   |
-| Mac App Store listing (RO) | `store/listing/apple-macos.ro.json`    | 4 649  | —         | macOS listing, ro-RO                                                                                   |
-| XcodeGen spec              | `apps/ios/project.yml`                 | —      | —         | bundle id `ro.vatra.app`, `MARKETING_VERSION 0.4.0`, `CURRENT_PROJECT_VERSION 1` (iOS 18 / watchOS 11) |
+| Artefact                   | Path                                   | Bytes  | Pixels    | Feeds                                                                                                   |
+| -------------------------- | -------------------------------------- | ------ | --------- | ------------------------------------------------------------------------------------------------------- |
+| App icon                   | `store/graphics/apple-icon-1024.png`   | 11 274 | 1024×1024 | App Store / Mac App Store icon (1024×1024)                                                              |
+| App Store listing (EN)     | `store/listing/apple-appstore.en.json` | 4 359  | —         | iOS/iPadOS/watchOS listing, en-US                                                                       |
+| App Store listing (RO)     | `store/listing/apple-appstore.ro.json` | 4 744  | —         | iOS/iPadOS/watchOS listing, ro-RO                                                                       |
+| Mac App Store listing (EN) | `store/listing/apple-macos.en.json`    | 4 391  | —         | macOS listing, en-US                                                                                    |
+| Mac App Store listing (RO) | `store/listing/apple-macos.ro.json`    | 4 649  | —         | macOS listing, ro-RO                                                                                    |
+| XcodeGen spec              | `apps/ios/project.yml`                 | —      | —         | bundle id `ro.vatra.home`, `MARKETING_VERSION 0.4.0`, `CURRENT_PROJECT_VERSION 1` (iOS 18 / watchOS 11) |
 
-- App Store bundle id `ro.vatra.app` (SKU `vatra-ios`); Mac App Store bundle id `ro.vatra.desktop`
+- App Store bundle id `ro.vatra.home` (SKU `vatra-ios`); Mac App Store bundle id `ro.vatra.desktop`
   (SKU `vatra-macos`).
 - **Screenshots are missing** — iPhone 1320×2868 (or 1398×2034), iPad 2064×2752, Apple Watch
   416×496, Mac 2560×1600. They require the Simulator or a device, so no Mac with Metal is available

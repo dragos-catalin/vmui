@@ -2,7 +2,7 @@
 
 Everything here is prepared and verified; the only thing left is a human clicking through the ASC web
 UI, because App Store Connect has **no API to create an app record**. Measured 2026-12-14:
-`GET /v1/apps?filter[bundleId]=ro.vatra.app` answers `total: 0` while the same account holds eight
+`GET /v1/apps?filter[bundleId]=ro.vatra.home` answers `total: 0` while the same account holds eight
 other apps, and the API key itself is valid (`apple-asc.mjs whoami` → `http: 200`, key
 `H7M88F6NNP`, team `S6D533QSV2`).
 
@@ -15,6 +15,31 @@ other apps, and the API key itself is valid (`apple-asc.mjs whoami` → `http: 2
 | Screenshots exist for both locales | `apple-screenshots.yml` produces `iphone-{en,ro}.png` 1320×2868 and `ipad-{en,ro}.png` 2064×2752                                               |
 | Listing copy, EN + RO              | `store/listing/apple-appstore.{en,ro}.json`, 34 fields, key-for-key identical, gated by `store/scripts/check-limits.mjs` (8 files, 0 failures) |
 | Legal URLs answer 200              | `/privacy`, `/legal`, `/account/delete` on the demo host, re-verified 2026-12-13                                                               |
+| The App IDs, in the Apple team     | all five registered + capabilities enabled — table below                                                                                       |
+
+## Why the bundle id is `ro.vatra.home`
+
+The iOS project carried `ro.vatra.app` until 2026-12-14, but that App ID **cannot be registered**: the
+App ID namespace is global across developer accounts, and `POST /v1/bundleIds` for it answers
+`HTTP 409 An App ID with Identifier 'ro.vatra.app' is not available` while it is absent from this
+team's 38 bundle ids. The Android app had already hit the same wall on Google Play and uses
+`ro.vatra.home` (`apps/android/app/build.gradle.kts` says so in a comment), so iOS was aligned to that
+id rather than inventing a third identity. Registered 2026-12-14 with the App Store Connect API
+(`scripts` beside `.copilot-tmp/asc-register.mjs`), each one verified by reading its capabilities back:
+
+| Identifier                          | Apple id   | Capabilities                       |
+| ----------------------------------- | ---------- | ---------------------------------- |
+| `ro.vatra.home`                     | G4L5X4VY3Y | `APP_GROUPS`, `PUSH_NOTIFICATIONS` |
+| `ro.vatra.home.widgets`             | X6YT9BD5G5 | `APP_GROUPS`                       |
+| `ro.vatra.home.nse`                 | 9736FGLJVD | `APP_GROUPS`, `PUSH_NOTIFICATIONS` |
+| `ro.vatra.home.watchkitapp`         | 3WWFL86VN4 | `APP_GROUPS`                       |
+| `ro.vatra.home.watchkitapp.widgets` | DDSWCKAW38 | `APP_GROUPS`                       |
+
+`APP_GROUPS` is what the shared `group.ro.vatra` container needs (app, widgets, notification service,
+watch, watch widgets all read it), and `PUSH_NOTIFICATIONS` is what `aps-environment` in `project.yml`
+needs — the notification service extension gets its own copy so it can receive the mutable-content
+pushes. Apple adds `IN_APP_PURCHASE` to a new App ID by default; we sell nothing in-app, so it is
+inert.
 
 ## The record: what to type, in this order
 
@@ -23,7 +48,7 @@ other apps, and the API key itself is valid (`apple-asc.mjs whoami` → `http: 2
    - Platforms: **iOS** (iPadOS and watchOS ride along, keep them).
    - Name: `Vatra` — this is the App Store name, ≤30 chars, and it must be free.
    - Primary language: **English (U.S.)**.
-   - Bundle ID: `ro.vatra.app` (select it; it appears once the App ID exists in the developer portal).
+   - Bundle ID: `ro.vatra.home` (select it; it appears once the App ID exists in the developer portal).
    - SKU: `vatra-ios` (internal only, never shown).
 3. **App Information**
    - Category: **Lifestyle**, secondary **Utilities**.

@@ -69,7 +69,7 @@ if ($Service -contains 'push') {
     if (gcloud secrets list --project $Project "--filter=name~$($optional[$k])$" --format='value(name)') { $secrets[$k] = $optional[$k] }
   }
   $secrets.Values | ForEach-Object { Grant $_ }
-  $envs = "VATRA_CLOUD_DOMAIN=vatra.dragoscatalin.ro,VATRA_CLOUD_RELAY=$RelayAddr,VATRA_CLOUD_RELAY_PIN=$RelayPin,APNS_TOPIC=ro.vatra.app"
+  $envs = "VATRA_CLOUD_DOMAIN=vatra.dragoscatalin.ro,VATRA_CLOUD_RELAY=$RelayAddr,VATRA_CLOUD_RELAY_PIN=$RelayPin,APNS_TOPIC=ro.vatra.home"
   gcloud run deploy vatra-push --image $img --project $Project --region $Region --service-account $sa `
     --allow-unauthenticated --min-instances 1 --max-instances 1 --cpu 1 --memory 256Mi --concurrency 200 `
     "--set-env-vars=^@^$($envs -replace ',', '@')@VATRA_CLOUD_ALLOW_HUBS=$AllowHubs" "--set-secrets=$(SecretEnv $secrets)" `

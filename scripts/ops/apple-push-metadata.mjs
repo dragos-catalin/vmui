@@ -19,7 +19,7 @@
 //   node scripts/ops/apple-push-metadata.mjs                   # DRY-RUN (default): print requests, send nothing
 //   node scripts/ops/apple-push-metadata.mjs --apply           # actually send (requires the app record)
 //   node scripts/ops/apple-push-metadata.mjs --bundle-id ro.vatra.desktop
-//   node scripts/ops/apple-push-metadata.mjs --bundle-id=ro.vatra.app --apply
+//   node scripts/ops/apple-push-metadata.mjs --bundle-id=ro.vatra.home --apply
 //
 // Field names + the create-vs-update flow verified 2026-12-13 against
 // https://developer.apple.com/documentation/appstoreconnectapi :
@@ -76,7 +76,7 @@ const EDITABLE_VERSION_STATES = new Set([
 // ---------- args ---------------------------------------------------------------
 
 function parseArgs(argv) {
-  const out = { bundleId: "ro.vatra.app", apply: false, dryRun: false };
+  const out = { bundleId: "ro.vatra.home", apply: false, dryRun: false };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (a === "--apply") out.apply = true;

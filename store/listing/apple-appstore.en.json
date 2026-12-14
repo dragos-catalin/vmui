@@ -1,9 +1,9 @@
 {
-  "$comment": "App Store (iOS + iPadOS + watchOS) listing — Vatra, bundle id ro.vatra.app. Limits mirror E:\\gh\\codai\\scripts\\ops\\ios\\asc-listing.mjs LIMITS and App Store Connect: name <= 30, subtitle <= 30, description <= 4000, keywords <= 100 (comma-separated), promotionalText <= 170.",
+  "$comment": "App Store (iOS + iPadOS + watchOS) listing — Vatra, bundle id ro.vatra.home. Limits mirror E:\\gh\\codai\\scripts\\ops\\ios\\asc-listing.mjs LIMITS and App Store Connect: name <= 30, subtitle <= 30, description <= 4000, keywords <= 100 (comma-separated), promotionalText <= 170.",
   "meta": {
     "store": "Apple App Store",
     "surface": "iOS / iPadOS / watchOS",
-    "bundleId": "ro.vatra.app",
+    "bundleId": "ro.vatra.home",
     "sku": "vatra-ios",
     "locale": "en-US",
     "language": "English",
@@ -35,7 +35,7 @@
     "devices": ["iPhone", "iPad", "Apple Watch"]
   },
   "_ownerActions": [
-    "TODO(owner): create the App Store Connect app record for ro.vatra.app and accept the agreements.",
+    "TODO(owner): create the App Store Connect app record for ro.vatra.home and accept the agreements.",
     "TODO(owner): Apple Developer team id + provisioning (the app is currently built unsigned; see docs/product/AUDIT-2026-12-13-publish-readiness.md).",
     "TODO(owner): confirm the mailboxes support@dragoscatalin.ro / privacy@dragoscatalin.ro exist.",
     "TODO(owner): if a dedicated product domain is chosen (docs/product/PLAN.md), move every base URL together (one VATRA_CLOUD_DOMAIN value)."

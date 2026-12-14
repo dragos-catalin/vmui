@@ -110,7 +110,7 @@ decrypts it per send and refuses a handle whose `h` ≠ the calling hub (`403 {"
   `vatra` = `data`. Background: `aps.content-available:1`, priority 5. Liveactivity: topic
   `<bundle>.push-type.liveactivity`, `aps.event`, `attributes-type`, `attributes`, `content-state`
   = `activity.state`, `alert` with the same loc keys, stale +120 s, dismissal +300 s.
-  Topic `APNS_TOPIC` (default `ro.vatra.app`), key from secrets `apns-auth-key-p8`, `apns-key-id`,
+  Topic `APNS_TOPIC` (default `ro.vatra.home`), key from secrets `apns-auth-key-p8`, `apns-key-id`,
   `apple-team-id`.
 - FCM: HTTP v1 data-only `message.data = data + {"kind":kind}`, android priority high/normal, ttl.
 - result: `200 {"status":200}`; token gone (APNs 410 / BadDeviceToken / Unregistered, FCM

@@ -32,7 +32,7 @@ Variables marked _file_ may instead be given as `<NAME>_FILE` (path to a mounted
 | `PORT`                                                                  | default 8080                                                                 |
 | `VATRA_PUSH_HANDLE_KEY` _file_                                          | 32 bytes, base64 (std or url). Missing → handles/push answer 503             |
 | `APNS_KEY` _file_                                                       | `.p8` PEM text; with `APNS_KEY_ID` _file_, `APNS_TEAM_ID` _file_             |
-| `APNS_TOPIC`                                                            | default `ro.vatra.app`                                                       |
+| `APNS_TOPIC`                                                            | default `ro.vatra.home`                                                       |
 | `FCM_SERVICE_ACCOUNT_JSON` _file_                                       | service account JSON with `firebase.messaging` rights                        |
 | `VATRA_CLOUD_SIGNING_KEY` _file_                                        | Ed25519 PKCS8 PEM; signs relay tokens                                        |
 | `VATRA_CLOUD_RELAY`                                                     | returned to hubs; default `relay.<domain>:8443`                              |

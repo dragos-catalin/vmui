@@ -29,9 +29,9 @@ const ACT = "b".repeat(64);
 
 describe("APNs payload", () => {
   it("is a visible, mutable alert carrying the shared card shape without action bodies", () => {
-    const [r, ...rest] = apnsRequests(card({ kind: "water", priority: "default" }), { token: TOKEN, sandbox: false }, "ro.vatra.app");
+    const [r, ...rest] = apnsRequests(card({ kind: "water", priority: "default" }), { token: TOKEN, sandbox: false }, "ro.vatra.home");
     expect(rest).toEqual([]);
-    expect(r?.headers).toMatchObject({ "apns-push-type": "alert", "apns-priority": "10", "apns-topic": "ro.vatra.app", "apns-collapse-id": "door" });
+    expect(r?.headers).toMatchObject({ "apns-push-type": "alert", "apns-priority": "10", "apns-topic": "ro.vatra.home", "apns-collapse-id": "door" });
     const aps = r?.payload.aps as Record<string, unknown>;
     expect(aps).toMatchObject({ "mutable-content": 1, category: "vatra.water", "interruption-level": "active", alert: { title: "Sună la ușă", subtitle: "Poarta", body: "Interfon" } });
     expect("sound" in aps).toBe(false);
@@ -41,13 +41,13 @@ describe("APNs payload", () => {
   });
 
   it("rings the intercom as time-sensitive and starts the Live Activity when the phone gave a token", () => {
-    const reqs = apnsRequests(card(), { token: TOKEN, sandbox: true, activityToken: ACT }, "ro.vatra.app");
+    const reqs = apnsRequests(card(), { token: TOKEN, sandbox: true, activityToken: ACT }, "ro.vatra.home");
     expect(reqs).toHaveLength(2);
     expect((reqs[0]?.payload.aps as Record<string, unknown>)["interruption-level"]).toBe("time-sensitive");
     const la = reqs[1] as ApnsRequest;
     expect(la.token).toBe(ACT);
     expect(la.sandbox).toBe(true);
-    expect(la.headers).toMatchObject({ "apns-push-type": "liveactivity", "apns-topic": "ro.vatra.app.push-type.liveactivity" });
+    expect(la.headers).toMatchObject({ "apns-push-type": "liveactivity", "apns-topic": "ro.vatra.home.push-type.liveactivity" });
     expect(la.payload.aps).toMatchObject({ event: "start", "attributes-type": "IntercomAttributes", attributes: { cardId: "c1" }, "content-state": { ringing: true, canOpen: true } });
     // no activity token, or not a ring: no Live Activity
     expect(apnsRequests(card(), { token: TOKEN, sandbox: false }, "x")).toHaveLength(1);
@@ -55,7 +55,7 @@ describe("APNs payload", () => {
   });
 
   it("a dismissed card becomes a silent background push", () => {
-    const [r] = apnsRequests(card({ dismissedAt: new Date() } as Partial<LocalizedCard>), { token: TOKEN, sandbox: false }, "ro.vatra.app");
+    const [r] = apnsRequests(card({ dismissedAt: new Date() } as Partial<LocalizedCard>), { token: TOKEN, sandbox: false }, "ro.vatra.home");
     expect(r?.headers).toMatchObject({ "apns-push-type": "background", "apns-priority": "5" });
     expect(r?.payload).toMatchObject({ aps: { "content-available": 1 }, vatra: { type: "dismiss", id: "c1" } });
   });

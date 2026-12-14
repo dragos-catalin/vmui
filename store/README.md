@@ -15,7 +15,7 @@ store/
   listing/
     microsoft-store.en.json   microsoft-store.ro.json   # Partner Center (id ro.vatra.desktop)
     google-play.en.json       google-play.ro.json       # Play (package ro.vatra.home) + dataSafety
-    apple-appstore.en.json    apple-appstore.ro.json    # App Store iOS (bundle ro.vatra.app)
+    apple-appstore.en.json    apple-appstore.ro.json    # App Store iOS (bundle ro.vatra.home)
     apple-macos.en.json       apple-macos.ro.json       # Mac App Store (bundle ro.vatra.desktop)
   graphics/
     play-icon-512.png                     # Google Play icon          512x512   PNG, no alpha

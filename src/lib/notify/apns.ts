@@ -8,7 +8,7 @@ import { upPayload } from "./unifiedpush";
 
 // Apple Push (P8-02) for the Vatra iPhone / iPad / watch app, direct: the hub holds an APNs auth key (.p8)
 // of the team that signs the app — APNS_KEY (PEM text or a file path), APNS_KEY_ID, APNS_TEAM_ID,
-// APNS_TOPIC (bundle id, default ro.vatra.app). Hubs without an Apple account use the Vatra Cloud relay
+// APNS_TOPIC (bundle id, default ro.vatra.home). Hubs without an Apple account use the Vatra Cloud relay
 // instead (./relay.ts, end-to-end sealed; the app registers push kind "relay").
 // The alert is visible (iOS has no reliable data-only wake), mutable-content lets the Notification Service
 // Extension fetch the full card and attach the action buttons; `vatra` carries the same string fields as
@@ -25,7 +25,7 @@ const SANDBOX = "https://api.sandbox.push.apple.com";
 type Direct = { key: KeyObject; keyId: string; teamId: string };
 
 function topic(): string {
-  return credential("APNS_TOPIC") ?? "ro.vatra.app";
+  return credential("APNS_TOPIC") ?? "ro.vatra.home";
 }
 
 let direct: Direct | null | undefined;

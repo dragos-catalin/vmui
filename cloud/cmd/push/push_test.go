@@ -321,26 +321,26 @@ var at = time.Unix(1_800_000_000, 0)
 
 func TestAPNsAlertGolden(t *testing.T) {
 	p := Push{Type: "alert", Priority: "high", Collapse: "door", TTL: 60, Kind: "intercom", Data: map[string]string{"id": "c1", "e": "x"}}
-	r := buildAPNs(p, "ro.vatra.app", at)
+	r := buildAPNs(p, "ro.vatra.home", at)
 	want := `{"aps":{"alert":{"loc-key":"VATRA_PUSH_BODY","title-loc-key":"VATRA_PUSH_TITLE_INTERCOM"},"category":"vatra.intercom","interruption-level":"time-sensitive","mutable-content":1,"sound":"default","thread-id":"door"},"vatra":{"e":"x","id":"c1"}}`
 	if got := mustJSON(t, r.Body); got != want {
 		t.Fatalf("body\n got %s\nwant %s", got, want)
 	}
-	wantH := map[string]string{"apns-topic": "ro.vatra.app", "apns-push-type": "alert", "apns-priority": "10", "apns-collapse-id": "door", "apns-expiration": "1800000060"}
+	wantH := map[string]string{"apns-topic": "ro.vatra.home", "apns-push-type": "alert", "apns-priority": "10", "apns-collapse-id": "door", "apns-expiration": "1800000060"}
 	for k, v := range wantH {
 		if r.Headers[k] != v {
 			t.Fatalf("header %s = %q want %q", k, r.Headers[k], v)
 		}
 	}
 	p.Priority = "normal"
-	r = buildAPNs(p, "ro.vatra.app", at)
+	r = buildAPNs(p, "ro.vatra.home", at)
 	if !strings.Contains(string(r.Body), `"interruption-level":"active"`) || strings.Contains(string(r.Body), "sound") || r.Headers["apns-priority"] != "5" {
 		t.Fatalf("normal alert %s %v", r.Body, r.Headers)
 	}
 }
 
 func TestAPNsBackgroundGolden(t *testing.T) {
-	r := buildAPNs(Push{Type: "background", Priority: "high", Kind: "sync", Data: map[string]string{"id": "c2"}}, "ro.vatra.app", at)
+	r := buildAPNs(Push{Type: "background", Priority: "high", Kind: "sync", Data: map[string]string{"id": "c2"}}, "ro.vatra.home", at)
 	if got := mustJSON(t, r.Body); got != `{"aps":{"content-available":1},"vatra":{"id":"c2"}}` {
 		t.Fatalf("body %s", got)
 	}
@@ -354,12 +354,12 @@ func TestAPNsLiveActivityGolden(t *testing.T) {
 		Event: "start", AttributesType: "IntercomAttributes",
 		Attributes: json.RawMessage(`{"cardId":"c1"}`), State: json.RawMessage(`{"ringing":true,"since":0,"e":"x"}`),
 	}}
-	r := buildAPNs(p, "ro.vatra.app", at)
+	r := buildAPNs(p, "ro.vatra.home", at)
 	want := `{"aps":{"alert":{"loc-key":"VATRA_PUSH_BODY","title-loc-key":"VATRA_PUSH_TITLE_INTERCOM"},"attributes":{"cardId":"c1"},"attributes-type":"IntercomAttributes","content-state":{"e":"x","ringing":true,"since":0},"dismissal-date":1800000300,"event":"start","sound":"default","stale-date":1800000120,"timestamp":1800000000}}`
 	if got := mustJSON(t, r.Body); got != want {
 		t.Fatalf("body\n got %s\nwant %s", got, want)
 	}
-	if r.Headers["apns-topic"] != "ro.vatra.app.push-type.liveactivity" || r.Headers["apns-push-type"] != "liveactivity" {
+	if r.Headers["apns-topic"] != "ro.vatra.home.push-type.liveactivity" || r.Headers["apns-push-type"] != "liveactivity" {
 		t.Fatalf("headers %v", r.Headers)
 	}
 }
@@ -386,10 +386,10 @@ func TestAPNsSenderOverHTTP(t *testing.T) {
 		}
 	}))
 	defer srv.Close()
-	a := NewAPNs(k, "KEYID12345", "TEAM123456", "ro.vatra.app")
+	a := NewAPNs(k, "KEYID12345", "TEAM123456", "ro.vatra.home")
 	a.SandboxURL, a.ProdURL, a.Client = srv.URL, srv.URL+"/prod", srv.Client()
 	res, err := a.SendAPNs(context.Background(), true, "abc", Push{Type: "alert", Kind: "door"}, at)
-	if err != nil || res.Status != 200 || gotPath != "/3/device/abc" || gotTopic != "ro.vatra.app" {
+	if err != nil || res.Status != 200 || gotPath != "/3/device/abc" || gotTopic != "ro.vatra.home" {
 		t.Fatalf("send %v %v %s", res, err, gotPath)
 	}
 	// verify the ES256 provider token

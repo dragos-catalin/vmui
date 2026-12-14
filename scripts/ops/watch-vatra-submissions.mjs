@@ -36,7 +36,7 @@ const PLAY_URL = `https://play.google.com/store/apps/details?id=${encodeURICompo
 // The Play listing title is "Vatra — home & machines"; the app name is the live marker.
 const PLAY_NAME_MARKER = "Vatra";
 
-const APPLE_BUNDLE_ID = "ro.vatra.app";
+const APPLE_BUNDLE_ID = "ro.vatra.home";
 const APPLE_COUNTRIES = ["us", "ro"];
 
 const LEGAL_URLS = [

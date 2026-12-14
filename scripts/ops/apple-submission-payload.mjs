@@ -152,7 +152,7 @@ for (const [file, surface, locale] of FILES) {
 
 const payload = {
   generatedAt: new Date().toISOString(),
-  note: "iOS/iPadOS/watchOS share one App Store Connect record (bundle ro.vatra.app); the Mac App Store is a SEPARATE record (bundle ro.vatra.desktop) — the two bundle IDs differ, so they cannot be one multi-platform record.",
+  note: "iOS/iPadOS/watchOS share one App Store Connect record (bundle ro.vatra.home); the Mac App Store is a SEPARATE record (bundle ro.vatra.desktop) — the two bundle IDs differ, so they cannot be one multi-platform record.",
   listings,
 };
 

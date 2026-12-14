@@ -41,7 +41,7 @@ const FIXTURE = {
 // A report with no probe failures: Play NOT_LIVE is not an error; every legal URL answered 2xx.
 const OK_PLAY = { id: "ro.vatra.home", url: "https://play.google.com/x", status: 404, nameFound: false, verdict: "NOT_LIVE", error: null };
 const OK_APPLE = [
-  { bundleId: "ro.vatra.app", country: "us", url: "https://itunes.apple.com/x", status: 200, resultCount: 0, verdict: "NOT_LIVE", error: null },
+  { bundleId: "ro.vatra.home", country: "us", url: "https://itunes.apple.com/x", status: 200, resultCount: 0, verdict: "NOT_LIVE", error: null },
 ];
 const OK_LEGAL = [
   {

@@ -101,11 +101,11 @@ node scripts/ops/watch-vatra-submissions.mjs --assets-only
 
 ## What it can see (public, no login)
 
-| Target          | Source                                                          | "Live" means                                           | "Not live yet" means                     |
-| --------------- | --------------------------------------------------------------- | ------------------------------------------------------ | ---------------------------------------- |
-| **Google Play** | `play.google.com/store/apps/details?id=ro.vatra.home`           | HTTP 200 **and** the page carries the app name "Vatra" | HTTP 404, or a 200 page without the name |
-| **Apple**       | `itunes.apple.com/lookup?bundleId=ro.vatra.app&country={us,ro}` | `resultCount > 0` (prints track name + version)        | `resultCount == 0`                       |
-| **Legal URLs**  | a plain GET (redirects followed)                                | the status codes printed (2xx)                         | a non-2xx status (reported as-is)        |
+| Target          | Source                                                           | "Live" means                                           | "Not live yet" means                     |
+| --------------- | ---------------------------------------------------------------- | ------------------------------------------------------ | ---------------------------------------- |
+| **Google Play** | `play.google.com/store/apps/details?id=ro.vatra.home`            | HTTP 200 **and** the page carries the app name "Vatra" | HTTP 404, or a 200 page without the name |
+| **Apple**       | `itunes.apple.com/lookup?bundleId=ro.vatra.home&country={us,ro}` | `resultCount > 0` (prints track name + version)        | `resultCount == 0`                       |
+| **Legal URLs**  | a plain GET (redirects followed)                                 | the status codes printed (2xx)                         | a non-2xx status (reported as-is)        |
 
 The legal probes are:
 
@@ -230,11 +230,14 @@ For those, log in to the console — the URLs are below.
 - All apps for the developer:
   `https://play.google.com/console/u/0/developers/5206135689750310170/app-list`
 
-> The package on Play is **`ro.vatra.home`** (Play already had `ro.vatra.app`). The Android and Apple
-> bundle ids remain `ro.vatra.app`; only the Play listing id is different. Public listing:
+> The package on Play is **`ro.vatra.home`**: Play already had `ro.vatra.app`, so the Android app moved
+> to `ro.vatra.home`. Apple kept `ro.vatra.app` for a while and could never register it (another
+> account owns that App ID globally), so on 2026-12-14 iOS was aligned to `ro.vatra.home` too — both
+> platforms now carry the same id, and the App IDs for iOS exist in the team (see
+> `appstore-connect-record.md`). Public listing:
 > `https://play.google.com/store/apps/details?id=ro.vatra.home`.
 
-### App Store Connect (iOS / iPadOS / watchOS — bundle `ro.vatra.app`)
+### App Store Connect (iOS / iPadOS / watchOS — bundle `ro.vatra.home`)
 
 - Apps list: `https://appstoreconnect.apple.com/apps`
 - My apps → Vatra → **App Store** tab (version + review status): open the app from the list above.

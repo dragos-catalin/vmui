@@ -24,19 +24,19 @@ Vatra’s two Apple targets have **different bundle IDs**:
 
 | Surface                | Bundle ID          | Where it comes from                        |
 | ---------------------- | ------------------ | ------------------------------------------ |
-| iOS / iPadOS / watchOS | `ro.vatra.app`     | `apps/ios/project.yml`                     |
+| iOS / iPadOS / watchOS | `ro.vatra.home`    | `apps/ios/project.yml`                     |
 | macOS (Tauri)          | `ro.vatra.desktop` | `apps/desktop/src-tauri/tauri.conf.json:6` |
 
 Therefore **two separate app records**:
 
 | Record | Platforms                                                  | SKU           | Bundle ID          |
 | ------ | ---------------------------------------------------------- | ------------- | ------------------ |
-| iOS    | iOS, iPadOS, watchOS (watchOS is part of the iOS platform) | `vatra-ios`   | `ro.vatra.app`     |
+| iOS    | iOS, iPadOS, watchOS (watchOS is part of the iOS platform) | `vatra-ios`   | `ro.vatra.home`    |
 | macOS  | macOS                                                      | `vatra-macos` | `ro.vatra.desktop` |
 
 > **Note for the owner.** The task brief said “a macOS Tauri build with the same bundle id”. That is
 > **not** what the tree contains — `tauri.conf.json` sets `ro.vatra.desktop`. If the intent is a
-> single multi-platform record, the macOS bundle ID must first be changed to `ro.vatra.app`; do not
+> single multi-platform record, the macOS bundle ID must first be changed to `ro.vatra.home`; do not
 > do that lightly (it changes the app’s identity and any existing installs). Absent that change, ship
 > **two records**.
 
@@ -284,7 +284,7 @@ smoke test, not a submission artifact.
    signed in ASC → Business.
 2. **App Store Connect accounts/roles** and the two app records (§1), with the SKUs above.
 3. **Signing identity**: an Apple Development/distribution certificate + provisioning profiles for
-   `ro.vatra.app` (+ `.widgets`, `.nse`, `.watchkitapp`) and `ro.vatra.desktop`; `DEVELOPMENT_TEAM`
+   `ro.vatra.home` (+ `.widgets`, `.nse`, `.watchkitapp`) and `ro.vatra.desktop`; `DEVELOPMENT_TEAM`
    set for `xcodebuild`.
 4. **An Apple-silicon build host** (GitHub `macos-26` runner or a Scaleway Mac mini M4 / Tart) for
    archive + upload — `vmui-mac` is insufficient (no Metal, no signing). Tracked as `DC-054`.
@@ -320,7 +320,7 @@ smoke test, not a submission artifact.
 > (`node ~/.copilot/bin/apple-asc.mjs whoami` → HTTP 200, team `S6D533QSV2`) and both lookups return
 > `meta.paging.total: 0`:
 >
-> - `GET /v1/apps?filter[bundleId]=ro.vatra.app` → **total 0**
+> - `GET /v1/apps?filter[bundleId]=ro.vatra.home` → **total 0**
 > - `GET /v1/apps?filter[bundleId]=ro.vatra.desktop` → **total 0**
 >
 > Neither bundle id is among the account’s 13 existing apps. **Do not run `--apply` until a record
@@ -341,7 +341,7 @@ Do this once per record (iOS and macOS are **two** records — §1). Repeat step
    tick **macOS**.
 4. **Name**: `Vatra` (≤ 30 chars; if already taken, use `Vatra — Home` and fix the name in step 8).
 5. **Primary Language**: `English (U.S.)`.
-6. **Bundle ID**: select `ro.vatra.app` (iOS) / `ro.vatra.desktop` (macOS) from the dropdown — it
+6. **Bundle ID**: select `ro.vatra.home` (iOS) / `ro.vatra.desktop` (macOS) from the dropdown — it
    appears only after the bundle id exists in Certificates, Identifiers & Profiles (owner-gated, §7).
 7. **SKU**: `vatra-ios` (iOS) / `vatra-macos` (macOS). Any unique private string works.
 8. **User Access**: leave **Full Access**, then **Create**.
@@ -360,7 +360,7 @@ Hitting a missing record fails loudly (message in §9.3).
 
 ```powershell
 # 1. PREVIEW (default mode) — prints every request it WOULD send and sends NOTHING.
-node scripts/ops/apple-push-metadata.mjs --dry-run                                # iOS record ro.vatra.app
+node scripts/ops/apple-push-metadata.mjs --dry-run                                # iOS record ro.vatra.home
 node scripts/ops/apple-push-metadata.mjs --bundle-id ro.vatra.desktop --dry-run   # macOS record
 
 # 2. APPLY — only after the record exists and the dry-run reads clean.
@@ -405,7 +405,7 @@ Notes that matter:
 Two records × two locales = four listing files. The push writes the **same field shape** for both
 surfaces; only the copy differs. `meta.bundleId` selects the file, `meta.locale` the locale.
 
-| Push field (ASC object)                                       | iOS `ro.vatra.app` (en-US / `ro`)    | macOS `ro.vatra.desktop` (en-US / `ro`) | Source key                                     |
+| Push field (ASC object)                                       | iOS `ro.vatra.home` (en-US / `ro`)   | macOS `ro.vatra.desktop` (en-US / `ro`) | Source key                                     |
 | ------------------------------------------------------------- | ------------------------------------ | --------------------------------------- | ---------------------------------------------- |
 | `name` (appInfoLocalization)                                  | `Vatra`                              | `Vatra`                                 | `name`                                         |
 | `subtitle` (appInfoLocalization)                              | `Home & machines` / `Casă și mașini` | `Home & machines` / `Casă și mașini`    | `subtitle`                                     |
@@ -430,7 +430,7 @@ transport (`node ~/.copilot/bin/apple-asc.mjs GET <path>`):
 
 | What to verify                          | GET                                                                           | Expect                                                                                |
 | --------------------------------------- | ----------------------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
-| The app record exists                   | `/v1/apps?filter[bundleId]=ro.vatra.app`                                      | `total: 1`                                                                            |
+| The app record exists                   | `/v1/apps?filter[bundleId]=ro.vatra.home`                                     | `total: 1`                                                                            |
 | The App Info                            | `/v1/apps/{appId}/appInfos`                                                   | 1 item                                                                                |
 | App name/subtitle/localized privacy URL | `/v1/appInfos/{appInfoId}/appInfoLocalizations`                               | one YAML entry per locale (`en-US`, `ro`) with `name`, `subtitle`, `privacyPolicyUrl` |
 | The category                            | `/v1/appInfos/{appInfoId}` (with `include=primaryCategory,secondaryCategory`) | the ids you pushed                                                                    |
@@ -439,7 +439,7 @@ transport (`node ~/.copilot/bin/apple-asc.mjs GET <path>`):
 A missing record prints this **verbatim** (and exits 1):
 
 ```
-ERROR: no App Store Connect app record for bundle id "ro.vatra.app" - GET /v1/apps?filter[bundleId]=ro.vatra.app returned total 0. Creating the app record is a WEB-UI-ONLY step (there is no API for it): create it in App Store Connect (Apps -> + -> New App, Bundle ID "ro.vatra.app"), then re-run this command with --apply.
+ERROR: no App Store Connect app record for bundle id "ro.vatra.home" - GET /v1/apps?filter[bundleId]=ro.vatra.home returned total 0. Creating the app record is a WEB-UI-ONLY step (there is no API for it): create it in App Store Connect (Apps -> + -> New App, Bundle ID "ro.vatra.home"), then re-run this command with --apply.
 ```
 
 ### 9.4 What stays MANUAL (not covered by the push)

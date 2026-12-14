@@ -20,12 +20,12 @@ upload it_: an XcodeGen spec, a `build.sh`, and a `macos-15` `ios` job in `.gith
 that archives + exports + uploads, gated on four App Store Connect secrets. What is missing is **not a
 Mac** — it is **X**:
 
-| #   | Missing                                                                                | Gate                               | Who   |
-| --- | -------------------------------------------------------------------------------------- | ---------------------------------- | ----- |
-| X1  | The App Store Connect **app record** for `ro.vatra.app`                                | Web UI only (Apple exposes no API) | Owner |
-| X2  | The Apple **App ID** `ro.vatra.app` in the account (the `bundleIds` list is empty too) | Web UI / developer portal          | Owner |
-| X3  | Four **Repository Actions secrets** (`ASC_*`)                                          | Settings → Secrets                 | Owner |
-| X4  | A **screenshots workflow** + `apps/ios/scripts/screenshots.sh` (none exist today)      | Code                               | Agent |
+| #   | Missing                                                                                 | Gate                               | Who   |
+| --- | --------------------------------------------------------------------------------------- | ---------------------------------- | ----- |
+| X1  | The App Store Connect **app record** for `ro.vatra.home`                                | Web UI only (Apple exposes no API) | Owner |
+| X2  | The Apple **App ID** `ro.vatra.home` in the account (the `bundleIds` list is empty too) | Web UI / developer portal          | Owner |
+| X3  | Four **Repository Actions secrets** (`ASC_*`)                                           | Settings → Secrets                 | Owner |
+| X4  | A **screenshots workflow** + `apps/ios/scripts/screenshots.sh` (none exist today)       | Code                               | Agent |
 
 **X4 is DONE (2026-12-14).** `apps/ios/scripts/screenshots.sh` (modes `list` / `capture` / `verify`)
 and `.github/workflows/apple-screenshots.yml` exist — dispatch the workflow, or run
@@ -90,12 +90,12 @@ signable/uploadable artifact, and never a Simulator screenshot (**VERIFIED** in
 Live lookups (same key, read-only GETs, re-run 2026-12-14):
 
 ```
-GET /v1/apps?filter[bundleId]=ro.vatra.app        -> meta.paging.total: 0   (data: [])
+GET /v1/apps?filter[bundleId]=ro.vatra.home       -> meta.paging.total: 0   (data: [])
 GET /v1/apps?filter[bundleId]=ro.vatra.desktop    -> meta.paging.total: 0   (data: [])
-GET /v1/bundleIds?filter[identifier]=ro.vatra.app -> meta.paging.total: 0   (data: [])
+GET /v1/bundleIds?filter[identifier]=ro.vatra.home -> meta.paging.total: 0   (data: [])
 ```
 
-So **neither the app record nor even the App ID `ro.vatra.app` exists** in the team — the account
+So **neither the app record nor even the App ID `ro.vatra.home` exists** in the team — the account
 holds 13 other apps (`vitals`, `titi`, `brivio`, `caelia`, `codwen`, `marcai`, `mixai`), so the key and
 team are healthy and this is genuinely a Vatra gap, not a credential problem.
 
@@ -169,14 +169,14 @@ No Apple build, sign, archive or Simulator step can run here. Stated plainly, no
 
 ## What the tree already contains (so the runner needs no new app code)
 
-| Piece                 | Path                                                      | Read                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
-| --------------------- | --------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| XcodeGen spec         | `apps/ios/project.yml`                                    | Targets `Vatra` (`ro.vatra.app`), `VatraWidgets` (`.widgets`), `VatraNotificationService` (`.nse`), `VatraWatch` (`.watchkitapp`), `VatraWatchWidgets` (`.watchkitapp.widgets`); `MARKETING_VERSION 0.4.0`, `CURRENT_PROJECT_VERSION 1`, `SWIFT_VERSION 6.0`, `DEVELOPMENT_TEAM: ${DEVELOPMENT_TEAM}`, `CODE_SIGN_STYLE: Automatic`; entitlements declared inline (aps-environment, keychain group `ro.vatra.shared`, app group `group.ro.vatra`, NFC, time-sensitive). |
-| Build script          | `apps/ios/scripts/build.sh`                               | `test` = `swift test VatraCore`; `build` = app-icon → `xcodegen` → `xcodebuild … CODE_SIGNING_ALLOWED=NO` (unsigned). Pinned XcodeGen **2.46.0** (sha256 checked).                                                                                                                                                                                                                                                                                                      |
-| Swift package         | `apps/ios/VatraCore/`                                     | Wire models, `HubClient`, `Pairing`, `PushPayload`, contract tests against `docs/api/fixtures/`.                                                                                                                                                                                                                                                                                                                                                                        |
-| Windows driver        | `scripts/ios-build.ps1`                                   | Ships the committed tree over Tailscale SSH to `vmui-mac` and runs `build.sh` — **unsigned smoke test only**; not a submission path.                                                                                                                                                                                                                                                                                                                                    |
-| Signing secrets       | `.github/workflows/release-apps.yml` (header + `ios` job) | Names `ASC_KEY_ID`, `ASC_ISSUER_ID`, `ASC_KEY_P8`, `ASC_TEAM_ID`; runs on **`macos-15`**; archives, exports an App Store `.ipa`, uploads with `xcrun altool --upload-app`.                                                                                                                                                                                                                                                                                              |
-| Screenshot automation | —                                                         | **Absent.** `rg` over `apps/ios/**` finds no `simctl`/`screenshot` script. This is X4.                                                                                                                                                                                                                                                                                                                                                                                  |
+| Piece                 | Path                                                      | Read                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| --------------------- | --------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| XcodeGen spec         | `apps/ios/project.yml`                                    | Targets `Vatra` (`ro.vatra.home`), `VatraWidgets` (`.widgets`), `VatraNotificationService` (`.nse`), `VatraWatch` (`.watchkitapp`), `VatraWatchWidgets` (`.watchkitapp.widgets`); `MARKETING_VERSION 0.4.0`, `CURRENT_PROJECT_VERSION 1`, `SWIFT_VERSION 6.0`, `DEVELOPMENT_TEAM: ${DEVELOPMENT_TEAM}`, `CODE_SIGN_STYLE: Automatic`; entitlements declared inline (aps-environment, keychain group `ro.vatra.shared`, app group `group.ro.vatra`, NFC, time-sensitive). |
+| Build script          | `apps/ios/scripts/build.sh`                               | `test` = `swift test VatraCore`; `build` = app-icon → `xcodegen` → `xcodebuild … CODE_SIGNING_ALLOWED=NO` (unsigned). Pinned XcodeGen **2.46.0** (sha256 checked).                                                                                                                                                                                                                                                                                                       |
+| Swift package         | `apps/ios/VatraCore/`                                     | Wire models, `HubClient`, `Pairing`, `PushPayload`, contract tests against `docs/api/fixtures/`.                                                                                                                                                                                                                                                                                                                                                                         |
+| Windows driver        | `scripts/ios-build.ps1`                                   | Ships the committed tree over Tailscale SSH to `vmui-mac` and runs `build.sh` — **unsigned smoke test only**; not a submission path.                                                                                                                                                                                                                                                                                                                                     |
+| Signing secrets       | `.github/workflows/release-apps.yml` (header + `ios` job) | Names `ASC_KEY_ID`, `ASC_ISSUER_ID`, `ASC_KEY_P8`, `ASC_TEAM_ID`; runs on **`macos-15`**; archives, exports an App Store `.ipa`, uploads with `xcrun altool --upload-app`.                                                                                                                                                                                                                                                                                               |
+| Screenshot automation | —                                                         | **Absent.** `rg` over `apps/ios/**` finds no `simctl`/`screenshot` script. This is X4.                                                                                                                                                                                                                                                                                                                                                                                   |
 
 The `ios` job already in `release-apps.yml` is the archive/upload half; the **screenshots half has no
 workflow at all**.
@@ -199,7 +199,7 @@ workflow at all**.
 (b) only earns its 24 h floor once someone needs _interactive_ Apple-silicon sessions across several
 repos — that is what DC-054 is for, and it is not required to ship Vatra iOS.
 
-**First concrete step (route a):** the **owner creates the App Store Connect record** for `ro.vatra.app`
+**First concrete step (route a):** the **owner creates the App Store Connect record** for `ro.vatra.home`
 (the web-UI-only step, §9.0 of `docs/runbooks/appstore-connect-submission.md`), which also mints the
 App ID X2 depends on. The agent can prepare everything around it now (secrets checklist, the screenshots
 workflow, the archive job — already written).
@@ -276,7 +276,7 @@ referenced by `release-apps.yml`; the same key the helper uses today (team `S6D5
 ### Owner-gated (a human click; the agent prepares around it)
 
 1. **Apple Developer Program** enrolment + **Account Holder agreement** signed (ASC → Business).
-2. **Register the App ID `ro.vatra.app`** (X2) — currently absent from the account.
+2. **Register the App ID `ro.vatra.home`** (X2) — currently absent from the account.
 3. **Create the two app records** (X1; iOS and macOS are separate records — see §1 of the ASC runbook),
    SKUs `vatra-ios` / `vatra-macos`. **Web UI only, no API.**
 4. **DSA trader verification** and (if used) the critical-alerts entitlement request.
@@ -424,7 +424,7 @@ I did not invent it.
 
 ## First-step list (ordered)
 
-1. **Owner:** accept the Account Holder agreement and **create the ASC app record** for `ro.vatra.app`
+1. **Owner:** accept the Account Holder agreement and **create the ASC app record** for `ro.vatra.home`
    (iOS record, SKU `vatra-ios`), which registers the App ID (X1, X2).
 2. **DONE (agent, 2026-12-14):** the four Actions secrets `ASC_KEY_ID`, `ASC_ISSUER_ID`, `ASC_KEY_P8`,
    `ASC_TEAM_ID` are **set on `dragos-catalin/vmui`**, copied straight from `dragos-devcloud` Secret

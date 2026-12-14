@@ -1,9 +1,9 @@
 {
-  "$comment": "Listare App Store (iOS + iPadOS + watchOS) — Vatra, bundle id ro.vatra.app. Limitele oglindesc E:\\gh\\codai\\scripts\\ops\\ios\\asc-listing.mjs LIMITS și App Store Connect: name <= 30, subtitle <= 30, description <= 4000, keywords <= 100 (separate prin virgulă), promotionalText <= 170.",
+  "$comment": "Listare App Store (iOS + iPadOS + watchOS) — Vatra, bundle id ro.vatra.home. Limitele oglindesc E:\\gh\\codai\\scripts\\ops\\ios\\asc-listing.mjs LIMITS și App Store Connect: name <= 30, subtitle <= 30, description <= 4000, keywords <= 100 (separate prin virgulă), promotionalText <= 170.",
   "meta": {
     "store": "Apple App Store",
     "surface": "iOS / iPadOS / watchOS",
-    "bundleId": "ro.vatra.app",
+    "bundleId": "ro.vatra.home",
     "sku": "vatra-ios",
     "locale": "ro",
     "language": "Română",
@@ -35,7 +35,7 @@
     "devices": ["iPhone", "iPad", "Apple Watch"]
   },
   "_ownerActions": [
-    "TODO(owner): creează înregistrarea aplicației în App Store Connect pentru ro.vatra.app și acceptă acordurile.",
+    "TODO(owner): creează înregistrarea aplicației în App Store Connect pentru ro.vatra.home și acceptă acordurile.",
     "TODO(owner): Apple Developer team id + provisioning (aplicația se construiește acum nesemnată; vezi docs/product/AUDIT-2026-12-13-publish-readiness.md).",
     "TODO(owner): confirmă că există cutiile poștale support@dragoscatalin.ro și privacy@dragoscatalin.ro.",
     "TODO(owner): dacă se alege un domeniu de produs dedicat (docs/product/PLAN.md), mută toate URL-urile de bază împreună (o singură valoare VATRA_CLOUD_DOMAIN)."

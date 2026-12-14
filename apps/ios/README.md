@@ -1,6 +1,6 @@
 # Vatra for iPhone, iPad and Apple Watch (apps/ios)
 
-SwiftUI app, iOS 18+ / watchOS 11+, bundle `ro.vatra.app`. Same hub contract and features as
+SwiftUI app, iOS 18+ / watchOS 11+, bundle `ro.vatra.home`. Same hub contract and features as
 [apps/android](../android): pairing (QR `vatra://pair`, Bonjour `_vatra._tcp`, e-mail + password, or a
 4-digit approval), Home / Lights / Alerts / Settings, several homes, push, presence, NFC tags.
 
@@ -35,4 +35,4 @@ shared keychain. Cards arrive AES-256-GCM encrypted under a generic localised al
 or fetches `/api/v1/app/push/card` (P10-03, `docs/product/cloud/CONTRACT.md`). A hub with its own APNs
 key (`APNS_KEY` / `APNS_KEY_ID` / `APNS_TEAM_ID`) still gets `apns: true` and `kind: apns` direct.
 
-Signing and TestFlight wait for the App Store Connect record of `ro.vatra.app` (owner step, P8-04).
+Signing and TestFlight wait for the App Store Connect record of `ro.vatra.home` (owner step, P8-04).

@@ -50,7 +50,7 @@ func main() {
 		if keyID == "" || team == "" {
 			log.Fatal("APNS_KEY set but APNS_KEY_ID / APNS_TEAM_ID missing")
 		}
-		s.APNs = NewAPNs(key, keyID, team, envOr("APNS_TOPIC", "ro.vatra.app"))
+		s.APNs = NewAPNs(key, keyID, team, envOr("APNS_TOPIC", "ro.vatra.home"))
 	}
 
 	if sa := httpx.Env("FCM_SERVICE_ACCOUNT_JSON"); sa != "" {

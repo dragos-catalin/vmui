@@ -29,7 +29,7 @@ cd "$HERE"
 
 OUT="$HERE/build/shots"
 DERIVED="$HERE/build/sim"
-BUNDLE_ID="ro.vatra.app"
+BUNDLE_ID="ro.vatra.home"
 SCHEME="Vatra"
 
 # Demo-hub credentials. With VATRA_TRY_PAIRING=1 the script pairs each captured simulator itself,

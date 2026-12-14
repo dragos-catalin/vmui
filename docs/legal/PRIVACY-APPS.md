@@ -4,7 +4,7 @@
 > this document. The two values that are still open — the postal address and the phone — are owner
 > actions listed in `docs/legal/LAWYER-CHECKLIST.md` › Owner actions, and are marked where they
 > appear; the generic `<your-hub>` / `<hubId>` forms stay generic by design. Version 0.2,
-> 2026-12-13. Applies to `ro.vatra.home` (Android, Wear OS, Google TV), `ro.vatra.app` (iOS,
+> 2026-12-13. Applies to `ro.vatra.home` (Android, Wear OS, Google TV), `ro.vatra.home` (iOS,
 > watchOS) and `ro.vatra.desktop` (Windows).
 
 ---
