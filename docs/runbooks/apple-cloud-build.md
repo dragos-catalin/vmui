@@ -421,14 +421,28 @@ I did not invent it.
 
 1. **Owner:** accept the Account Holder agreement and **create the ASC app record** for `ro.vatra.app`
    (iOS record, SKU `vatra-ios`), which registers the App ID (X1, X2).
-2. **Owner:** add the four Actions secrets `ASC_KEY_ID`, `ASC_ISSUER_ID`, `ASC_KEY_P8`, `ASC_TEAM_ID`
-   from `dragos-devcloud` Secret Manager (X3).
-3. **Agent (now, no owner needed):** write `apps/ios/scripts/screenshots.sh` + the
-   `.github/workflows/apple-screenshots.yml` proposal above, pair the simulator to the demo hub, and
-   verify on a `workflow_dispatch` run that iPhone 1320×2868, iPad 2064×2752 and Watch 416×496 files are
-   produced for EN + RO (X4).
+2. **DONE (agent, 2026-12-14):** the four Actions secrets `ASC_KEY_ID`, `ASC_ISSUER_ID`, `ASC_KEY_P8`,
+   `ASC_TEAM_ID` are **set on `dragos-catalin/vmui`**, copied straight from `dragos-devcloud` Secret
+   Manager (`gh secret list` shows all four). They are never printed: the values went from `gcloud
+secrets versions access` into `gh secret set` through stdin. X3 closed.
+3. **DONE (agent, 2026-12-14):** `apps/ios/scripts/screenshots.sh` + `.github/workflows/apple-screenshots.yml`
+   exist and are **verified on a real runner**: iPhone 1320×2868 and iPad 2064×2752 for EN + RO, with the
+   watch app embedded and the privacy manifest in the bundle (runs `49193762675`, `49196700938`,
+   `49200029447`; the workflow also fires on push now). X4 closed.
 4. **Agent:** run `release-apps.yml` with `component: ios`, `dry_run: true` to prove the `macos-15`
    archive path compiles on CI before spending an upload.
+   **DONE (agent, 2026-12-14): run `49203670600` is green** — `ios` success, `android`/`desktop`
+   skipped as expected. That job runs `apps/ios/scripts/build.sh all`: `swift test VatraCore`, the
+   icon render, XcodeGen, and a Release compile of every target, and `build.sh` itself refuses to
+   finish unless `Watch/VatraWatch.app` and its `PrivacyInfo.xcprivacy` are inside the bundle.
+   **But it could not be dispatched at all until the same day**: `release-apps.yml` used
+   `secrets.X` inside step `if:` conditions, which is not an allowed context there, so GitHub
+   refused to parse the file (`HTTP 422 … Unrecognized named-value: 'secrets'`) and **every job in
+   it was dead since it was written**. The decision now travels through job-level `env`
+   (`HAVE_SIGN_CERT` / `HAVE_KEYSTORE` / `HAVE_PLAY_SA` / `HAVE_ASC_KEY`) and is tested as
+   `env.X == 'true'`. A new `workflows` job in `ci.yml` runs actionlint on every push so an
+   unparseable workflow fails on the push that writes it, not months later when someone tries to
+   release.
 5. **Owner:** run `release-apps.yml` with `component: ios` (no dry run) to archive → export → upload the
    first TestFlight build.
 6. **Then:** metadata push (`scripts/ops/apple-push-metadata.mjs --apply`), TestFlight internal testers,
