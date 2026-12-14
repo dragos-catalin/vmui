@@ -69,6 +69,11 @@ jobs:
     timeout-minutes: 60
     permissions:
       contents: write # attach the installer to the GitHub Release on a tag
+    env:
+      # `secrets` may NOT appear in a step `if:` — GitHub refuses the whole workflow ("Unrecognized
+      # named-value: 'secrets'"), which is why this file could not be dispatched at all until
+      # 2026-12-14. The decision is computed once here, in `env`, which IS allowed in `if:`.
+      HAVE_SIGN_CERT: ${{ secrets.VATRA_SIGN_THUMBPRINT != '' }}
     steps:
       - uses: actions/checkout@v4
 
@@ -107,14 +112,14 @@ jobs:
       # (invoked by tauri.store.conf.json) refuses to run without the thumbprint, so we only
       # take this path when the secret exists and fail loudly if signtool then fails.
       - name: Build desktop (signed NSIS, Store config)
-        if: ${{ secrets.VATRA_SIGN_THUMBPRINT != '' }}
+        if: ${{ env.HAVE_SIGN_CERT == 'true' }}
         env:
           VATRA_SIGN_THUMBPRINT: ${{ secrets.VATRA_SIGN_THUMBPRINT }}
         run: pnpm --filter @vmui/desktop exec tauri build --config src-tauri/tauri.store.conf.json
 
       # Unsigned fallback so a dry run / a repo without the cert still produces an installer.
       - name: Build desktop (unsigned NSIS — no signing secret)
-        if: ${{ secrets.VATRA_SIGN_THUMBPRINT == '' }}
+        if: ${{ env.HAVE_SIGN_CERT != 'true' }}
         run: pnpm --filter @vmui/desktop exec tauri build
 
       - name: Upload NSIS installer (artifact)
@@ -144,6 +149,10 @@ jobs:
     if: ${{ github.event_name == 'push' || inputs.component == 'android' }}
     runs-on: ubuntu-latest
     timeout-minutes: 45
+    env:
+      # See the desktop job: `secrets` is not allowed in a step `if:`.
+      HAVE_KEYSTORE: ${{ secrets.ANDROID_KEYSTORE_BASE64 != '' }}
+      HAVE_PLAY_SA: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON != '' }}
     steps:
       - uses: actions/checkout@v4
 
@@ -167,7 +176,7 @@ jobs:
           echo "version_code=$code" >> "$GITHUB_OUTPUT"
 
       - name: Write release keystore from secret
-        if: ${{ secrets.ANDROID_KEYSTORE_BASE64 != '' }}
+        if: ${{ env.HAVE_KEYSTORE == 'true' }}
         env:
           ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
         run: |
@@ -200,7 +209,7 @@ jobs:
       # granted "Release to production"). Pushes straight to the PRODUCTION track. Skipped on a
       # dry run or when the secret is absent.
       - name: Publish to Google Play (production track via fastlane supply)
-        if: ${{ !inputs.dry_run && secrets.PLAY_SERVICE_ACCOUNT_JSON != '' }}
+        if: ${{ !inputs.dry_run && env.HAVE_PLAY_SA == 'true' }}
         working-directory: apps/android
         env:
           PLAY_SERVICE_ACCOUNT_JSON: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
@@ -230,6 +239,10 @@ jobs:
     if: ${{ github.event_name == 'push' || inputs.component == 'ios' }}
     runs-on: macos-15
     timeout-minutes: 60
+    env:
+      # See the desktop job: `secrets` is not an allowed context in a step `if:`. All three must be
+      # present before an archive/upload is attempted.
+      HAVE_ASC_KEY: ${{ secrets.ASC_KEY_ID != '' && secrets.ASC_ISSUER_ID != '' && secrets.ASC_KEY_P8 != '' }}
     steps:
       - uses: actions/checkout@v4
 
@@ -256,7 +269,7 @@ jobs:
       # signing / provisioning). Archives, exports an App Store .ipa and uploads it with altool.
       # `xcrun notarytool` is the macOS-app notarisation path and is not used for an iOS upload.
       - name: Sign, archive, export and upload to App Store Connect
-        if: ${{ !inputs.dry_run && secrets.ASC_KEY_ID != '' && secrets.ASC_ISSUER_ID != '' && secrets.ASC_KEY_P8 != '' }}
+        if: ${{ !inputs.dry_run && env.HAVE_ASC_KEY == 'true' }}
         working-directory: apps/ios
         env:
           ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
