@@ -64,30 +64,16 @@ jobs:
       - name: Install XcodeGen
         run: brew install xcodegen
 
-      # The build is the long pole (MEASURED 2026-12-14 on run 49323542082: 38 of the 47.7-minute step;
-      # the four captures and the watch are ~9 min together, because pairing is now one POST per device).
-      # `apps/ios/build/sim` is the `-derivedDataPath` the script builds into, so restoring it should turn
-      # a ~38-minute cold build into an incremental one that recompiles what changed — EXPECTED, not yet
-      # measured: the first run after this step landed could not restore anything (it is the run that fills
-      # the cache), so the saving is only visible on the run AFTER it. Treat 38 min as the number to beat.
-      #
-      # The key deliberately does NOT hash the sources: a source change must still hit the cache and get an
-      # INCREMENTAL build, which is the whole point. What it keys on is what would make a restored tree
-      # WRONG to reuse — the runner image's Xcode and the project structure (`project.yml`, the package
-      # manifest). `restore-keys` falls back to an older cache with the same Xcode, so the first run after
-      # any of those change is a full build (the 38 minutes), and every run after it is fast. If a cache
-      # ever produces a stale build, bump the `sim-build-v1` prefix to bust every entry at once.
-      - name: Which Xcode (part of the cache key)
-        id: xcode
-        run: echo "version=$(xcodebuild -version | head -1 | tr ' ' '-')" >> "$GITHUB_OUTPUT"
-
-      - name: Restore the Simulator build
-        uses: actions/cache@v4
-        with:
-          path: apps/ios/build/sim
-          key: sim-build-v1-${{ runner.os }}-${{ steps.xcode.outputs.version }}-${{ hashFiles('apps/ios/project.yml', 'apps/ios/VatraCore/Package.swift') }}
-          restore-keys: |
-            sim-build-v1-${{ runner.os }}-${{ steps.xcode.outputs.version }}-
+      # NO BUILD CACHE, deliberately. `apps/ios/build/sim` (the `-derivedDataPath` the script builds into)
+      # was cached here to turn the cold build into an incremental one. MEASURED 2026-12-14 on run
+      # 49363920268 — the first run that could actually restore it — the restore DID happen
+      # (`Cache hit for: sim-build-v1-…`, `Cache restored successfully`) and the build still emitted the
+      # same 120 compile lines as the three uncached runs and took 29m49s, inside their 17m28s-38m29s
+      # range (runs 49323542082 / 49347639715 / 49351158212, all uncached). A restored DerivedData does not
+      # make this xcodebuild incremental, so the step only bought a 251 MB upload plus the download.
+      # Do NOT re-add it from the reasoning "the build is the long pole, so cache it": the proof that a
+      # build cache works is a compile-line count near zero, never a wall clock that happens to be lower
+      # (the same build varies 2.2x between runs of this shared runner).
 
       # A wedged Simulator must not run the job to its ceiling with nothing to show: the step is bounded
       # (the script bounds each of its own simulator calls too), and the upload below runs even when this
