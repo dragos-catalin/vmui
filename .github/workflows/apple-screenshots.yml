@@ -51,7 +51,12 @@ jobs:
   screenshots:
     name: Screenshots
     runs-on: macos-15
-    timeout-minutes: 45
+    # Budget, MEASURED on run 49256587788: build ~9 min, then one pairing UI test per device at ~10 min
+    # each (the long pole — `xcodebuild test` builds and runs the whole UI-test target), then the
+    # captures and the watch (which is pre-booted in the background). That is already ~40 min before the
+    # watch step, so 45 min was a ceiling the job could hit with nothing wrong; the individual watch
+    # steps are bounded, so a higher ceiling does not let a wedged device burn the job.
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
