@@ -33,9 +33,10 @@
 # size — a Tauri config MERGE REPLACES ARRAYS WHOLE, so the temp config below restates the window in
 # full rather than patching one field.
 #
-# Locale: the script passes VATRA_LOCALE to the app and names the file after it. Whether the desktop app
-# honours that variable is NOT verified here — the safe procedure is to look at the two images and
-# confirm they are actually in the languages they are named after before uploading them.
+# Locale: the app does NOT read an environment variable. `apps/desktop/src-tauri/src/i18n.rs` loads
+# `<app data>/lang.txt` at startup (`app.path().app_data_dir()` -> ~/Library/Application Support/
+# ro.vatra.desktop on macOS) and defaults to "ro". MEASURED 2026-12-15: passing VATRA_LOCALE produced two
+# BYTE-IDENTICAL PNGs (one language under two names), so the script writes lang.txt before each launch.
 set -euo pipefail
 
 MODE=capture
@@ -139,10 +140,15 @@ for w in list where (w[kCGWindowOwnerPID as String] as? Int32) == pid {
 }
 SWIFT
 
+# `i18n.rs` reads `<app data>/lang.txt` ("ro" default, or "en") — not the environment.
+DATA="$HOME/Library/Application Support/ro.vatra.desktop"
+mkdir -p "$DATA"
+
 for locale in "${LOCALES[@]}"; do
   file="$OUT/mac-${locale}.png"
   log "capturing $locale"
-  VATRA_LOCALE="$locale" "$BIN" &
+  printf '%s' "$locale" > "$DATA/lang.txt"
+  "$BIN" &
   pid=$!
   id=""
   for _ in 1 2 3 4 5 6 7 8 9 10; do
