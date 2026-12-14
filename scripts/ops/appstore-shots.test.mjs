@@ -12,7 +12,7 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { run, SLOTS, ApiError, orderFiles, recordSteps } from "./appstore-shots.mjs";
+import { run, SLOTS, BUNDLES, ApiError, orderFiles, recordSteps, discoverFiles } from "./appstore-shots.mjs";
 
 const md5hex = (b) => createHash("md5").update(b).digest("hex");
 
@@ -354,6 +354,34 @@ test("SLOTS: display types and canvases for this app", () => {
   assert.deepEqual(SLOTS["ipad-13"].canvas, [2064, 2752]);
   assert.equal(SLOTS.watch.displayType, "APP_WATCH_SERIES_10");
   assert.deepEqual(SLOTS.watch.canvas, [416, 496]);
+});
+
+test("SLOTS + BUNDLES: the macOS leg is APP_DESKTOP at 1440x900 with `mac-` files", () => {
+  assert.equal(SLOTS.macos.displayType, "APP_DESKTOP");
+  assert.deepEqual(SLOTS.macos.canvas, [1440, 900]);
+  assert.equal(SLOTS.macos.prefix, "mac");
+  assert.deepEqual(BUNDLES["ro.vatra.home"].slots, ["iphone-6.9", "ipad-13", "watch"]);
+  assert.deepEqual(BUNDLES["ro.vatra.desktop"].slots, ["macos"]);
+  assert.deepEqual(BUNDLES["ro.vatra.desktop"].listings, ["apple-macos.en.json", "apple-macos.ro.json"]);
+});
+
+test("discoverFiles is bundle-aware (macos reads mac-<locale>.png, never iphone-*)", () => {
+  const dir = mkdtempSync(join(tmpdir(), "asc-bundle-"));
+  try {
+    writeFileSync(join(dir, "mac-en.png"), Buffer.from("x"));
+    writeFileSync(join(dir, "mac-ro.png"), Buffer.from("x"));
+    const mac = discoverFiles(dir, "ro.vatra.desktop");
+    assert.deepEqual(mac.files.map((f) => f.fileName), ["mac-en.png", "mac-ro.png"]);
+    assert.ok(mac.files.every((f) => f.displayType === "APP_DESKTOP"));
+    assert.deepEqual(mac.files.map((f) => f.locale), ["en-US", "ro"]);
+    // The iOS record never looks for mac files, and finds none of its own here.
+    const ios = discoverFiles(dir, "ro.vatra.home");
+    assert.equal(ios.files.length, 0);
+    assert.ok(ios.missing.every((m) => m.fileName !== "mac-en.png"));
+    assert.ok(ios.missing.some((m) => m.fileName === "iphone-6.9-en.png"));
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 });
 
 test("ApiError carries the status and body", () => {

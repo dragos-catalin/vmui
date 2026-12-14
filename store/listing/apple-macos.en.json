@@ -14,7 +14,7 @@
       "voiceAndNaming": "brand/BRAND.md"
     }
   },
-  "name": "Vatra",
+  "name": "Vatra for Mac",
   "subtitle": "Home & machines",
   "description": "Vatra puts your home in the menu bar.\n\nVatra is a private, local-first control room for one household that also runs its own machines. It pairs with your own Vatra hub — a Raspberry Pi, a mini PC or the Home Assistant add-on — on your network or reachable over the internet.\n\nWhat you can do\n• Lights, rooms and scenes from the menu bar: switch a room, run a scene, undo the last change.\n• Ambilight modes (movie / music / off) and live effects.\n• Your house notifications as native notifications, with the action buttons the hub sent — answer the door, open the gate, silence an alert.\n• Approve new phones and screens from the menu bar before they can control anything.\n• Quick PC controls reachable from your phone: lock, display off, sleep and volume.\n\nPrivacy first\n• Pair once — scan the QR code from your hub, enter the 4-digit code, or sign in. The app then reads nothing else on your Mac.\n• Your data stays on your hub and your device. No advertising, no analytics, no crash-reporting SDK, and we never sell or share your data.\n• Pairing tokens are stored in the macOS Keychain.\n\nOther\n• Romanian and English.\n• Light and dark theme.\n• Starts at login if you want, and runs out of the way in the menu bar.\n\nRequires a Vatra hub on your network or reachable over the internet.",
   "keywords": "smart home,home assistant,lights,ambilight,menu bar,remote control,machines,server,notifications",

@@ -1,9 +1,9 @@
 #!/usr/bin/env node
 // SPDX-License-Identifier: AGPL-3.0-only
 //
-// appstore-shots.mjs — upload the committed App Store screenshots
-// (store/graphics/appstore/*.png) into App Store Connect for ro.vatra.home, so the
-// owner never has to drag files in the web console.
+// appstore-shots.mjs — upload App Store screenshots into App Store Connect, so the owner never has to
+// drag files in the web console. Two records: iOS `ro.vatra.home` (store/graphics/appstore/*.png) and
+// macOS `ro.vatra.desktop` (mac-<locale>.png at 1440x900, APP_DESKTOP) — pick one with `--bundle-id`.
 //
 // It talks to the App Store Connect API directly (no console, no Xcode). Credentials
 // mirror ~/.copilot/bin/apple-asc.mjs exactly (same four GCP Secret Manager secrets in
@@ -21,7 +21,7 @@
 //
 // Usage:
 //   node scripts/ops/appstore-shots.mjs --list [--json]
-//   node scripts/ops/appstore-shots.mjs --upload [--apply] [--slot <id>] [--locale <l>] [--replace] [--json]
+//   node scripts/ops/appstore-shots.mjs --upload [--apply] [--bundle-id <id>] [--dir <path>] [--slot <id>] [--locale <l>] [--replace] [--json]
 //   node scripts/ops/appstore-shots.mjs --help
 //
 // Dry-run is the DEFAULT for --upload: reads are performed (they change nothing) and every
@@ -49,13 +49,31 @@ const SECRETS_PROJECT = process.env.APPLE_SECRETS_PROJECT || "dragos-devcloud";
 // verbatim (it lists the accepted values) — that is never swallowed.
 // --------------------------------------------------------------------------------------
 export const SLOTS = {
-  "iphone-6.9": { displayType: "APP_IPHONE_67", canvas: [1320, 2868], label: 'iPhone 6.9"' },
-  "ipad-13": { displayType: "APP_IPAD_PRO_3GEN_129", canvas: [2064, 2752], label: 'iPad 13"' },
-  watch: { displayType: "APP_WATCH_SERIES_10", canvas: [416, 496], label: "Apple Watch 46 mm" },
+  "iphone-6.9": { displayType: "APP_IPHONE_67", canvas: [1320, 2868], label: 'iPhone 6.9"', prefix: "iphone-6.9" },
+  "ipad-13": { displayType: "APP_IPAD_PRO_3GEN_129", canvas: [2064, 2752], label: 'iPad 13"', prefix: "ipad-13" },
+  watch: { displayType: "APP_WATCH_SERIES_10", canvas: [416, 496], label: "Apple Watch 46 mm", prefix: "watch" },
+  // The Mac App Store leg is a SEPARATE record (ro.vatra.desktop) whose shots are 1440x900 and whose
+  // files are named `mac-<locale>.png` (the capture script writes them that way) — hence `prefix`.
+  macos: { displayType: "APP_DESKTOP", canvas: [1440, 900], label: "Mac", prefix: "mac" },
 };
 
-// Listing files that define the iOS app's locales (the source of truth for which locales
-// exist + their suffix in store/graphics/appstore/). macos listings are a SEPARATE app record.
+// Per-recordin config: which slots and which listing files belong to it. iOS (`ro.vatra.home`) and macOS
+// (`ro.vatra.desktop`) are TWO app records with different bundle ids, screenshots and listings, so the
+// uploader must be told which one it is working on (`--bundle-id`).
+export const BUNDLES = {
+  "ro.vatra.home": {
+    slots: ["iphone-6.9", "ipad-13", "watch"],
+    listings: ["apple-appstore.en.json", "apple-appstore.ro.json"],
+    listingPrefix: "apple-appstore.",
+  },
+  "ro.vatra.desktop": {
+    slots: ["macos"],
+    listings: ["apple-macos.en.json", "apple-macos.ro.json"],
+    listingPrefix: "apple-macos.",
+  },
+};
+
+// Listing files that define the iOS app's locales (kept for callers/tests that name them directly).
 export const LISTING_FILES = ["apple-appstore.en.json", "apple-appstore.ro.json"];
 
 // App Store version states in which App Store version metadata (incl. screenshots) is editable.
@@ -536,26 +554,32 @@ const repoRoot = join(here, "..", "..");
 const graphicsDir = join(repoRoot, "store", "graphics", "appstore");
 const listingDir = join(repoRoot, "store", "listing");
 
-export function loadLocales(dir = listingDir) {
+export function loadLocales(dir = listingDir, bundleId = "ro.vatra.home") {
+  const cfg = BUNDLES[bundleId] ?? BUNDLES["ro.vatra.home"];
   const out = [];
-  for (const file of LISTING_FILES) {
+  for (const file of cfg.listings) {
     const path = join(dir, file);
     if (!existsSync(path)) continue;
     const json = JSON.parse(readFileSync(path, "utf8"));
     const locale = json?.meta?.locale;
-    const suffix = file.replace(/^apple-appstore\./, "").replace(/\.json$/, "");
+    const suffix = file.replace(cfg.listingPrefix, "").replace(/\.json$/, "");
     if (locale) out.push({ locale, suffix });
   }
   return out;
 }
 
 /** Build the upload descriptors from disk: every (slot, locale) that has a PNG. */
-export function discoverFiles(dir = graphicsDir, locales = loadLocales(), slots = SLOTS) {
+export function discoverFiles(dir = graphicsDir, bundleId = "ro.vatra.home", slotTable = SLOTS) {
+  const cfg = BUNDLES[bundleId] ?? BUNDLES["ro.vatra.home"];
+  const locales = loadLocales(listingDir, bundleId);
   const files = [];
   const missing = [];
-  for (const [slotId, spec] of Object.entries(slots)) {
+  for (const slotId of cfg.slots) {
+    const spec = slotTable[slotId];
+    if (!spec) continue;
+    const prefix = spec.prefix ?? slotId;
     for (const { locale, suffix } of locales) {
-      const fileName = `${slotId}-${suffix}.png`;
+      const fileName = `${prefix}-${suffix}.png`;
       const path = join(dir, fileName);
       if (!existsSync(path)) {
         missing.push({ slotId, locale, fileName, path });
@@ -602,7 +626,7 @@ export function orderFiles(files, manifestPath = join(graphicsDir, "shots.json")
 }
 
 function parseArgs(argv) {
-  const out = { mode: null, apply: false, replace: false, json: false, slot: null, locale: null, dir: null, help: false };
+  const out = { mode: null, apply: false, replace: false, json: false, slot: null, locale: null, dir: null, bundleId: null, help: false };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (a === "--list") out.mode = "list";
@@ -616,6 +640,8 @@ function parseArgs(argv) {
     else if (a.startsWith("--locale=")) out.locale = a.slice("--locale=".length);
     else if (a === "--dir") out.dir = argv[++i];
     else if (a.startsWith("--dir=")) out.dir = a.slice("--dir=".length);
+    else if (a === "--bundle-id") out.bundleId = argv[++i];
+    else if (a.startsWith("--bundle-id=")) out.bundleId = a.slice("--bundle-id=".length);
     else if (a === "-h" || a === "--help") out.help = true;
     else {
       console.error(`unknown argument: ${a}`);
@@ -624,6 +650,10 @@ function parseArgs(argv) {
   }
   if (out.slot && !SLOTS[out.slot]) {
     console.error(`unknown slot "${out.slot}" — one of: ${Object.keys(SLOTS).join(", ")}`);
+    process.exit(2);
+  }
+  if (out.bundleId && !BUNDLES[out.bundleId]) {
+    console.error(`unknown bundle id "${out.bundleId}" — one of: ${Object.keys(BUNDLES).join(", ")}`);
     process.exit(2);
   }
   return out;
@@ -635,6 +665,7 @@ const USAGE = `usage: node scripts/ops/appstore-shots.mjs <command> [options]
                              and the appScreenshotSets that already exist (displayType + count)
   --upload                   upload the committed screenshots (DRY-RUN by default)
     --apply                  actually send the writes
+    --bundle-id <id>         which app record: ${Object.keys(BUNDLES).join(" | ")}
     --slot <id>              only one slot: ${Object.keys(SLOTS).join(" | ")}
     --locale <l>             only one locale (e.g. en-US | ro)
     --dir <path>             source dir (default store/graphics/appstore; use
@@ -657,8 +688,9 @@ async function main() {
 
   let files = [];
   if (args.mode === "upload") {
+    const bundleId = args.bundleId || "ro.vatra.home";
     const dir = args.dir ? resolve(repoRoot, args.dir) : graphicsDir;
-    const { files: found, missing } = discoverFiles(dir);
+    const { files: found, missing } = discoverFiles(dir, bundleId);
     files = orderFiles(found);
     for (const m of missing) {
       log(`! missing ${m.fileName} for slot ${m.slotId} (${m.locale}) — not uploaded`);
@@ -677,6 +709,7 @@ async function main() {
   const result = await run({
     fetchImpl: fetch,
     credentials,
+    bundleId: args.bundleId || "ro.vatra.home",
     files,
     log,
     mode: args.mode,
