@@ -16,6 +16,11 @@ name: Apple screenshots
 # Commits land on `main` directly in this repo, so `push` is the trigger that sees them.
 on:
   workflow_dispatch:
+    inputs:
+      split:
+        description: "Capture the watch in its own parallel job. Only helps if GitHub grants two macOS runners at once: a second job that waits for one is cancelled after ~15 min with NO steps and an empty log (measured 2026-12-14, runs 49356806024 and 49360093613). It also builds the app twice, so it costs more runner minutes whatever happens."
+        type: boolean
+        default: false
   push:
     branches: [main]
     paths:
@@ -85,6 +90,9 @@ jobs:
       - name: Capture screenshots
         timeout-minutes: 70
         env:
+          # `phone` when the watch runs as its own job, `all` (the whole set) otherwise: the default
+          # path is unchanged by the split input.
+          VATRA_SHOTS_DEVICES: ${{ inputs.split && 'phone' || 'all' }}
           # Pair the simulator with the demo home first, so the shots show a home and not the pairing
           # screen (Apple 2.3.3). It goes through the app's OWN sign-in form (VatraUITests), not the
           # deep link: the link is delivered fine, but iOS then puts up its own "Open in Vatra?"
@@ -110,6 +118,50 @@ jobs:
           retention-days: 30
 
       # The run has to say WHAT it captured: a size the store refuses is a silent failure otherwise.
+      - name: Report the sizes captured
+        if: always()
+        run: bash apps/ios/scripts/screenshots.sh verify
+
+  # The watch half, opt-in (`split`). Same runner, same script, same judge — only
+  # VATRA_SHOTS_DEVICES differs, so it captures the watch pair on its own simulator and pairs only the
+  # watch. It is NOT cached and must not be: the build cache over `apps/ios/build/sim` was measured,
+  # restored, and did not make the build incremental, so it was removed from the job above.
+  #
+  # Why opt-in: a second macOS job can queue and be cancelled with no steps at all (see the input's
+  # description), which would show up as a failed run for no useful reason. And the two halves each pay
+  # their own ~20-38-minute build, so this shortens WALL CLOCK only — never the runner minutes.
+  watch-screenshots:
+    name: Watch screenshots
+    if: ${{ inputs.split }}
+    runs-on: macos-15
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Capture the watch screenshots
+        timeout-minutes: 70
+        env:
+          VATRA_SHOTS_DEVICES: watch
+          VATRA_TRY_PAIRING: "1"
+          VATRA_DEMO_HUB: https://vatra-demo-oouyuce4fq-lm.a.run.app
+          VATRA_DEMO_EMAIL: ${{ secrets.VATRA_DEMO_EMAIL }}
+          VATRA_DEMO_PASSWORD: ${{ secrets.VATRA_DEMO_PASSWORD }}
+        run: bash apps/ios/scripts/screenshots.sh capture
+
+      - name: Upload the watch screenshots
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: vatra-appstore-screenshots-watch
+          path: apps/ios/build/shots/watch-*.png
+          if-no-files-found: error
+          retention-days: 30
+
       - name: Report the sizes captured
         if: always()
         run: bash apps/ios/scripts/screenshots.sh verify

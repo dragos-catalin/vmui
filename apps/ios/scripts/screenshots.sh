@@ -145,6 +145,17 @@ PY
   *) die "unknown mode '$MODE' (use: list | capture)" ;;
 esac
 
+# Which devices to capture. `all` (default) is the committed set. `phone` (iPhone + iPad) and `watch`
+# exist so the two halves can run as two jobs of one workflow (`.github/workflows/apple-screenshots.yml`,
+# input `split`): the watch capture is a separate simulator and a separate pairing, so splitting it is
+# the only way to overlap the two. Each half mints ONLY the tokens it needs, so a watch-only job never
+# touches a phone simulator, and a half that cannot pair still fails rather than shipping a pairing shot.
+SHOTS_DEVICES="${VATRA_SHOTS_DEVICES:-all}"
+case "$SHOTS_DEVICES" in
+  all | phone | watch) ;;
+  *) die "VATRA_SHOTS_DEVICES must be all, phone or watch (got '$SHOTS_DEVICES')" ;;
+esac
+
 command -v xcodegen >/dev/null 2>&1 || die "xcodegen not on PATH (brew install xcodegen)"
 command -v xcrun >/dev/null 2>&1 || die "xcrun not found — is Xcode installed?"
 
@@ -515,15 +526,21 @@ shoot_watch() {
 
 # Pair each device that gets captured, before the loop, so every shot of it shows a home. One token per
 # device (not one for all): the hub records them as separate devices, which is what a reviewer expects.
-PHONE_TOKEN="$(pair_device "$IPHONE" vatra-ios 'Vatra iPhone')"
+PHONE_TOKEN=""
 IPAD_TOKEN=""
-[ -n "$IPAD" ] && IPAD_TOKEN="$(pair_device "$IPAD" vatra-ios 'Vatra iPad')"
-WATCH_TOKEN="$(pair_device "$WATCH" vatra-watchos 'Vatra Watch')"
+WATCH_TOKEN=""
+[ "$SHOTS_DEVICES" != "watch" ] && PHONE_TOKEN="$(pair_device "$IPHONE" vatra-ios 'Vatra iPhone')"
+[ "$SHOTS_DEVICES" != "watch" ] && [ -n "$IPAD" ] && IPAD_TOKEN="$(pair_device "$IPAD" vatra-ios 'Vatra iPad')"
+[ "$SHOTS_DEVICES" != "phone" ] && WATCH_TOKEN="$(pair_device "$WATCH" vatra-watchos 'Vatra Watch')"
 
 for lang in en ro; do
-  shoot "$IPHONE" "$lang" iphone 12 "$PHONE_TOKEN"
-  [ -n "$IPAD" ] && shoot "$IPAD" "$lang" ipad 12 "$IPAD_TOKEN"
-  shoot_watch "$WATCH" "$lang" 12 "$WATCH_TOKEN"
+  if [ "$SHOTS_DEVICES" != "watch" ]; then
+    shoot "$IPHONE" "$lang" iphone 12 "$PHONE_TOKEN"
+    [ -n "$IPAD" ] && shoot "$IPAD" "$lang" ipad 12 "$IPAD_TOKEN"
+  fi
+  if [ "$SHOTS_DEVICES" != "phone" ]; then
+    shoot_watch "$WATCH" "$lang" 12 "$WATCH_TOKEN"
+  fi
 done
 
 log "done: $(ls -1 "$OUT" | tr '\n' ' ')"
