@@ -59,11 +59,13 @@ other apps, and the API key itself is valid (`apple-asc.mjs whoami` → `http: 2
    - Note for the reviewer: the app needs that hub; sign in with the account, or open the pairing link.
 9. **Screenshots** — drag in the four PNGs from the `vatra-appstore-screenshots` artefact (per locale).
 
-## Why the screenshots show the pairing screen today
+## How the screenshots get the demo house in them
 
-The script can pair the simulator with the demo home (`VATRA_TRY_PAIRING=1` plus the demo
-credentials), and the demo's static invite was verified working (`POST /api/devices/pair` with the
-invite → `approved`). What blocks it is iOS itself: after the deep link is delivered, iOS puts up its
-own **"Open in Vatra?"** confirmation (seen in the artefact of run `49214868892`), and nothing
-headless can tap it — a UI-test target or a human at the Simulator can. Until then the screenshots
-show the pairing screen, which is honest but weaker than Guideline 2.3.3 asks for.
+`VATRA_TRY_PAIRING=1` plus the demo credentials makes `apps/ios/scripts/screenshots.sh` pair **each
+simulator** before capturing it, through the app's **own sign-in form**
+(`apps/ios/VatraUITests/PairWithDemo.swift`) — see `apple-cloud-build.md` for the run recipe. The
+pairing **deep link** is not usable for this: it is delivered and the app receives it, but iOS then
+puts up its own **"Open in Vatra?"** confirmation (artefact of run `49214868892`) and nothing
+headless can tap it. Pairing is therefore REQUIRED when it is on: with `VATRA_TRY_PAIRING=1` the run
+fails rather than shipping pairing-screen shots, and without it the script says in its own log that
+the shots are not store-ready.

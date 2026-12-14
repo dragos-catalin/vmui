@@ -9,24 +9,35 @@ import XCTest
 ///
 /// It takes no pictures on purpose: pairing is persisted in the app, and
 /// `apps/ios/scripts/screenshots.sh` keeps capturing with `simctl` afterwards, at the sizes the store
-/// requires. Skipped unless the runner supplies the demo credentials, so a developer's local
-/// `xcodebuild test` does nothing surprising.
+/// requires.
 ///
-/// Credentials reach the runner as `TEST_RUNNER_VATRA_DEMO_*` build settings, which Xcode hands to
-/// this process without the prefix.
-  // Swift 6 with SWIFT_STRICT_CONCURRENCY=complete (see project.yml): every XCUITest element API is
-  // main-actor isolated, so the test must be too — without this the UI test target fails to compile
-  // ("Call to main actor-isolated instance method 'tap()' in a synchronous nonisolated context").
-  @MainActor
-  final class PairWithDemo: XCTestCase {
+/// Credentials reach this process as `VATRA_DEMO_HUB` / `_EMAIL` / `_PASSWORD`, exported to
+/// `xcodebuild` with the `TEST_RUNNER_` prefix (which Xcode strips) — passing them as trailing build
+/// settings does NOT reach the runner, which is how run 49222088130 ended up skipping this test. With
+/// no credentials it skips, so a developer's local `xcodebuild test` does nothing surprising; with
+/// `VATRA_REQUIRE_PAIRING=1` (screenshots.sh) it fails instead, so a screenshot run can never quietly
+/// capture the pairing screen.
+// Swift 6 with SWIFT_STRICT_CONCURRENCY=complete (see project.yml): every XCUITest element API is
+// main-actor isolated, so the test must be too — without this the UI test target fails to compile
+// ("Call to main actor-isolated instance method 'tap()' in a synchronous nonisolated context").
+@MainActor
+final class PairWithDemo: XCTestCase {
   func testPairWithDemoHub() throws {
     let env = ProcessInfo.processInfo.environment
     let hub = env["VATRA_DEMO_HUB"] ?? ""
     let email = env["VATRA_DEMO_EMAIL"] ?? ""
     let password = env["VATRA_DEMO_PASSWORD"] ?? ""
-    guard !hub.isEmpty, !email.isEmpty, !password.isEmpty else {
-      throw XCTSkip("no demo credentials in the runner environment (VATRA_DEMO_HUB / _EMAIL / _PASSWORD)")
+    let missing = [("VATRA_DEMO_HUB", hub), ("VATRA_DEMO_EMAIL", email), ("VATRA_DEMO_PASSWORD", password)]
+      .filter { $0.1.isEmpty }.map(\.0)
+    guard missing.isEmpty else {
+      let why = "no demo credentials in the runner environment (missing: \(missing.joined(separator: ", ")))"
+      // screenshots.sh sets this: a run that is supposed to pair must fail, not skip, because a skip
+      // leaves it capturing the pairing screen and calling the result success (run 49222088130).
+      if env["VATRA_REQUIRE_PAIRING"] == "1" { XCTFail(why) }
+      throw XCTSkip(why)
     }
+    // Proof for the log that the values arrived, without ever printing them.
+    print("pairing: hub \(hub.count) chars, email \(email.count) chars, password \(password.count) chars")
 
     let app = XCUIApplication()
     app.launchArguments = ["-AppleLanguages", "(en)", "-AppleLocale", "en_US"]

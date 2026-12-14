@@ -33,11 +33,14 @@ and `.github/workflows/apple-screenshots.yml` exist — dispatch the workflow, o
 PNGs as the `vatra-appstore-screenshots` artefact and prints every captured size (a size the store
 refuses is otherwise a silent failure).
 
-Two honest caveats, both stated in the script itself: it has **never been run on a Mac** (it is
-written from the working `vitals` pattern + Apple's published sizes, so treat the first run's log as
-the proof), and the captures only show the demo house if `VATRA_INVITE_URL` (the demo hub's
-`vatra://pair?h=…&c=…` invite, a single-use secret) is exported — without it they show the pairing
-screen, which is not a store shot.
+The captures show the demo house when pairing is on: `VATRA_TRY_PAIRING=1` with the demo credentials
+makes the script pair each simulator **through the app's own sign-in form**
+(`apps/ios/VatraUITests/PairWithDemo.swift`), and the pairing is then REQUIRED — a run that cannot
+pair fails instead of quietly shipping pairing-screen shots. The pairing **deep link** was measured
+unusable here (run `49214868892`): it is delivered and the app receives it, but iOS puts up its own
+"Open in Vatra?" confirmation that nothing headless can tap, so the shot ended up being the pairing
+screen with a modal over it. Without `VATRA_TRY_PAIRING=1` the script still captures, so a developer
+gets pairing-screen shots and is told so.
 
 None of X1–X3 can be done from Windows, and none is a hardware problem.
 
@@ -351,9 +354,11 @@ captures it produced are the App Store sizes, not a claim about them:
 
 The same run proves the watch half is real: `== watch app embedded: Watch/VatraWatch.app`, and the
 simulators it picked are `iPhone 17 Pro Max` / `iPad Pro 13-inch (M4)`. Artefact
-`vatra-appstore-screenshots` (4 PNG, 30 days). Without `VATRA_INVITE_URL` the shots show the pairing
-screen — the script says so itself, and that is what a reviewer would see before the demo invite is
-available to the run (a fresh invite lives 5 minutes; the runner needs more).
+`vatra-appstore-screenshots` (4 PNG, 30 days). That run captured the pairing screen: it had
+`VATRA_TRY_PAIRING=1` but the credentials never reached the UI test (passed as trailing `xcodebuild`
+build settings instead of the runner's environment), so the test skipped and the run stayed green
+over shots no reviewer should see. Both halves are fixed — the test is now given the values in the
+environment and `VATRA_REQUIRE_PAIRING=1` turns a skip into a failure.
 
 **Submission prerequisites the same step now names** (run `49200029447` on `1721f786`, again push-triggered
 and green): `== watch app embedded: Watch/VatraWatch.app` and

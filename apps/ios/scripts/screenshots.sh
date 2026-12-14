@@ -32,19 +32,19 @@ DERIVED="$HERE/build/sim"
 BUNDLE_ID="ro.vatra.app"
 SCHEME="Vatra"
 
-# The pairing deep link the QR flow mints (vatra://pair?h=<hub>&c=<invite>). Export it in the
-# environment; without it the captures show the "Join a home" screen, which is not a store shot.
-INVITE_URL="${VATRA_INVITE_URL:-}"
-# Demo-hub credentials: when all three are present the script pairs the simulator itself (see
-# pair_with_demo_hub), which is what makes the shots show a real home instead of the pairing screen.
+# Demo-hub credentials. With VATRA_TRY_PAIRING=1 the script pairs each captured simulator itself,
+# through the app's own sign-in form (VatraUITests/PairWithDemo), which is what makes the shots show
+# a real home instead of the "Join a home" screen — Apple 2.3.3 asks for the app in use.
 DEMO_HUB="${VATRA_DEMO_HUB:-}"
 DEMO_EMAIL="${VATRA_DEMO_EMAIL:-}"
 DEMO_PASSWORD="${VATRA_DEMO_PASSWORD:-}"
-# Pairing is OFF by default on purpose. Measured 2026-12-14 (run 49214868892): the link is delivered
-# and the app receives it, but iOS puts up its own "Open in Vatra?" confirmation that nothing
-# headless can tap, so the capture ends up showing the pairing screen WITH a modal over it — worse
-# than the plain pairing screen. Turn it on (VATRA_TRY_PAIRING=1) only on a host where a human can
-# tap Open, or once a UI-test target does it.
+# Pairing is OFF by default so a developer's run does nothing surprising — and it is REQUIRED when it
+# is on: a run that cannot pair fails instead of quietly shipping pairing-screen shots.
+#
+# Why a UI test and not the pairing deep link (measured 2026-12-14, run 49214868892): the link IS
+# delivered and the app DOES receive it, but iOS then puts up its own "Open in Vatra?" confirmation
+# that nothing headless can tap, so that capture showed the pairing screen WITH a modal over it.
+# Typing the code into the app's sign-in form needs no confirmation at all.
 TRY_PAIRING="${VATRA_TRY_PAIRING:-0}"
 
 log() { printf '== %s\n' "$*"; }
@@ -172,40 +172,43 @@ fi
 APP="$(find "$DERIVED/Build/Products" -maxdepth 2 -name 'Vatra.app' -type d | head -1)"
 [ -n "$APP" ] || die "Vatra.app not found under $DERIVED/Build/Products"
 
-# Swift accepts several -AppleLanguages forms; the parenthesised list is the documented one.
-# Pairs the simulator with the demo hub so the shots show a real home, not the pairing screen.
-# Two ways in, in this order:
-#   1. DEMO_HUB + DEMO_EMAIL + DEMO_PASSWORD -> sign in, then mint a one-time pair link. The link is
-#      minted HERE and not stored, because a pairing invite lives 5 minutes (src/lib/devices/pairing.ts
-#      INVITE_TTL_MS) while a macOS runner takes ten; a secret holding one would always be dead.
-#   2. INVITE_URL -> use a link someone prepared (family invites last 7 days).
-# The password travels on stdin, never in argv.
-pair_with_demo_hub() {
-  local device="$1" tok link
+# Pairs ONE simulator with the demo home, through the app's own sign-in form, so every shot of that
+# device shows a real home. Called once per device before its captures: the pairing lives in that
+# simulator's app container, not in this shell.
+#
+# The credentials go in the ENVIRONMENT of xcodebuild (Apple's TEST_RUNNER_ prefix). They were
+# silently dropped when passed as trailing build settings: run 49222088130 reported "1 test skipped"
+# and the capture came out as the pairing screen, which is worse than having no shot at all because
+# it looks like a success. VATRA_REQUIRE_PAIRING turns "no credentials reached the runner" from a
+# skip into a failure, so that can never happen quietly again.
+pair_device() {
+  local device="$1" pair_log
   if [ "$TRY_PAIRING" != "1" ]; then
     log "NOTE: pairing is off (VATRA_TRY_PAIRING is not 1); the shots show the pairing screen."
-    return 1
+    return 0
   fi
-  if [ -n "$DEMO_HUB" ] && [ -n "$DEMO_EMAIL" ] && [ -n "$DEMO_PASSWORD" ]; then
-    log "signing in to $DEMO_HUB as the demo member (one-shot device token)"
-    tok="$(curl -fsS -X POST "$DEMO_HUB/api/devices/pair" -H 'content-type: application/json' --data @- <<JSON | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const j=JSON.parse(s);if(!j.token){process.exit(1)}process.stdout.write(j.token)})'
-{"name":"App Store shots","platform":"vatra-ios","email":"${DEMO_EMAIL}","password":"${DEMO_PASSWORD}"}
-JSON
-)" || { log "WARNING: the demo sign-in failed; the shots will show the pairing screen"; return 1; }
-    log "minting a one-time pairing link (valid 5 minutes, used immediately)"
-    link="$(curl -fsS -X POST "$DEMO_HUB/api/devices/pair/invite" -H "authorization: Bearer ${tok}" | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const j=JSON.parse(s);if(!j.link){process.exit(1)}process.stdout.write(j.link)})')" \
-      || { log "WARNING: could not mint a pairing link; the shots will show the pairing screen"; return 1; }
-  elif [ -n "$INVITE_URL" ]; then
-    link="$INVITE_URL"
-    log "pairing with the link from VATRA_INVITE_URL"
-  else
-    log "NOTE: neither the demo credentials nor VATRA_INVITE_URL are set, so the shots show the pairing screen"
-    return 1
+  if [ -z "$DEMO_HUB" ] || [ -z "$DEMO_EMAIL" ] || [ -z "$DEMO_PASSWORD" ]; then
+    die "VATRA_TRY_PAIRING=1 but the demo credentials are incomplete (hub / email / password), so no shot can show a home"
   fi
-  xcrun simctl launch "$device" "$BUNDLE_ID" >/dev/null 2>&1 || true
-  xcrun simctl openurl "$device" "$link" || { log "WARNING: could not open the pairing link"; return 1; }
-  sleep 8
-  return 0
+  pair_log="$DERIVED/pair-$(printf '%s' "$device" | tr ' ' '-').log"
+  log "pairing $device with $DEMO_HUB through the app's sign-in form (VatraUITests)"
+  env TEST_RUNNER_VATRA_DEMO_HUB="$DEMO_HUB" \
+      TEST_RUNNER_VATRA_DEMO_EMAIL="$DEMO_EMAIL" \
+      TEST_RUNNER_VATRA_DEMO_PASSWORD="$DEMO_PASSWORD" \
+      TEST_RUNNER_VATRA_REQUIRE_PAIRING=1 \
+    xcodebuild -project "$HERE/Vatra.xcodeproj" -scheme "$SCHEME" -configuration Debug \
+      -destination "platform=iOS Simulator,name=${device}" -derivedDataPath "$DERIVED" \
+      -only-testing:VatraUITests/PairWithDemo/testPairWithDemoHub test >"$pair_log" 2>&1 \
+    || { tail -40 "$pair_log" >&2; die "the pairing test failed on $device (full log: $pair_log)"; }
+  if grep -q "testPairWithDemoHub]' skipped" "$pair_log"; then
+    tail -40 "$pair_log" >&2
+    die "the pairing test SKIPPED on $device, so the credentials never reached the runner (full log: $pair_log)"
+  fi
+  grep -q "Test Suite 'PairWithDemo' passed" "$pair_log" \
+    || { tail -40 "$pair_log" >&2; die "the pairing test did not pass on $device (full log: $pair_log)"; }
+  # Proof that the app really got the values, without ever printing them.
+  grep -o 'pairing: hub [0-9]* chars, email [0-9]* chars, password [0-9]* chars' "$pair_log" | tail -1 || true
+  log "paired: $device shows the demo home from here on"
 }
 
 shoot() {
@@ -216,10 +219,6 @@ shoot() {
 
   log "installing $APP"
   xcrun simctl install "$device" "$APP"
-
-  # Always try to pair: the function picks the way (demo credentials first, then a prepared link) and
-  # says what it did. A failure here is reported, never fatal — the shots are still worth having.
-  pair_with_demo_hub "$device" || true
 
   log "capturing ${device} (${lang})"
   # Relaunching with the language arguments is what makes the app render EN or RO.
@@ -250,24 +249,10 @@ PY
   esac
 }
 
-# Pairs once, through the app's own sign-in form, so everything captured afterwards shows a home.
-# The pairing is persisted in the simulator, so this runs before the capture loop, not per shot.
-if [ "$TRY_PAIRING" = "1" ] && [ -n "$DEMO_HUB" ] && [ -n "$DEMO_EMAIL" ] && [ -n "$DEMO_PASSWORD" ]; then
-  log "pairing the simulator with the demo home through the app's sign-in form (VatraUITests)"
-  # TEST_RUNNER_* build settings are exported to the test process without the prefix.
-  xcodebuild -project "$HERE/Vatra.xcodeproj" -scheme "$SCHEME" -configuration Debug \
-    -destination "platform=iOS Simulator,name=${IPHONE}" -derivedDataPath "$DERIVED" \
-    -only-testing:VatraUITests/PairWithDemo/testPairWithDemoHub test \
-    TEST_RUNNER_VATRA_DEMO_HUB="$DEMO_HUB" \
-    TEST_RUNNER_VATRA_DEMO_EMAIL="$DEMO_EMAIL" \
-    TEST_RUNNER_VATRA_DEMO_PASSWORD="$DEMO_PASSWORD" \
-    2>&1 | tee "$DERIVED/pair.log" | tail -25
-  if grep -q "Test Suite 'PairWithDemo' passed" "$DERIVED/pair.log"; then
-    log "paired: the demo home is what the next screenshots will show"
-  else
-    log "WARNING: the pairing test did not report success; the shots may show the pairing screen"
-  fi
-fi
+# Pair each device that gets captured, before the loop, so every shot of it shows a home. Doing it
+# per device (not once) matters: the pairing lives on that simulator, and the iPad is a second one.
+pair_device "$IPHONE"
+if [ -n "$IPAD" ]; then pair_device "$IPAD"; fi
 
 for lang in en ro; do
   shoot "$IPHONE" "$lang" iphone
@@ -276,6 +261,6 @@ done
 
 log "done: $(ls -1 "$OUT" | tr '\n' ' ')"
 log "upload these under App Store Connect > the app > Previews and Screenshots (per locale)."
-if [ -z "$DEMO_HUB" ] && [ -z "$INVITE_URL" ]; then
-  log "NOTE: no demo credentials and no VATRA_INVITE_URL, so the shots show the pairing screen."
+if [ "$TRY_PAIRING" != "1" ]; then
+  log "NOTE: pairing was off, so these captures show the pairing screen; set VATRA_TRY_PAIRING=1 with the demo credentials for store-ready ones."
 fi
