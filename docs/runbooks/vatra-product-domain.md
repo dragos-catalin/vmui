@@ -286,3 +286,35 @@ step 3 is applied), and revert step 3 by restoring the demo-hub base URLs if you
 - `store/README.md` — "External URLs" (the intended product-domain values).
 - `docs/product/PLAN.md` — the domain decision (`vatra.dragoscatalin.ro` until a dedicated
   product domain is chosen; every base URL moves together).
+
+## PROVISIONED 2026-12-14 — the load balancer exists, one DNS record is left
+
+Owner chose the global HTTPS load balancer (2026-12-14) and approved its recurring cost. It is built and
+idempotent from `scripts/ops/provision-product-domain-lb.ps1` (re-running it creates nothing):
+
+| Piece | Name | Value |
+| --- | --- | --- |
+| Reserved global IPv4 | `vatra-demo-ip` | **34.111.70.57** |
+| Serverless NEG → Cloud Run | `vatra-demo-neg` | `vatra-demo` in `europe-central2` |
+| Backend / URL map / proxy / rule | `vatra-demo-backend` / `-urlmap` / `-proxy` / `-rule` | `EXTERNAL_MANAGED`, port 443 |
+| Google-managed certificate | `vatra-demo-cert` | `PROVISIONING` until DNS resolves here |
+
+**The one step that needs the owner** (the available token, `brv_dns_…`, is scoped to `_acme-challenge*`
+TXT only — see `pi/brivio-acme-hook.sh` — and the general DNS API answers 401 with it):
+
+```
+A   vatra   34.111.70.57   TTL 300      # vatra.dragoscatalin.ro -> the load balancer
+```
+
+After that record exists, the managed certificate turns `ACTIVE` on its own (minutes) and the URL switch is:
+
+```powershell
+pwsh -NoProfile -File scripts/ops/map-vatra-domain.ps1 -Apply
+```
+
+which probes the domain's privacy page and refuses to touch a single URL until it answers 2xx.
+
+**Cost, stated plainly** (this is why it was asked first): an external global application load balancer bills
+by the hour for the forwarding rule plus traffic — order of **18–25 USD/month** while it exists, whether or
+not it receives traffic. Deleting the pieces (`gcloud compute forwarding-rules delete vatra-demo-rule`,
+then proxy → cert → url-map → backend → NEG → address) stops it.
