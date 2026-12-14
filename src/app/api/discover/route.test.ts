@@ -7,16 +7,16 @@ import { hubName } from "./route";
 // machine whose hostname is not the name they want to see.
 describe("discover: the hub name", () => {
   it("uses os.hostname() when nothing is configured, so an existing hub keeps its name", () => {
-    expect(hubName({} as NodeJS.ProcessEnv)).toBe(hostname());
+    expect(hubName({})).toBe(hostname());
   });
 
   it("refuses to show a blank or whitespace-only name", () => {
-    expect(hubName({ VATRA_HUB_NAME: "" } as NodeJS.ProcessEnv)).toBe(hostname());
-    expect(hubName({ VATRA_HUB_NAME: "   " } as NodeJS.ProcessEnv)).toBe(hostname());
+    expect(hubName({ VATRA_HUB_NAME: "" })).toBe(hostname());
+    expect(hubName({ VATRA_HUB_NAME: "   " })).toBe(hostname());
   });
 
   it("shows the configured name, trimmed", () => {
-    expect(hubName({ VATRA_HUB_NAME: "Vatra Home" } as NodeJS.ProcessEnv)).toBe("Vatra Home");
-    expect(hubName({ VATRA_HUB_NAME: "  Vatra Home  " } as NodeJS.ProcessEnv)).toBe("Vatra Home");
+    expect(hubName({ VATRA_HUB_NAME: "Vatra Home" })).toBe("Vatra Home");
+    expect(hubName({ VATRA_HUB_NAME: "  Vatra Home  " })).toBe("Vatra Home");
   });
 });

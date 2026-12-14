@@ -10,7 +10,7 @@ export const dynamic = "force-dynamic";
  *  container it is literally "localhost" (Cloud Run sets HOSTNAME=localhost), which is what the App
  *  Store screenshots showed, so the demo hub sets VATRA_HUB_NAME instead. Anything unset or blank
  *  falls back, so an existing hub does not change behaviour. */
-export function hubName(env: NodeJS.ProcessEnv = process.env): string {
+export function hubName(env: Record<string, string | undefined> = process.env): string {
   return env.VATRA_HUB_NAME?.trim() || hostname();
 }
 
