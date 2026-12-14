@@ -1,0 +1,77 @@
+# Deploys the Vatra demo hub (`vatra-demo`, Cloud Run) from the current commit: build the image in
+# Cloud Build, pin the digest, apply deploy/demo/cloudrun.yaml, reopen public access, verify live.
+#
+# Run it from the CLEAN worktree the deploy guard gives you (never from the shared clone):
+#   pwsh -NoProfile -File "$env:USERPROFILE\.copilot\hooks\deploy-clean.ps1" `
+#     -Command 'pwsh -NoProfile -File scripts/ops/deploy-demo-hub.ps1'
+#
+# Why a script: deploy/demo/README.md used to ask a human to hand-paste a digest into a YAML and then
+# run two gcloud commands, which is exactly where a stale image or a forgotten IAM binding creeps in.
+[CmdletBinding()]
+param(
+  [string]$Project = 'dragos-devcloud',
+  [string]$Region = 'europe-central2',
+  [string]$Repo = 'vatra',
+  [string]$Service = 'vatra-demo',
+  [string]$ImageName = 'hub',
+  [string]$HubName = 'Vatra Home',
+  [string]$Tag = '',
+  [switch]$SkipBuild
+)
+
+$ErrorActionPreference = 'Stop'
+$root = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
+Set-Location $root
+
+if (-not $Tag) { $Tag = (git rev-parse --short HEAD).Trim() }
+$image = "$Region-docker.pkg.dev/$Project/$Repo/$ImageName"
+
+function Gcloud { param([string[]]$Args)
+  $out = & gcloud @Args 2>&1
+  if ($LASTEXITCODE -ne 0) { throw "gcloud $($Args -join ' ') failed:`n$($out -join "`n")" }
+  return $out
+}
+
+$dirty = (git status --porcelain | Measure-Object).Count
+if ($dirty -gt 0) { Write-Warning "$dirty path(s) uncommitted in the working tree; the image is built from the TREE, so they WILL be baked in." }
+
+if (-not $SkipBuild) {
+  Write-Host "== building $image`:$Tag in Cloud Build (this is the slow step, ~5-10 min)"
+  Gcloud @('builds', 'submit', '--tag', "$image`:$Tag", '--project', $Project, '--suppress-logs', '.') | Out-Null
+  Write-Host '== build submitted'
+}
+
+$digest = (Gcloud @('artifacts', 'docker', 'images', 'describe', "$image`:$Tag", '--project', $Project, '--format=value(image_summary.digest)') | Select-Object -First 1).Trim()
+if (-not $digest -or -not $digest.StartsWith('sha256:')) { throw "could not resolve a digest for $image`:$Tag (got '$digest')" }
+Write-Host "== digest $digest"
+
+$yaml = Get-Content deploy/demo/cloudrun.yaml -Raw
+$rendered = $yaml.Replace('${IMAGE}', "$image@$digest").Replace('${HUB_NAME}', $HubName)
+if ($rendered -match '\$\{') { throw 'an unsubstituted ${...} placeholder is left in the rendered service description' }
+$tmp = Join-Path $env:TEMP "vatra-demo-$Tag.yaml"
+Set-Content -Path $tmp -Value $rendered -NoNewline
+
+Write-Host '== applying the service description'
+Gcloud @('run', 'services', 'replace', $tmp, '--project', $Project, '--region', $Region) | Out-Null
+Gcloud @('run', 'services', 'add-iam-policy-binding', $Service, '--member', 'allUsers', '--role', 'roles/run.invoker',
+  '--project', $Project, '--region', $Region) | Out-Null
+
+$url = (Gcloud @('run', 'services', 'describe', $Service, '--project', $Project, '--region', $Region, '--format=value(status.url)') | Select-Object -First 1).Trim()
+Write-Host "== $url"
+
+# Verify by the thing the app actually reads: the hub's own name on /api/discover. Cloud Run keeps
+# serving the OLD revision until the new one is ready, so a single curl would prove nothing.
+Write-Host '== waiting for /api/discover to answer with the new name'
+$ok = $false
+foreach ($i in 1..40) {
+  Start-Sleep -Seconds 5
+  try { $card = (Invoke-WebRequest -UseBasicParsing -Uri "$url/api/discover" -TimeoutSec 10).Content | ConvertFrom-Json } catch { continue }
+  if ($card.host -eq $HubName) {
+    Write-Host "== VERIFIED host='$($card.host)' version='$($card.version)' apiVersion=$($card.apiVersion)"
+    $ok = $true
+    break
+  }
+  Write-Host "   still '$($card.host)' (attempt $i)"
+}
+if (-not $ok) { throw "the live hub never reported host='$HubName'; check the revision and the VATRA_HUB_NAME env var" }
+Write-Host '== done'

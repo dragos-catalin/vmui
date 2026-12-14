@@ -25,6 +25,11 @@ spec:
           env:
             - name: VATRA_DEMO
               value: "1"
+            # The name a fresh app shows for this hub. In a container os.hostname() is literally
+            # "localhost" (Cloud Run sets HOSTNAME=localhost), which is what the App Store screenshots
+            # used to read in their header; `${HUB_NAME}` is the human name the deploy script passes.
+            - name: VATRA_HUB_NAME
+              value: ${HUB_NAME}
             - name: VMUI_DB_PATH
               value: /tmp/vatra/vmui.db
             - name: VATRA_MASTER_KEY_FILE

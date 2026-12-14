@@ -35,15 +35,22 @@ gcloud secrets create vatra-demo-invite --project $p --replication-policy automa
 
 ## Deploy
 
-Build the image from a clean tree (commit, push, then `deploy-clean.ps1`), push it to Artifact
-Registry, then:
+One script does the whole sequence from the current commit — build in Cloud Build, pin the digest,
+apply `cloudrun.yaml`, reopen public access, then wait for `/api/discover` to answer with the name
+below before it calls itself done:
 
 ```powershell
-$img = '<region>-docker.pkg.dev/<project>/vatra/hub@sha256:<digest>'
-(Get-Content deploy/demo/cloudrun.yaml -Raw).Replace('${IMAGE}', $img) | Set-Content .copilot-tmp/vatra-demo.yaml -NoNewline
-gcloud run services replace .copilot-tmp/vatra-demo.yaml --project <project> --region europe-central2
-gcloud run services add-iam-policy-binding vatra-demo --member allUsers --role roles/run.invoker --project <project> --region europe-central2
+pwsh -NoProfile -File "$env:USERPROFILE\.copilot\hooks\deploy-clean.ps1" `
+  -Command 'pwsh -NoProfile -File scripts/ops/deploy-demo-hub.ps1'
+# options: -HubName 'Vatra Home' (the label a fresh app shows; without it a container answers
+# "localhost", which is what the App Store screenshots read), -Tag <name>, -SkipBuild to re-apply the
+# last image, -Project/-Region/-Service for another environment.
 ```
+
+The script substitutes `${IMAGE}` and `${HUB_NAME}` in `deploy/demo/cloudrun.yaml`; if a placeholder
+were left unsubstituted it refuses rather than shipping a broken revision. `VATRA_HUB_NAME` is read by
+`src/app/api/discover/route.ts` and falls back to `os.hostname()`, so a hub on a machine someone owns
+keeps answering its own host name.
 
 `maxScale: 1` is deliberate: the demo state (SQLite, simulated house, sessions) lives in one process.
 
