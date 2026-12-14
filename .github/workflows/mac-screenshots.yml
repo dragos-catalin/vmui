@@ -47,8 +47,9 @@ jobs:
           persist-credentials: false
 
       - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4
-        with:
-          version: 12
+        # NO `version:` input — it must come from package.json's `packageManager`, or the action fails
+        # with "Multiple versions of pnpm specified" (measured: run 49405863273, which then skipped
+        # every later step). The sibling `vitals` Mac workflow passes no version either.
 
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
