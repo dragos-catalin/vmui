@@ -132,10 +132,12 @@ Screenshots: `store/graphics/windows-shots.md`.
 
 - App Store bundle id `ro.vatra.home` (SKU `vatra-ios`); Mac App Store bundle id `ro.vatra.desktop`
   (SKU `vatra-macos`).
-- **iPhone and iPad screenshots exist** (committed above): `.github/workflows/apple-screenshots.yml`
-  captures them on a hosted macOS runner and the script asserts both the pixel size and that the watch
-  app and privacy manifest are inside the bundle. Measured 2026-12-14, run `49238860415` on commit
-  `e9a4ad69`: the shots show the demo house with the hub's own name in the header.
+- **All three classes are committed above, from ONE run**: `.github/workflows/apple-screenshots.yml`
+  captures them on a hosted macOS runner and the script asserts both the pixel size and that the watch app
+  and privacy manifest are inside the bundle. Measured 2026-12-14, run `49323542082` (commit `44fd402e`):
+  the six files above are that run's artifact, each device paired with the demo hub, so every shot shows
+  the demo house — header "Vatra Home", "Signed in as App Review" on the phone, and the water gauge with
+  the light scenes on the watch.
 - **Watch screenshots are committed** (measured 2026-12-14, run `49323542082`, which also judged every
   capture it made — see the next bullet): the run installs the
   embedded watch app (`Vatra.app/Watch/VatraWatch.app`) on a watchOS simulator and captures
