@@ -32,7 +32,12 @@ permissions:
 jobs:
   screenshots:
     name: Mac screenshots
-    runs-on: macos-15
+    # `macos-latest` (macOS 26, arm64), the same image the sibling `vitals` `macos-screenshots.yml`
+    # captures on successfully. MEASURED 2026-12-14: two dispatches on `macos-15` were never acquired
+    # by a runner and were cancelled by GitHub after 15 min in the queue ("The job was not acquired by
+    # Runner of type hosted … capacity constraints, jobs targeting macOS arm64 runners may experience
+    # longer queue times" — runs 49398588321 and 49402675184, 0 steps each). The label is the lever.
+    runs-on: macos-latest
     # The build is the long pole (a Tauri release build); the capture itself is seconds. A wedged build
     # must not run to the job ceiling with nothing to show, so both the job and the step are bounded.
     timeout-minutes: 90
