@@ -20,8 +20,12 @@ import {
   REPO_ROOT,
 } from "./screen.mjs";
 
-const SAMPLE_EN = join(REPO_ROOT, ".copilot-tmp", "watch-onboarding-sample.png");
-const SAMPLE_RO = join(REPO_ROOT, ".copilot-tmp", "watch-onboarding-sample-ro.png");
+// Committed fixtures: a suite that reads its positive sample from `.copilot-tmp` (gitignored) fails on
+// every clean checkout, which is how store-checks run 49318203390 failed its self-test in CI while
+// passing here — and GitHub skips every later step of the job after a red one, so the gates this suite
+// guards never ran. The fixtures live in the repo for that reason.
+const SAMPLE_EN = join(REPO_ROOT, "scripts", "store-shots", "fixtures", "watch-onboarding-en.png");
+const SAMPLE_RO = join(REPO_ROOT, "scripts", "store-shots", "fixtures", "watch-onboarding-ro.png");
 const IN_APP_PHONE = join(REPO_ROOT, "store", "graphics", "appstore", "iphone-6.9-en.png");
 
 test("readPng decodes a real screenshot and reports its dimensions", () => {
@@ -114,7 +118,7 @@ test("CLI --check exits 1 on an onboarding screen and 0 on the committed shots",
   const root = resolve(here, "..", "..");
   const runCli = (args) => spawnSync(process.execPath, [cli, ...args], { encoding: "utf8" });
 
-  const onb = runCli([join(root, ".copilot-tmp", "watch-onboarding-sample.png"), "--check"]);
+  const onb = runCli([join(root, "scripts", "store-shots", "fixtures", "watch-onboarding-en.png"), "--check"]);
   assert.equal(onb.status, 1, onb.stdout + onb.stderr);
   assert.match(onb.stderr, /onboarding screen is not a store screenshot/);
 

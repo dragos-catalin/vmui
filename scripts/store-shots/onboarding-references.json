@@ -9,12 +9,12 @@
   "references": [
     {
       "name": "watch-onboarding-en",
-      "file": ".copilot-tmp/watch-onboarding-sample.png",
+      "file": "scripts/store-shots/fixtures/watch-onboarding-en.png",
       "fingerprint": "0000000e0000008001800180000007f000802208194000403ffc7ffe7ffe3ffc"
     },
     {
       "name": "watch-onboarding-ro",
-      "file": ".copilot-tmp/watch-onboarding-sample-ro.png",
+      "file": "scripts/store-shots/fixtures/watch-onboarding-ro.png",
       "fingerprint": "0000000e000000800180018000001ff800005000064000003ffc7ffe7ffe3ffc"
     }
   ],

@@ -10,7 +10,7 @@
 // Everything here is Node builtins only: node:zlib (inflateSync) + a hand-rolled PNG chunk reader
 // and scanline unfilter. No image dependency, so it runs anywhere the capture run runs.
 //
-//   node scripts/store-shots/screen.mjs .copilot-tmp/watch-onboarding-sample.png
+//   node scripts/store-shots/screen.mjs scripts/store-shots/fixtures/watch-onboarding-en.png
 //   node scripts/store-shots/screen.mjs store/graphics/appstore
 //   node scripts/store-shots/screen.mjs --write-references        # regenerate onboarding-references.json
 //
@@ -271,8 +271,13 @@ export function listTargets(path) {
 /** Committed onboarding samples (positive class) and in-app screens (negative control class). */
 export const REFERENCE_SOURCES = {
   onboarding: [
-    { name: "watch-onboarding-en", file: ".copilot-tmp/watch-onboarding-sample.png" },
-    { name: "watch-onboarding-ro", file: ".copilot-tmp/watch-onboarding-sample-ro.png" },
+    // COMMITTED fixtures, not scratch: CI checks out the repo without `.copilot-tmp` (it is gitignored),
+    // and a suite that reads its positive sample from there fails on every clean checkout — measured
+    // 2026-12-14: store-checks run 49318203390 failed the self-test with
+    // `/home/runner/work/vmui/vmui/.copilot-tmp/watch-onboarding-sample.png: cannot read file (ENOENT)`,
+    // and GitHub then SKIPPED every later gate in the job, including the three this module feeds.
+    { name: "watch-onboarding-en", file: "scripts/store-shots/fixtures/watch-onboarding-en.png" },
+    { name: "watch-onboarding-ro", file: "scripts/store-shots/fixtures/watch-onboarding-ro.png" },
   ],
   inApp: [
     { name: "iphone-6.9-en", file: "store/graphics/appstore/iphone-6.9-en.png" },
