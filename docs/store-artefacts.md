@@ -139,7 +139,10 @@ Screenshots: `store/graphics/windows-shots.md`.
   `ipad-13-ro.png` is run `49347639715`'s — the first RO iPad capture that was not blank, judged `in-app`
   by `scripts/store-shots/screen.mjs` on that run's artifact (its own script predates the in-run judge).
   Every device is paired with the demo hub, so every shot shows the demo house — header "Vatra Home",
-  "Signed in as App Review" on the phone, and the water gauge with the light scenes on the watch.
+  "Signed in as App Review" on the phone, and the water gauge with the light scenes on the watch. The set was
+  then REPRODUCED end to end by run `49351158212` (the first run that carries the in-run judge and the
+  retry): it judged all six captures `in-app` and its six PNGs carry the same 16×16 aHash as the files here,
+  so this is a reproducible set and not a lucky capture.
 - **Watch screenshots are committed** (measured 2026-12-14, run `49323542082`, which also judged every
   capture it made — see the next bullet): the run installs the
   embedded watch app (`Vatra.app/Watch/VatraWatch.app`) on a watchOS simulator and captures

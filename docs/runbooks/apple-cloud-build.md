@@ -518,27 +518,36 @@ provided path`) and the job ended `failure` — with the error naming the STEP, 
   reads in Simulator builds only (`seedCaptureHub` in `Vatra/AppModel.swift` and
   `VatraWatch/VatraWatchApp.swift`, both gated on `targetEnvironment(simulator)`). The UI test stays in
   the repo as a manual test; the capture path does not depend on it.
-- **The build is the long pole, and it is cached.** **MEASURED 2026-12-14 on TWO cold runs of the SAME
+- **The build is the long pole, and it is cached.** **MEASURED 2026-12-14 on THREE cold runs of the SAME
   build** (same Xcode 16.4; the only difference between their commits is the cache step itself): run
   `49323542082` built for **38m29s** (`xcodebuild` 15:45:32 → `== watch app embedded` 16:24:01) and then
-  spent ~9 min on the six captures; run `49347639715` built for **17m28s** (17:37:43 → 17:55:11) and spent
-  11m26s on them. **The same build therefore spread 17.5-38.5 min across two runs of this shared runner**,
-  with no cache in either one — so the number to beat is that RANGE, and one before/after pair cannot prove
-  a saving. Both runs emitted the **same 120 compile lines** (`CompileSwift` / `SwiftCompile` / `CompileC` /
-  `CompileAssetCatalog` / `CompileStoryboard` / `CompileXIB`) for the same 72-74 link/emit lines, so the
-  2.2× spread was the RUNNER, not the work: that count is the low-noise tell, and a restored `DerivedData`
-  should drive it near zero. The workflow restores `apps/ios/build/sim` — the
+  spent ~9 min on the six captures; run `49347639715` built for **17m28s** (17:37:43 → 17:55:11) with 11m26s
+  of captures; run `49351158212` built for **36m05s** (17:53:50 → 18:29:55) with 9m33s of captures. **The
+  same build therefore spread 17m28s-38m29s across three runs of this shared runner**, and all three read
+  `Cache not found` — so the number to beat is that RANGE, and one before/after pair cannot prove a saving.
+  All three emitted the **same 120 compile lines** (`CompileSwift` / `SwiftCompile` / `CompileC` /
+  `CompileAssetCatalog` / `CompileStoryboard` / `CompileXIB`) for 72-74 link/emit lines, so the 2.2× spread
+  was the RUNNER, not the work: that count is the low-noise tell, and a restored `DerivedData` should drive
+  it near zero. The workflow restores `apps/ios/build/sim` — the
   `-derivedDataPath` the script builds into — from `actions/cache`, keyed on the runner's **Xcode version**
   and the project structure (`project.yml`, `VatraCore/Package.swift`), NOT on the sources: a source change
   must still hit the cache and get an **incremental** build, which is the point. `restore-keys` falls back
   to an older cache with the same Xcode, so the first run after an Xcode or project-structure change pays
   the full build and the ones after it are fast. If a restored tree ever produces a stale build, bump the
   `sim-build-v1` key prefix to bust every entry.
-  **The saving itself is still EXPECTED, not measured.** Both runs above read `Cache not found`; the cache
-  was first written by `49347639715` at 18:07:17 (key `sim-build-v1-macOS-Xcode-16.4-abec3f8e…`), so only a
-  run started after that can restore it. Read its build window the same way **and count its compile lines**:
-  a restored `DerivedData` shows almost no compilation, which is what separates "the cache worked" from
-  "this runner happened to be fast".
+  **The saving itself is still EXPECTED, not measured.** All three runs above read `Cache not found`; the
+  cache was first written by `49347639715` at 18:07:17 (key `sim-build-v1-macOS-Xcode-16.4-abec3f8e…`), and
+  the two runs dispatched after that never got a macOS runner at all (both cancelled after 15:00 with no
+  steps — see the queued-run bullet below), so no run has restored it yet. TWO of those dispatches are gone;
+  a third was queued after the runner freed. Read the next run's build window the same way **and count its
+  compile lines**: a restored `DerivedData` shows almost no compilation, which is what separates "the cache
+  worked" from "this runner happened to be fast".
+- **The in-run judge is verified end to end.** Run `49351158212` (commit `0465b855`, the first run carrying
+  the `blank` verdict and the retry) printed all six verdicts and passed: `== screen (iphone en): in-app`
+  at 18:32:16, `ipad en` 18:34:38, `watch en` 18:38:18, `iphone ro` 18:39:46, `ipad ro` 18:40:46,
+  `watch ro` 18:41:49 — **no retry was needed**, and the six PNGs of its artifact carry the same 16×16
+  aHash and the same nearest distance as the files committed in `store/graphics/appstore/`. That is the
+  strongest evidence available that the committed set and the pipeline agree.
 - **A queued macOS job can be cancelled before it ever starts.** Measured 2026-12-14: run `49356806024`
   (workflow_dispatch) sat in the macOS queue from 18:10 to 18:25 and ended `cancelled` with its job showing
   **no steps at all** — no log, and `gh run view --log` returns 0 bytes. The workflow has no `concurrency`
