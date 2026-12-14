@@ -1,6 +1,15 @@
 import type { NextConfig } from "next";
 import createNextIntlPlugin from "next-intl/plugin";
 import { readFileSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import { resolveBuildCommit } from "./src/lib/legal/build-commit";
+
+// /licenses names the build it documents (src/lib/legal/config.ts). Resolved here, at build time,
+// because `next start` under systemd and the traced container both keep no repository and no CI
+// variable: without this the page has always said "not recorded" (LAWYER-CHECKLIST A6).
+const buildCommit = resolveBuildCommit(process.env, () =>
+  execFileSync("git", ["rev-parse", "HEAD"], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"], timeout: 5000 }).trim(),
+);
 
 // Local-only binding; no HSTS (no TLS). CSP is deliberately strict — we don't
 // load 3rd-party scripts/styles. `'unsafe-inline'` on style-src is needed for
@@ -40,7 +49,10 @@ const DISPLAY_HEADERS = SECURITY_HEADERS.map((h) =>
 
 const config: NextConfig = {
   // baked at build time: systemd runs `next start` and the image runs server.js, neither sets npm_package_version
-  env: { VATRA_VERSION: process.env.npm_package_version || (JSON.parse(readFileSync("package.json", "utf8")) as { version: string }).version },
+  env: {
+    VATRA_VERSION: process.env.npm_package_version || (JSON.parse(readFileSync("package.json", "utf8")) as { version: string }).version,
+    ...(buildCommit ? { VATRA_COMMIT: buildCommit } : {}),
+  },
   // the container image (Dockerfile, P4-01) ships the traced standalone server; the Pi keeps `next start`
   ...(process.env.VATRA_STANDALONE === "1" ? { output: "standalone" as const } : {}),
   reactStrictMode: true,

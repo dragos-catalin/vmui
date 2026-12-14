@@ -149,6 +149,13 @@ if [ -d "$APP" ]; then
   else
     log "WARNING: no Watch/VatraWatch.app inside $APP (the watch half is not in the bundle)"
   fi
+  # App Store Connect refuses a build whose bundle has no privacy manifest (ITMS-91053), so name it
+  # here rather than discovering it at upload time.
+  if [ -f "$APP/PrivacyInfo.xcprivacy" ]; then
+    log "privacy manifest in the bundle: PrivacyInfo.xcprivacy"
+  else
+    log "WARNING: PrivacyInfo.xcprivacy is missing from $APP (App Store Connect rejects such a build)"
+  fi
 fi
 
 APP="$(find "$DERIVED/Build/Products" -maxdepth 2 -name 'Vatra.app' -type d | head -1)"

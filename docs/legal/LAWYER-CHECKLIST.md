@@ -1,3 +1,4 @@
+| A6  | version/commit for `/licenses`                  | **AGENT-VERIFIED (done)**     | Both are baked at build time. `VATRA_VERSION` from `package.json`; `VATRA_COMMIT` now comes from `resolveBuildCommit` (`src/lib/legal/build-commit.ts`) — an explicit value, else `GITHUB_SHA`/`VERCEL_GIT_COMMIT_SHA`, else `git rev-parse HEAD`, else nothing rather than a guess. Measured on a real production build: `.next/required-server-files.json` carries `VATRA_COMMIT = dba0be7a1b71ee25952d4aaaf14a0f4ad1fe9f60` next to `VATRA_VERSION = 0.4.0`, which is the block the server reads on start. Guarded by `build-commit.test.ts` (6 tests; removing the env entry fails it). |
 # Lawyer checklist — Vatra (P11-01)
 
 > **DRAFT — for lawyer review, not legal advice.** Prepared 2026-11-07; factual gaps closed
