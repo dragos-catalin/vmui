@@ -342,18 +342,26 @@ simulator is the tell to look for (`arm64-apple-ios-simulator` in the path of a 
 **VERIFIED end to end 2026-12-14 — run `49193762675` on `3372af1d` is green in every step**, and the
 captures it produced are the App Store sizes, not a claim about them:
 
-| File                   | Size        | Slot                     |
-| ---------------------- | ----------- | ------------------------ |
-| `iphone-en.png`        | 1320×2868   | iPhone 6.9″              |
-| `iphone-ro.png`        | 1320×2868   | iPhone 6.9″ (Romanian)   |
-| `ipad-en.png`          | 2064×2752   | iPad 13″                 |
-| `ipad-ro.png`          | 2064×2752   | iPad 13″ (Romanian)      |
+| File            | Size      | Slot                   |
+| --------------- | --------- | ---------------------- |
+| `iphone-en.png` | 1320×2868 | iPhone 6.9″            |
+| `iphone-ro.png` | 1320×2868 | iPhone 6.9″ (Romanian) |
+| `ipad-en.png`   | 2064×2752 | iPad 13″               |
+| `ipad-ro.png`   | 2064×2752 | iPad 13″ (Romanian)    |
 
 The same run proves the watch half is real: `== watch app embedded: Watch/VatraWatch.app`, and the
 simulators it picked are `iPhone 17 Pro Max` / `iPad Pro 13-inch (M4)`. Artefact
 `vatra-appstore-screenshots` (4 PNG, 30 days). Without `VATRA_INVITE_URL` the shots show the pairing
 screen — the script says so itself, and that is what a reviewer would see before the demo invite is
 available to the run (a fresh invite lives 5 minutes; the runner needs more).
+
+**Submission prerequisites the same step now names** (run `49200029447` on `1721f786`, again push-triggered
+and green): `== watch app embedded: Watch/VatraWatch.app` and
+`== privacy manifest in the bundle: PrivacyInfo.xcprivacy`. The second is what App Store Connect refuses a
+build for (ITMS-91053), and the build log shows Xcode copying that one file into **all five** bundles —
+`Vatra.app`, `VatraWidgets.appex`, `VatraNotificationService.appex`, `VatraWatch.app`,
+`VatraWatchWidgets.appex`. A missing manifest or a missing watch half is now a line in the run, not a
+rejection at upload time.
 
 - The **Mac** screenshots belong to the _macOS Tauri_ record, which is not built here at all (the macOS
   product is still `MISSING` per the publish-readiness audit) — a separate, larger gap than iOS.
