@@ -139,16 +139,43 @@ log "iPhone simulator: ${IPHONE}"
 [ -n "$IPAD" ] && log "iPad simulator:   ${IPAD}" || log "iPad simulator:   (none on this runtime — skipping iPad shots)"
 [ -n "$WATCH" ] && log "watch simulator:  ${WATCH}" || log "watch simulator:  (none on this runtime — skipping the watch shot)"
 
-# A cold watchOS simulator is the slowest thing in this script — it can take many minutes to reach
-# "Booted" — and it needs nothing from the phone. So start its boot NOW, in the background, and let it
-# warm up while xcodegen, the build, the pairing and the iPhone/iPad captures run (each of those is
-# minutes). `shoot_watch` still bounds its own wait, so a watch that never comes up costs one shot.
+# A cold watchOS simulator is the slowest thing in this script and it needs nothing from the phone, so
+# start its boot NOW, in the background, and let it warm up while xcodegen, the build, the pairing and
+# the iPhone/iPad captures run (each of those is minutes).
+#
+# It is paired to an iPhone simulator, and a watch booted before its companion can sit in "Booting"
+# indefinitely — which is what two runs looked like before this: each spent its whole bound waiting.
+# So resolve the pair (create one if the runtime has none), boot the phone side first, then the watch.
+# Every step tolerates failure: a watch that still does not come up costs one shot, never the run.
+warm_watch() {
+  local watch_name="$1" udid phone_udid
+  command -v jq >/dev/null 2>&1 || { log "NOTE: no jq here — booting the watch without its companion"; xcrun simctl boot "$watch_name" >/dev/null 2>&1 || true; return 0; }
+  udid="$(xcrun simctl list devices available --json 2>/dev/null | jq -r --arg n "$watch_name" '.devices[][] | select(.name==$n) | .udid' | head -1)"
+  if [ -z "$udid" ]; then
+    log "NOTE: no UDID for '$watch_name' — booting it by name"
+    xcrun simctl boot "$watch_name" >/dev/null 2>&1 || true
+    return 0
+  fi
+  phone_udid="$(xcrun simctl list pairs --json 2>/dev/null | jq -r --arg w "$udid" '.pairs[]? | select(.watch.udid==$w) | .phone.udid' | head -1)"
+  if [ -z "$phone_udid" ] && [ -n "$IPHONE" ]; then
+    phone_udid="$(xcrun simctl list devices available --json 2>/dev/null | jq -r --arg n "$IPHONE" '.devices[][] | select(.name==$n) | .udid' | head -1)"
+    if [ -n "$phone_udid" ]; then
+      log "no watch/phone pair existed — pairing $watch_name with $IPHONE"
+      xcrun simctl pair "$udid" "$phone_udid" >/dev/null 2>&1 || true
+    fi
+  fi
+  if [ -n "$phone_udid" ]; then
+    log "booting the watch's companion iPhone first"
+    xcrun simctl boot "$phone_udid" >/dev/null 2>&1 || true
+  fi
+  log "booting $watch_name"
+  xcrun simctl boot "$udid" >/dev/null 2>&1 || true
+  xcrun simctl bootstatus "$udid" -b >/dev/null 2>&1 || true
+}
+
 if [ -n "$WATCH" ]; then
   log "pre-booting $WATCH in the background (a cold watchOS simulator is slow to come up)"
-  (
-    xcrun simctl boot "$WATCH" >/dev/null 2>&1 || true
-    xcrun simctl bootstatus "$WATCH" -b >/dev/null 2>&1 || true
-  ) &
+  warm_watch "$WATCH" &
 fi
 
 log "generating the Xcode project (project.yml -> Vatra.xcodeproj)"
@@ -323,7 +350,13 @@ shoot_watch() {
 
   log "booting $device (bounded to 300 s)"
   boot_bounded "$device" 300 \
-    || { log "NOTE: $device did not finish booting in 300 s — skipping the watch shot for ${lang}"; return 0; }
+    || {
+      log "NOTE: $device did not finish booting in 300 s — skipping the watch shot for ${lang}"
+      # Say WHY in the run itself: the watch devices and their state, so the next reader does not have
+      # to guess whether the runtime exists, the device is shut down, or it is stuck booting.
+      xcrun simctl list devices available 2>/dev/null | grep -iE 'apple watch' | sed 's/^ *//' | head -5 | sed 's/^/  watch device: /' || true
+      return 0
+    }
   log "installing $watch_app on the watch"
   run_bounded 180 xcrun simctl install "$device" "$watch_app" \
     || { log "NOTE: installing the watch app on $device failed or timed out — skipping the watch shot"; return 0; }
