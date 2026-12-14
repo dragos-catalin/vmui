@@ -464,16 +464,20 @@ secrets versions access` into `gh secret set` through stdin. X3 closed.
   `vitals`'s own comment) and label the private-repo figure as an estimate from `RESEARCH.md` §3.
   **Public + free plan does not block hosted runners; public repos get them free.**
 - **Whether `-allowProvisioningUpdates` with this ASC key will sign without a pre-made certificate.**
-  It is the standard mechanism and the workflow already assumes it, but I cannot run `xcodebuild` on
-  Windows to confirm — **EXPECTED**, verify on the first CI run.
+  **VERIFIED 2026-12-14**: the iOS `release-apps.yml` dry run is green (run `49203670600`, job `ios`), so
+  the key signs without a certificate created by hand.
 - **The exact App Store Connect ingestion path after Apple removes `altool`.** The workflow uses
   `altool --upload-app` today; the migration target (Transporter / `iTMSTransporter`) is **EXPECTED**,
   not tested.
-- **watchOS runtime availability on `macos-15`.** `vitals` warns-and-skips when the watch Simulator
-  runtime is missing, so Watch screenshots may need `xcrun simctl runtime` to be installed first —
-  **EXPECTED**.
-- **Which device names map to the required pixel sizes on the runner's Xcode.** The Simulator _device_
-  (e.g. “iPhone 16 Pro Max” = 1320×2868) depends on the installed OS/runtime; the script should assert
-  the produced PNG dimensions rather than trust the device name — **EXPECTED**.
+- **watchOS runtime availability on `macos-15`.** **VERIFIED 2026-12-14**: the runner offers watch
+  devices — the capture logs `watch simulator: Apple Watch …` and does not take the “no watchOS
+  simulator on this runtime — skipping” branch, so no `xcrun simctl runtime` step is needed. Whether a
+  given watch device reaches “Booted” is a separate matter: a watchOS simulator is paired to an iPhone
+  simulator, so the script boots the **companion phone first** and reports a device that misses its
+  bound as a skip (never a failed run).
+- **Which device names map to the required pixel sizes on the runner's Xcode.** **VERIFIED 2026-12-14**,
+  and the script now asserts the produced PNG rather than the device name: `iPhone 17 Pro Max` →
+  1320×2868, `iPad Pro 13-inch (M4)` → 2064×2752 (both committed and re-checked in CI by
+  `scripts/store-shots/check-committed.mjs`).
 - The `apple-asc.mjs help` verb errored (`Cannot read properties of undefined (reading 'startsWith')`);
   usage was read from the file header instead. Non-blocking.
