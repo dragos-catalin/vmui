@@ -23,8 +23,9 @@
     "keygen": "node --no-warnings scripts/keygen.mjs",
     "sbom:generate": "pnpm sbom --sbom-format cyclonedx --sbom-type application --out sbom.cdx.json",
     "store:status": "node --no-warnings scripts/ops/watch-vatra-submissions.mjs",
+    "store:shots:check": "node scripts/store-shots/check-committed.mjs",
     "check:legal-urls": "node scripts/ci/check-legal-urls.mjs",
-    "test:ci-scripts": "node --test scripts/ci/check-legal-urls.test.mjs scripts/ops/watch-vatra-submissions.test.mjs"
+    "test:ci-scripts": "node --test scripts/ci/check-legal-urls.test.mjs scripts/ops/watch-vatra-submissions.test.mjs scripts/store-shots/check-committed.test.mjs"
   },
   "dependencies": {
     "@aws-sdk/client-cloudwatch": "^3.1045.0",

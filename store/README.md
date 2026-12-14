@@ -83,10 +83,11 @@ The four PNGs are captured by `.github/workflows/apple-screenshots.yml` running
 they are committed here because a GitHub artefact expires after 30 days while the upload to App Store
 Connect can happen weeks later.
 
-| File                        | Slot                  | Size      |
-| --------------------------- | --------------------- | --------- |
-| `iphone-6.9-{en,ro}.png`    | iPhone 6.9"           | 1320×2868 |
-| `ipad-13-{en,ro}.png`       | iPad 13"              | 2064×2752 |
+| File                     | Slot        | Size                          |
+| ------------------------ | ----------- | ----------------------------- |
+| `iphone-6.9-{en,ro}.png` | iPhone 6.9" | 1320×2868                     |
+| `ipad-13-{en,ro}.png`    | iPad 13"    | 2064×2752                     |
+| `watch-{en,ro}.png`      | Apple Watch | 416×496 (or 396×484 on 45 mm) |
 
 They show the **demo house**, not the pairing screen: the workflow sets `VATRA_TRY_PAIRING=1` with the
 demo credentials, and the script pairs each simulator through the app's own sign-in form
@@ -95,10 +96,16 @@ that cannot pair fails instead of shipping pairing-screen shots as a success. Th
 the hub advertises on `/api/discover`, which the demo sets with `VATRA_HUB_NAME` (see
 `deploy/demo/README.md`), so it shows "Vatra Home" rather than the container's own "localhost".
 
+The watch shot is a **different device**, not a crop: the workflow installs the watch app that ships
+inside the iPhone bundle (`Vatra.app/Watch/VatraWatch.app`) on a watchOS simulator and screenshots it
+there. It shows the watch's own "no hub paired yet" state, which is what a reviewer sees before
+pairing — the phone is what carries the pairing.
+
 Re-capture: `gh workflow run apple-screenshots.yml --ref main`, then
-`gh run download <id> --name vatra-appstore-screenshots --dir <tmp>` and copy the four files here. The
+`gh run download <id> --name vatra-appstore-screenshots --dir <tmp>` and copy the six files here. The
 script prints every captured size, and asserts the watch app and the privacy manifest are inside the
-bundle before the run can be called good.
+bundle before the run can be called good. `node scripts/store-shots/check-committed.mjs` re-reads
+these six files in CI and fails if one is at a size the App Store refuses.
 
 ## External URLs
 

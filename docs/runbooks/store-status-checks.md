@@ -26,16 +26,18 @@ Usage errors exit **2**.
 
 ## Automated checks (CI) — the `store-checks` workflow
 
-[`.github/workflows/store-checks.yml`](../../.github/workflows/store-checks.yml) runs the two static
+[`.github/workflows/store-checks.yml`](../../.github/workflows/store-checks.yml) runs the three static
 checks that used to exist only as manual commands, on every push to `main` and every PR that touches a
-store/legal file (`store/listing/**`, `store/graphics/**`, `apps/android/store/**`,
-`apps/desktop/store/**`, `src/lib/legal/config.ts`, or either script), plus `workflow_dispatch`. Pure
-Node, ~2 s, no network, no secret — so path filters keep it off unrelated PRs.
+store/legal file (`store/listing/**`, `store/graphics/**`, `scripts/store-shots/**`,
+`apps/android/store/**`, `apps/desktop/store/**`, `src/lib/legal/config.ts`, or any of the scripts),
+plus `workflow_dispatch`. Pure Node, ~2 s, no network, no secret — so path filters keep it off
+unrelated PRs.
 
-| Gate                   | What it asserts                                                                                                                                 | Fails when                                                                                     |
-| ---------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
-| **Legal / store URLs** | every store/legal URL names the ONE allowed base host (`scripts/ci/check-legal-urls.mjs`)                                                       | a finding names a host that is **neither** the allowed base **nor** the tracked product domain |
-| **Form-factor assets** | the graphics each form factor's listing **declares** (`screenshots`/`graphics` in `form-factors.json`) exist, are the right size and are unique | a **declaring** factor has a missing, mis-sized or duplicate file                              |
+| Gate                      | What it asserts                                                                                                                                                                   | Fails when                                                                                     |
+| ------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
+| **Legal / store URLs**    | every store/legal URL names the ONE allowed base host (`scripts/ci/check-legal-urls.mjs`)                                                                                         | a finding names a host that is **neither** the allowed base **nor** the tracked product domain |
+| **Form-factor assets**    | the graphics each form factor's listing **declares** (`screenshots`/`graphics` in `form-factors.json`) exist, are the right size and are unique                                   | a **declaring** factor has a missing, mis-sized or duplicate file                              |
+| **App Store screenshots** | every committed `store/graphics/appstore/<slot>-<locale>.png` is at a size Apple accepts (`scripts/store-shots/check-committed.mjs`, sizes from `scripts/store-shots/stores.mjs`) | a committed shot is missing, mis-sized, or not a PNG                                           |
 
 Both gates first run the scripts' own unit tests (`node --test …`), so a broken check is caught before it gates.
 
@@ -64,6 +66,7 @@ raw would paint `main` red for a known state:
 ```powershell
 pnpm check:legal-urls     # the RAW gate: exits 1 with all 14 known findings (expected — see above)
 pnpm test:ci-scripts      # both scripts' unit tests (node:test)
+pnpm store:shots:check    # the committed App Store PNGs against the sizes the store accepts
 pnpm store:status         # the Form factors + Form factor assets blocks (informational)
 ```
 
@@ -78,6 +81,9 @@ step from [`.github/workflows/store-checks.yml`](../../.github/workflows/store-c
 - **Asset gate red** → a form factor whose `form-factors.json` entry declares `screenshots`/`graphics`
   is missing a declared file, has one the wrong size, or has a duplicate (identical MD5). Re-capture
   the graphic, or correct the declaration.
+- **App Store shots red** → a committed `store/graphics/appstore/*.png` is missing, is not a PNG, or
+  is at a size Apple refuses. Re-run `gh workflow run apple-screenshots.yml --ref main` and copy the
+  fresh set over; never crop or resize one by hand (Apple reviews the shot as the app's UI).
 
 ### Known follow-up (one line in each script)
 
@@ -88,6 +94,7 @@ Each CI step is ONE call to the real script — the earlier heredoc reimplementa
 ```
 node scripts/ci/check-legal-urls.mjs --allow-hosts vatra.dragoscatalin.ro
 node scripts/ops/watch-vatra-submissions.mjs --assets-only
+node scripts/store-shots/check-committed.mjs
 ```
 
 - `--allow-hosts <a,b>` marks a host **tolerated**: its findings are still printed (a bullet, not a
@@ -98,6 +105,11 @@ node scripts/ops/watch-vatra-submissions.mjs --assets-only
   factor that **declares** `screenshots`/`graphics` has a missing, mis-sized, duplicate or
   (Wear) alpha-carrying file. Both flags are unit-tested, including the tolerance split and the exit
   decision, so the CI behaviour is asserted rather than trusted.
+- `store-shots/check-committed.mjs` takes no flags: it reads what is committed and compares it with
+  the catalogue's accepted sizes. Apple takes **more than one** size per display class (a 6.9″ shot is
+  1320 × 2868 **or** 1290 × 2796; the 13″ iPad 2064 × 2752 **or** 2048 × 2732; the watch 416 × 496,
+  396 × 484 or 422 × 514), and which one a capture produces is a property of the simulator runtime —
+  `accepts` in `stores.mjs` is what keeps a real capture from being reported as a gap.
 
 ## What it can see (public, no login)
 

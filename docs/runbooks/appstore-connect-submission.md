@@ -257,13 +257,13 @@ Supply these in _App Review Information → Notes_, and note that Vatra needs a 
 This is a **Windows 11** workstation. Every Apple-console, signing and build step is impossible here,
 for the reason named:
 
-| Step                                                                | Why it cannot run here                                                                               |
-| ------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
-| `xcodebuild`, `xcrun`, `xcodegen`, `swift test`                     | **Xcode and the Apple toolchain do not exist on Windows.** Only macOS ships them.                    |
-| iOS Simulator (`xcrun simctl io booted screenshot`) locally          | Needs the Simulator, which needs **Metal**; unavailable here (see below) — the hosted macOS runner in `apple-screenshots.yml` has both, and that is what produces the committed shots. |
-| Creating the ASC app record, accepting agreements                   | Requires an **Apple ID + the Apple Developer Program**, a browser login. Not scriptable off-console. |
-| Signing / archiving / uploading a build                             | Needs a **Developer certificate + provisioning profile** (owner-owned) and macOS.                    |
-| Screenshots for **Apple Watch**                                     | Only the Simulator or real devices produce them; the workflow photographs the phone and the iPad, not the watch UI. |
+| Step                                                        | Why it cannot run here                                                                                                                                                                                          |
+| ----------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `xcodebuild`, `xcrun`, `xcodegen`, `swift test`             | **Xcode and the Apple toolchain do not exist on Windows.** Only macOS ships them.                                                                                                                               |
+| iOS Simulator (`xcrun simctl io booted screenshot`) locally | Needs the Simulator, which needs **Metal**; unavailable here (see below) — the hosted macOS runner in `apple-screenshots.yml` has both, and that is what produces the committed shots.                          |
+| Creating the ASC app record, accepting agreements           | Requires an **Apple ID + the Apple Developer Program**, a browser login. Not scriptable off-console.                                                                                                            |
+| Signing / archiving / uploading a build                     | Needs a **Developer certificate + provisioning profile** (owner-owned) and macOS.                                                                                                                               |
+| Screenshots for **Apple Watch**                             | Not manual any more: the same run installs the embedded watch app on a watchOS simulator and captures it (`shoot_watch` in `apps/ios/scripts/screenshots.sh`). Its file uploads to the console like the others. |
 
 **The only mac available is `vmui-mac` and it cannot sign or run the Simulator.** From
 `docs/local-kvm-macos.md`, `docs/devcloud/ADR-0003-macos-ios.md` and
@@ -295,7 +295,9 @@ smoke test, not a submission artifact.
 6. **Confirm the mailboxes** `support@dragoscatalin.ro` and `privacy@dragoscatalin.ro` exist (they are
    shown on `/support`, `/legal` and in the ASC Support/Privacy fields).
 7. **A postal address** for the publisher (currently `[P.O. box — owner to fill]`, `/legal`).
-8. **Screenshots** for iPhone/iPad/Watch/Mac (needs §4 + a Mac with Metal, or true devices).
+8. **Screenshots**: iPhone / iPad / Apple Watch are produced by
+   `.github/workflows/apple-screenshots.yml` and committed under `store/graphics/appstore/` (§4);
+   **Mac** shots still need a Mac with Metal.
 9. **Legal sign-off**: `docs/legal/PRIVACY-APPS.md` is still a DRAFT — finish it before submitting.
 10. **Reconcile the iOS version** (§2.2) and decide the macOS channel (§5).
 
@@ -449,17 +451,17 @@ ERROR: no App Store Connect app record for bundle id "ro.vatra.home" - GET /v1/a
 The script pushes **only** the localized copy and the categories. Everything else is still a
 web-console step, because there is no API (or it is IARC/legal-gated):
 
-| Step                                          | Why it is manual                                                                                                                       |
-| --------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
-| **Creating the app record**                   | No API (`Apps → + → New App`).                                                                                                         |
-| **Age rating** (IARC questionnaire)           | The IARC questionnaire is answered in the console and produces the age rating; the API only exposes the resulting `appStoreAgeRating`. |
-| **App Privacy answers**                       | The privacy questionnaire (data-collection declarations) is console-only.                                                              |
-| **Pricing** and **Availability**              | Territory pricing / availability are set in the console (no push here).                                                                |
-| **Screenshots** (iPhone / iPad / Watch / Mac) | Require the Simulator or real devices on a Mac with Metal — impossible on this Windows host (§7).                                      |
-| **App icon** (1024 × 1024)                    | Console upload; the source is `store/graphics/apple-icon-1024.png` (§9.5).                                                             |
-| **"What's New"** per version                  | Build/version-specific; not part of the listing JSONs.                                                                                 |
-| **Encryption / export-compliance**            | Answered per build (`ITSAppUsesNonExemptEncryption = NO`), confirmed in the console (§6).                                              |
-| **TestFlight + App Review submission**        | Build upload + submission are console/Xcode steps (§5, §6).                                                                            |
+| Step                                   | Why it is manual                                                                                                                                     |
+| -------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Creating the app record**            | No API (`Apps → + → New App`).                                                                                                                       |
+| **Age rating** (IARC questionnaire)    | The IARC questionnaire is answered in the console and produces the age rating; the API only exposes the resulting `appStoreAgeRating`.               |
+| **App Privacy answers**                | The privacy questionnaire (data-collection declarations) is console-only.                                                                            |
+| **Pricing** and **Availability**       | Territory pricing / availability are set in the console (no push here).                                                                              |
+| **Screenshots** (uploading them)       | The **files** exist (iPhone / iPad / Watch are captured in CI, §4); putting them into the console is a console step. **Mac** shots still need a Mac. |
+| **App icon** (1024 × 1024)             | Console upload; the source is `store/graphics/apple-icon-1024.png` (§9.5).                                                                           |
+| **"What's New"** per version           | Build/version-specific; not part of the listing JSONs.                                                                                               |
+| **Encryption / export-compliance**     | Answered per build (`ITSAppUsesNonExemptEncryption = NO`), confirmed in the console (§6).                                                            |
+| **TestFlight + App Review submission** | Build upload + submission are console/Xcode steps (§5, §6).                                                                                          |
 
 ### 9.5 App icon + screenshots (console uploads — the push does NOT set these)
 
@@ -469,25 +471,27 @@ The push writes **copy only**. The app icon and every screenshot are uploaded by
 exact App Store icon requirement; no alpha channel). Upload it under the iOS record’s **App Store →
 App Icon**. The macOS record takes no separate 1024 icon (its icon comes from the built `.app`).
 
-**Screenshots (required).** No accepted Apple screenshots exist in the repo. `store/graphics/` holds
-only Android / TV / Windows / Wear art — `wear-*` are **480 × 480** (and owned by another agent; a
-watch-app preview, **not** an accepted Apple Watch screenshot size), `androidtv-*` / `windows-*` /
-`play-*` / `microsoft-*` belong to other stores. **None matches an accepted Apple size**, so every
-required Apple screenshot size is still missing:
+**Screenshots (required).** iPhone and iPad shots are **produced, committed and size-checked**; the
+Apple Watch shots come from the same run; only the Mac class is still absent (it needs a Mac App Store
+record). Every file below comes from the demo house — the header names the hub's own advertised name,
+and the phone/iPad shots show the app **in use** (Guideline 2.3.3), not mockups:
 
-| Class                   | Accepted sizes (Apple, §4)                                            | On disk                               | Status      |
-| ----------------------- | --------------------------------------------------------------------- | ------------------------------------- | ----------- |
-| iPhone (Dynamic Island) | 1398 × 2034 · 2007 × 2853                                             | none                                  | **MISSING** |
-| iPhone 6.9″ / 6.5″      | 1260 × 2736 · 1290 × 2796 · 1320 × 2868                               | none                                  | **MISSING** |
-| iPad 13″                | 2064 × 2752 · 2048 × 2732                                             | none                                  | **MISSING** |
-| Apple Watch             | 422 × 514 · 410 × 502 · 416 × 496 · 396 × 484 · 368 × 448 · 312 × 390 | `wear-*` are 480 × 480 (not accepted) | **MISSING** |
-| Mac                     | 1280 × 800 · 1440 × 900 · 2560 × 1600 · 2880 × 1800                   | none                                  | **MISSING** |
+| Class                   | Accepted sizes (Apple, §4)                                          | On disk                                          | Status      |
+| ----------------------- | ------------------------------------------------------------------- | ------------------------------------------------ | ----------- |
+| iPhone 6.9″ / 6.5″      | 1260 × 2736 · 1290 × 2796 · **1320 × 2868**                         | `store/graphics/appstore/iphone-6.9-{en,ro}.png` | **present** |
+| iPad 13″                | 2048 × 2732 · **2064 × 2752**                                       | `store/graphics/appstore/ipad-13-{en,ro}.png`    | **present** |
+| Apple Watch             | 422 × 514 · 416 × 496 · 396 × 484 (the runtime picks the case size) | `store/graphics/appstore/watch-{en,ro}.png`      | captured by the same run |
+| iPhone (Dynamic Island) | 1398 × 2034 · 2007 × 2853                                           | — (the 6.9″ set is the one submitted)            | not needed  |
+| Mac                     | 1280 × 800 · 1440 × 900 · 2560 × 1600 · 2880 × 1800                 | none                                             | **MISSING** |
 
-**Blocker (VERIFIED 2026-12-14).** iPhone / iPad / Watch screenshots are produced only by the iOS
-Simulator or real devices; Mac screenshots only by a Mac. This host is Windows, and the one available
-mac (`vmui-mac`) has **no Metal** (§7). **What would unblock it:** an Apple-silicon build host (a
-GitHub `macos-26` runner or a Scaleway Mac mini) to run the Simulator, or real iPhone / iPad / Watch
-hardware. Screenshots must show the app **in use** (Guideline 2.3.3), not mockups.
+`node scripts/store-shots/check-committed.mjs` fails in CI if any committed App Store PNG leaves the
+sizes above (Apple accepts more than one size per slot; the catalogue in `scripts/store-shots/stores.mjs`
+knows them, so a real capture is never reported as a gap).
+
+**Remaining blocker (VERIFIED 2026-12-14).** Only the **Mac** class is missing: those shots need a Mac
+App Store record plus a Mac. This host is Windows, and the one available mac (`vmui-mac`) has **no
+Metal** (§7). **What would unblock it:** an Apple-silicon build host (a GitHub `macos-26` runner or a
+Scaleway Mac mini) with the macOS bundle, or real Mac hardware.
 
 ---
 
