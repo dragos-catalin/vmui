@@ -12,6 +12,7 @@
 // 0 is INFO when absent (optional target); otherwise a missing directory is a GAP.
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import { join, resolve } from "node:path";
+import { pathToFileURL } from "node:url";
 import { STORES, storeNames } from "./stores.mjs";
 
 const HELP = `store-shots · check — validate a produced set against store requirements
@@ -45,7 +46,7 @@ function parse(argv) {
 }
 
 /** Read {width,height} from a PNG (IHDR at byte 16/20) or JPEG (first SOF marker). */
-function imageSize(buf, file) {
+export function imageSize(buf, file) {
   if (buf.length >= 24 && buf.toString("hex", 0, 8) === "89504e470d0a1a0a") {
     return { format: "png", width: buf.readUInt32BE(16), height: buf.readUInt32BE(20) };
   }
@@ -65,6 +66,11 @@ function imageSize(buf, file) {
   throw new Error(`${file}: not a PNG or JPEG`);
 }
 
+/** Every pixel size the store takes for this slot: the reference canvas plus the alternatives. */
+export function acceptedSizes(spec) {
+  return [spec.canvas, ...(spec.accepts ?? [])];
+}
+
 function checkStore(key, root) {
   const spec = STORES[key];
   const dir = join(root, spec.dir);
@@ -72,7 +78,7 @@ function checkStore(key, root) {
   const want = spec.canvas;
   // A store may take more than one pixel size for the same slot (`accepts`); compare in pixels only,
   // because the format check above already ran.
-  const accepted = [want, ...(spec.accepts ?? [])];
+  const accepted = acceptedSizes(spec);
   const sizeList = accepted.map((s) => `${s.width}×${s.height}`).join(" or ");
   let files = [];
   try {
@@ -174,9 +180,13 @@ function main(argv) {
   return gaps.length ? 1 : 0;
 }
 
-try {
-  process.exit(main(process.argv.slice(2)));
-} catch (e) {
-  console.error(`store-shots/check: ${e.message}`);
-  process.exit(1);
+// Only run when executed, never when imported (check-committed.mjs reuses imageSize/acceptedSizes).
+const invokedDirectly = process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href;
+if (invokedDirectly) {
+  try {
+    process.exit(main(process.argv.slice(2)));
+  } catch (e) {
+    console.error(`store-shots/check: ${e.message}`);
+    process.exit(1);
+  }
 }
