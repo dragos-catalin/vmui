@@ -451,6 +451,30 @@ async function uploadAll(opts) {
 // run — the injected entry point
 // --------------------------------------------------------------------------------------
 
+// The console steps for the ONE thing this tool cannot do: create the app record. There is no API
+// for it, so an operator has to do it by hand — and the failure mode of NOT saying what to do is a
+// bare "create it in the console first" that leaves the next reader searching. The SKUs are the
+// ones docs/runbooks/appstore-connect-submission.md proposes (they are private and only need to be
+// unique in the account); the platform is what the record needs to exist under.
+const RECORD_HINTS = {
+  "ro.vatra.home": { platform: "iOS", sku: "vatra-ios" },
+  "ro.vatra.desktop": { platform: "macOS", sku: "vatra-macos" },
+};
+
+/** The numbered console steps for a missing app record, as printable lines. */
+export function recordSteps(bundleId) {
+  const hint = RECORD_HINTS[bundleId] ?? { platform: "iOS", sku: "<unique in the account>" };
+  return [
+    `  ${bundleId} does not exist in App Store Connect yet, and there is no API to create it. In the console:`,
+    `    1. appstoreconnect.apple.com -> Apps -> the "+" -> New App`,
+    `    2. Platform: ${hint.platform}    Name: Vatra    Primary language: English (U.S.)`,
+    `    3. Bundle ID: choose ${bundleId} from the dropdown (absent from the list? register it first`,
+    `       under Certificates, Identifiers & Profiles -> Identifiers)`,
+    `    4. SKU: ${hint.sku} (private, unique inside the account)    Access: Full Access`,
+    `    5. Save — then re-run this command; --list will find the record.`,
+  ];
+}
+
 /**
  * @param {object} opts
  * @param {typeof fetch} opts.fetchImpl
@@ -486,6 +510,9 @@ export async function run(opts) {
     const app = await findApp(client, bundleId);
     if (!app) {
       log(`no App Store Connect app record for ${bundleId} — create it in the console first`);
+      // Print what to DO, then stop: nothing below this line runs, so no screenshot is created,
+      // uploaded or committed while the record is missing (the suite proves the write count is 0).
+      for (const line of recordSteps(bundleId)) log(line);
       return { exit: 1 };
     }
     if (mode === "list") return await listAll({ client, app, log, json });

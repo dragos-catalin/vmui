@@ -12,7 +12,7 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { run, SLOTS, ApiError, orderFiles } from "./appstore-shots.mjs";
+import { run, SLOTS, ApiError, orderFiles, recordSteps } from "./appstore-shots.mjs";
 
 const md5hex = (b) => createHash("md5").update(b).digest("hex");
 
@@ -310,8 +310,10 @@ test("http 500 on a byte upload: exit 1", async () => {
   assert.ok(lines.some((l) => l.includes("HTTP 500")));
 });
 
-test("no app record: exit 1", async () => {
+test("no app record: exit 1, the console steps are printed, and NOTHING is written", async () => {
+  const calls = [];
   const fetchImpl = makeFetch((req) => {
+    calls.push({ method: req.method, path: req.path });
     if (req.method === "GET" && req.path.startsWith("/v1/apps")) return jsonRes(200, { data: [] });
     return handler()(req);
   });
@@ -319,6 +321,28 @@ test("no app record: exit 1", async () => {
   const res = await run({ fetchImpl, credentials: creds, files: [FILE], log, apply: true });
   assert.equal(res.exit, 1);
   assert.ok(lines.some((l) => l.includes("no App Store Connect app record")));
+  // The operator is told exactly what to do, with THIS record's platform and SKU — the bare
+  // "create it in the console first" is what made the next reader go hunting.
+  const joined = lines.join("\n");
+  assert.ok(lines.some((l) => l.includes("Apps -> the")), joined);
+  assert.ok(lines.some((l) => l.includes("Platform: iOS")), joined);
+  assert.ok(lines.some((l) => l.includes("Bundle ID: choose ro.vatra.home")), joined);
+  assert.ok(lines.some((l) => l.includes("SKU: vatra-ios")), joined);
+  assert.ok(lines.some((l) => l.includes("re-run this command")), joined);
+  // `apply: true` was asked for, and still nothing was sent: no screenshot set, no upload, no PATCH.
+  const writes = calls.filter((c) => c.method !== "GET");
+  assert.equal(writes.length, 0, `a write was attempted: ${JSON.stringify(writes)}`);
+  assert.equal(calls.filter((c) => c.path.includes("appScreenshots")).length, 0);
+});
+
+test("recordSteps names the record's own platform and SKU", () => {
+  const mac = recordSteps("ro.vatra.desktop");
+  assert.ok(mac.some((l) => l.includes("Platform: macOS")), mac.join("\n"));
+  assert.ok(mac.some((l) => l.includes("SKU: vatra-macos")), mac.join("\n"));
+  // An unknown bundle id still gets the steps, with a placeholder rather than a wrong SKU.
+  const other = recordSteps("ro.example.other");
+  assert.ok(other.some((l) => l.includes("<unique in the account>")), other.join("\n"));
+  assert.ok(other.some((l) => l.includes("ro.example.other")), other.join("\n"));
 });
 
 // ------------------------------------------------------------------ mapping table
