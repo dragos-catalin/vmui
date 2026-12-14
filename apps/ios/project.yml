@@ -222,7 +222,30 @@ targets:
         SKIP_INSTALL: YES
         TARGETED_DEVICE_FAMILY: "4"
 
+  # Drives the sign-in form once so the simulator ends up PAIRED with the demo house, which is what
+  # makes the App Store screenshots show a home instead of the pairing screen (Apple 2.3.3 asks for
+  # the app in use). A deep link would be the obvious way, but iOS puts its own "Open in Vatra?"
+  # confirmation over it and nothing headless can tap that; the form needs no confirmation at all.
+  # The test does not take pictures: pairing is persisted, and scripts/screenshots.sh keeps capturing
+  # with simctl as before, at the store-required sizes.
+  VatraUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources:
+      - path: VatraUITests
+    dependencies:
+      - target: Vatra
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: ro.vatra.app.uitests
+        PRODUCT_NAME: VatraUITests
+        GENERATE_INFOPLIST_FILE: YES
+        TEST_TARGET_NAME: Vatra
+        TARGETED_DEVICE_FAMILY: "1,2"
+        SWIFT_EMIT_LOC_STRINGS: NO
+
 schemes:
+
   Vatra:
     build:
       targets:

@@ -64,15 +64,19 @@ jobs:
       - name: Capture screenshots
         env:
           VATRA_INVITE_URL: ${{ secrets.VATRA_INVITE_URL }}
-          # Pairing the simulator with the demo home is BUILT but OFF, and the reason is measured:
-          # the link is delivered (run 49214868892), the app receives it, and then iOS shows its own
-          # "Open in Vatra?" confirmation that no headless job can tap — the capture ends up with a
-          # modal over the pairing screen. To shoot the demo home, run this on a host where a human
-          # (or a UI test) can tap Open and add:
-          #   VATRA_TRY_PAIRING: "1"
-          #   VATRA_DEMO_HUB: https://vatra-demo-oouyuce4fq-lm.a.run.app
-          #   VATRA_DEMO_EMAIL: ${{ secrets.VATRA_DEMO_EMAIL }}
-          #   VATRA_DEMO_PASSWORD: ${{ secrets.VATRA_DEMO_PASSWORD }}
+          # Pair the simulator with the demo home first, so the shots show a home and not the pairing
+          # screen (Apple 2.3.3). It goes through the app's OWN sign-in form (VatraUITests), not the
+          # deep link: the link is delivered fine, but iOS then puts up its own "Open in Vatra?"
+          # confirmation that nothing headless can tap (measured, run 49214868892), while the form
+          # needs no confirmation at all.
+          #
+          # Passing the credentials is safe when they are absent: the script requires all of
+          # TRY_PAIRING + hub + email + password before it runs the test, and says so otherwise. This
+          # is deliberately NOT an `if:` on a secret — that is what made release-apps.yml unparseable.
+          VATRA_TRY_PAIRING: "1"
+          VATRA_DEMO_HUB: https://vatra-demo-oouyuce4fq-lm.a.run.app
+          VATRA_DEMO_EMAIL: ${{ secrets.VATRA_DEMO_EMAIL }}
+          VATRA_DEMO_PASSWORD: ${{ secrets.VATRA_DEMO_PASSWORD }}
           # (a fresh pair link is minted inside the run: a pairing invite lives 5 minutes, so a
           # stored one would always be dead by the time a macOS runner is ready).
         run: bash apps/ios/scripts/screenshots.sh capture

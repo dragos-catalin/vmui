@@ -250,6 +250,25 @@ PY
   esac
 }
 
+# Pairs once, through the app's own sign-in form, so everything captured afterwards shows a home.
+# The pairing is persisted in the simulator, so this runs before the capture loop, not per shot.
+if [ "$TRY_PAIRING" = "1" ] && [ -n "$DEMO_HUB" ] && [ -n "$DEMO_EMAIL" ] && [ -n "$DEMO_PASSWORD" ]; then
+  log "pairing the simulator with the demo home through the app's sign-in form (VatraUITests)"
+  # TEST_RUNNER_* build settings are exported to the test process without the prefix.
+  xcodebuild -project "$HERE/Vatra.xcodeproj" -scheme "$SCHEME" -configuration Debug \
+    -destination "platform=iOS Simulator,name=${IPHONE}" -derivedDataPath "$DERIVED" \
+    -only-testing:VatraUITests/PairWithDemo/testPairWithDemoHub test \
+    TEST_RUNNER_VATRA_DEMO_HUB="$DEMO_HUB" \
+    TEST_RUNNER_VATRA_DEMO_EMAIL="$DEMO_EMAIL" \
+    TEST_RUNNER_VATRA_DEMO_PASSWORD="$DEMO_PASSWORD" \
+    2>&1 | tee "$DERIVED/pair.log" | tail -25
+  if grep -q "Test Suite 'PairWithDemo' passed" "$DERIVED/pair.log"; then
+    log "paired: the demo home is what the next screenshots will show"
+  else
+    log "WARNING: the pairing test did not report success; the shots may show the pairing screen"
+  fi
+fi
+
 for lang in en ro; do
   shoot "$IPHONE" "$lang" iphone
   [ -n "$IPAD" ] && shoot "$IPAD" "$lang" ipad
