@@ -128,6 +128,7 @@ Screenshots: `store/graphics/windows-shots.md`.
 | XcodeGen spec              | `apps/ios/project.yml`                           | —                 | —         | bundle id `ro.vatra.home`, `MARKETING_VERSION 0.4.0`, `CURRENT_PROJECT_VERSION 1` (iOS 18 / watchOS 11) |
 | iPhone screenshots (EN/RO) | `store/graphics/appstore/iphone-6.9-{en,ro}.png` | 390 477 / 387 300 | 1320×2868 | App Store "iPhone 6.9"" slot (demo house, header "Vatra Home")                                          |
 | iPad screenshots (EN/RO)   | `store/graphics/appstore/ipad-13-{en,ro}.png`    | 331 022 / 335 791 | 2064×2752 | App Store "iPad 13"" slot (demo house, header "Vatra Home")                                             |
+| Watch screenshots (EN/RO)  | `store/graphics/appstore/watch-{en,ro}.png`      | 23 237 / 20 677   | 416×496   | App Store "Apple Watch" slot (demo house: the water gauge, `+ Glass`, the light scenes)                 |
 
 - App Store bundle id `ro.vatra.home` (SKU `vatra-ios`); Mac App Store bundle id `ro.vatra.desktop`
   (SKU `vatra-macos`).
@@ -135,11 +136,13 @@ Screenshots: `store/graphics/windows-shots.md`.
   captures them on a hosted macOS runner and the script asserts both the pixel size and that the watch
   app and privacy manifest are inside the bundle. Measured 2026-12-14, run `49238860415` on commit
   `e9a4ad69`: the shots show the demo house with the hub's own name in the header.
-- **Watch screenshots** come from the same run: `apps/ios/scripts/screenshots.sh` installs the embedded
-  watch app (`Vatra.app/Watch/VatraWatch.app`) on a watchOS simulator and captures `watch-{en,ro}.png`
-  into `store/graphics/appstore/` — a different device, not a crop of the phone. The simulator is
-  pre-booted while the phone captures run (a cold watchOS simulator is the slowest thing in the job),
-  and every watch step is bounded, so a stuck simulator costs the watch shot and never the run.
+- **Watch screenshots are committed** (measured 2026-12-14, run `49306568032`): the run installs the
+  embedded watch app (`Vatra.app/Watch/VatraWatch.app`) on a watchOS simulator and captures
+  `watch-{en,ro}.png` into `store/graphics/appstore/` — a different device, not a crop of the phone.
+  Both show the **demo house** (`Water today` / `Apă azi` with its gauge, `+ Glass` / `+ Pahar`, the light
+  scenes), which is the app in use. The simulator is pre-booted while the phone captures run (a cold
+  watchOS simulator is the slowest thing in the job), and every watch step is bounded, so a stuck
+  simulator costs the watch shot and never the run.
 - **The watch is paired for its capture**, because the watch's own pairing screen needs a tap
   ("Use my iPhone") that no headless runner can perform, and a shot of it would show no app in use.
   `pair_watch` in `screenshots.sh` mints the watch's own `vmd_` token through `POST /api/devices/pair`

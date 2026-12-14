@@ -51,12 +51,11 @@ jobs:
   screenshots:
     name: Screenshots
     runs-on: macos-15
-    # Budget, MEASURED. Two runs on 2026-12-14 priced the old route: a 20-minute build (49284806070,
-    # 12:31 -> 12:51) and then a pairing UI test per device that took 15+ minutes each (49296006449 was
-    # still in the step at 47 minutes). That route is gone — pairing is now one POST per device and a
-    # launch argument (`screenshots.sh` pair_device) — so the step is build + four bounded captures + the
-    # watch. These ceilings keep a wedge from running to the job limit.
-    timeout-minutes: 70
+    # Budget, MEASURED. Run 49306568032 (2026-12-14, the first green run after pairing was rewritten):
+    # step 14:20:42 -> 15:09:12 = 48.5 min of which the BUILD is 38 min (the pairing now takes 1.5 s for
+    # all three devices, where a UI test used to take 15+ min each). So the build is the long pole and
+    # these ceilings must clear it on a slower runner: a wedge still cannot run to the job limit.
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -69,12 +68,11 @@ jobs:
       # (the script bounds each of its own simulator calls too), and the upload below runs even when this
       # step fails, so a partial capture still reaches the artefact and the log says where it stopped.
       #
-      # The bound is MEASURED, not guessed: run 49238860415 (build ~9 min, pairing ~4 min calm / ~10 min
-      # loaded, four captures ~10 min, watch ~2 min warm) succeeded in 31 min of job; run 49284806070
-      # measured a 20-minute build on a cold runner. Pairing no longer runs a UI test at all, so the slow
-      # end is ~20 + 10 + 12 = ~42 min: 55 min covers it and still bounds a wedge.
+      # MEASURED 2026-12-14 on run 49306568032: 48.5 min, of which build 38 min (it builds five targets
+      # for the Simulator) and the four captures + watch ~10 min. 70 min clears a slower runner's build
+      # without letting a wedged simulator burn the job.
       - name: Capture screenshots
-        timeout-minutes: 55
+        timeout-minutes: 70
         env:
           # Pair the simulator with the demo home first, so the shots show a home and not the pairing
           # screen (Apple 2.3.3). It goes through the app's OWN sign-in form (VatraUITests), not the
