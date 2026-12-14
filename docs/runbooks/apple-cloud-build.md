@@ -524,7 +524,10 @@ provided path`) and the job ended `failure` — with the error naming the STEP, 
   spent ~9 min on the six captures; run `49347639715` built for **17m28s** (17:37:43 → 17:55:11) and spent
   11m26s on them. **The same build therefore spread 17.5-38.5 min across two runs of this shared runner**,
   with no cache in either one — so the number to beat is that RANGE, and one before/after pair cannot prove
-  a saving. The workflow restores `apps/ios/build/sim` — the
+  a saving. Both runs emitted the **same 120 compile lines** (`CompileSwift` / `SwiftCompile` / `CompileC` /
+  `CompileAssetCatalog` / `CompileStoryboard` / `CompileXIB`) for the same 72-74 link/emit lines, so the
+  2.2× spread was the RUNNER, not the work: that count is the low-noise tell, and a restored `DerivedData`
+  should drive it near zero. The workflow restores `apps/ios/build/sim` — the
   `-derivedDataPath` the script builds into — from `actions/cache`, keyed on the runner's **Xcode version**
   and the project structure (`project.yml`, `VatraCore/Package.swift`), NOT on the sources: a source change
   must still hit the cache and get an **incremental** build, which is the point. `restore-keys` falls back
@@ -536,5 +539,10 @@ provided path`) and the job ended `failure` — with the error naming the STEP, 
   run started after that can restore it. Read its build window the same way **and count its compile lines**:
   a restored `DerivedData` shows almost no compilation, which is what separates "the cache worked" from
   "this runner happened to be fast".
+- **A queued macOS job can be cancelled before it ever starts.** Measured 2026-12-14: run `49356806024`
+  (workflow_dispatch) sat in the macOS queue from 18:10 to 18:25 and ended `cancelled` with its job showing
+  **no steps at all** — no log, and `gh run view --log` returns 0 bytes. The workflow has no `concurrency`
+  block, so this was not a superseded run. Treat an empty log plus a `cancelled` job as "never started" and
+  dispatch again instead of hunting for a defect in the job.
 - The `apple-asc.mjs help` verb errored (`Cannot read properties of undefined (reading 'startsWith')`);
   usage was read from the file header instead. Non-blocking.
