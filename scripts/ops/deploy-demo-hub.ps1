@@ -26,7 +26,9 @@ Set-Location $root
 if (-not $Tag) { $Tag = (git rev-parse --short HEAD).Trim() }
 $image = "$Region-docker.pkg.dev/$Project/$Repo/$ImageName"
 
-function Gcloud { param([string[]]$Args)
+# Named Invoke-Gcloud on purpose: a function called `Gcloud` SHADOWS the gcloud.cmd on PATH
+# (PowerShell is case-insensitive), so `& gcloud` inside it recursed until "call depth overflow".
+function Invoke-Gcloud { param([string[]]$Args)
   $out = & gcloud @Args 2>&1
   if ($LASTEXITCODE -ne 0) { throw "gcloud $($Args -join ' ') failed:`n$($out -join "`n")" }
   return $out
@@ -37,11 +39,11 @@ if ($dirty -gt 0) { Write-Warning "$dirty path(s) uncommitted in the working tre
 
 if (-not $SkipBuild) {
   Write-Host "== building $image`:$Tag in Cloud Build (this is the slow step, ~5-10 min)"
-  Gcloud @('builds', 'submit', '--tag', "$image`:$Tag", '--project', $Project, '--suppress-logs', '.') | Out-Null
+  Invoke-Gcloud @('builds', 'submit', '--tag', "$image`:$Tag", '--project', $Project, '--suppress-logs', '.') | Out-Null
   Write-Host '== build submitted'
 }
 
-$digest = (Gcloud @('artifacts', 'docker', 'images', 'describe', "$image`:$Tag", '--project', $Project, '--format=value(image_summary.digest)') | Select-Object -First 1).Trim()
+$digest = (Invoke-Gcloud @('artifacts', 'docker', 'images', 'describe', "$image`:$Tag", '--project', $Project, '--format=value(image_summary.digest)') | Select-Object -First 1).Trim()
 if (-not $digest -or -not $digest.StartsWith('sha256:')) { throw "could not resolve a digest for $image`:$Tag (got '$digest')" }
 Write-Host "== digest $digest"
 
@@ -52,11 +54,11 @@ $tmp = Join-Path $env:TEMP "vatra-demo-$Tag.yaml"
 Set-Content -Path $tmp -Value $rendered -NoNewline
 
 Write-Host '== applying the service description'
-Gcloud @('run', 'services', 'replace', $tmp, '--project', $Project, '--region', $Region) | Out-Null
-Gcloud @('run', 'services', 'add-iam-policy-binding', $Service, '--member', 'allUsers', '--role', 'roles/run.invoker',
+Invoke-Gcloud @('run', 'services', 'replace', $tmp, '--project', $Project, '--region', $Region) | Out-Null
+Invoke-Gcloud @('run', 'services', 'add-iam-policy-binding', $Service, '--member', 'allUsers', '--role', 'roles/run.invoker',
   '--project', $Project, '--region', $Region) | Out-Null
 
-$url = (Gcloud @('run', 'services', 'describe', $Service, '--project', $Project, '--region', $Region, '--format=value(status.url)') | Select-Object -First 1).Trim()
+$url = (Invoke-Gcloud @('run', 'services', 'describe', $Service, '--project', $Project, '--region', $Region, '--format=value(status.url)') | Select-Object -First 1).Trim()
 Write-Host "== $url"
 
 # Verify by the thing the app actually reads: the hub's own name on /api/discover. Cloud Run keeps
