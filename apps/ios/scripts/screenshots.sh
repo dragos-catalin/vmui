@@ -139,6 +139,18 @@ log "iPhone simulator: ${IPHONE}"
 [ -n "$IPAD" ] && log "iPad simulator:   ${IPAD}" || log "iPad simulator:   (none on this runtime — skipping iPad shots)"
 [ -n "$WATCH" ] && log "watch simulator:  ${WATCH}" || log "watch simulator:  (none on this runtime — skipping the watch shot)"
 
+# A cold watchOS simulator is the slowest thing in this script — it can take many minutes to reach
+# "Booted" — and it needs nothing from the phone. So start its boot NOW, in the background, and let it
+# warm up while xcodegen, the build, the pairing and the iPhone/iPad captures run (each of those is
+# minutes). `shoot_watch` still bounds its own wait, so a watch that never comes up costs one shot.
+if [ -n "$WATCH" ]; then
+  log "pre-booting $WATCH in the background (a cold watchOS simulator is slow to come up)"
+  (
+    xcrun simctl boot "$WATCH" >/dev/null 2>&1 || true
+    xcrun simctl bootstatus "$WATCH" -b >/dev/null 2>&1 || true
+  ) &
+fi
+
 log "generating the Xcode project (project.yml -> Vatra.xcodeproj)"
 xcodegen generate --spec project.yml --project "$HERE"
 
