@@ -26,6 +26,18 @@ permissions:
   contents: read
 
 jobs:
+  # A workflow that does not parse is a workflow that never runs, and GitHub says so only when you
+  # try to dispatch it: release-apps.yml used `secrets.X` inside a step `if:`, which is not an allowed
+  # context there (only env/vars/github/needs/…), so every job of it was dead from the day it was
+  # written and `gh workflow run` answered HTTP 422. actionlint reads the files the same way GitHub
+  # does, so this job fails on that push instead of months later.
+  workflows:
+    name: workflow syntax
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: raven-actions/actionlint@b2c081142d48083ced1b35912160cab58b91b816 # v2
+
   node:
     if: github.event_name != 'schedule'
     uses: dragos-catalin/workflows/.github/workflows/node-ci.yml@v1
