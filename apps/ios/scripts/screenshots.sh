@@ -178,6 +178,17 @@ if [ -n "$WATCH" ]; then
   warm_watch "$WATCH" &
 fi
 
+# The same warm-up for the phone and the iPad. MEASURED (run 49238860415, green): one `shoot()` took
+# 4 min 21 s, and almost all of it is the device boot — `simctl bootstatus -b` has no timeout of its own,
+# so four captures spent ~10 min just waiting for simulators to come up. Booting them here overlaps that
+# wait with xcodegen, the build and the pairing tests (minutes each).
+for dev in "$IPHONE" "$IPAD"; do
+  if [ -n "$dev" ]; then
+    log "pre-booting $dev in the background"
+    ( xcrun simctl boot "$dev" >/dev/null 2>&1 || true; xcrun simctl bootstatus "$dev" -b >/dev/null 2>&1 || true ) &
+  fi
+done
+
 log "generating the Xcode project (project.yml -> Vatra.xcodeproj)"
 xcodegen generate --spec project.yml --project "$HERE"
 
@@ -259,9 +270,12 @@ pair_device() {
 
 shoot() {
   local device="$1" lang="$2" tag="$3" wait_s="${4:-12}"
-  log "booting $device"
-  xcrun simctl boot "$device" 2>/dev/null || true
-  xcrun simctl bootstatus "$device" -b >/dev/null
+  log "booting $device (bounded to 240 s)"
+  # Bounded for the same reason as the watch: `bootstatus -b` waits forever, and a device that never
+  # comes up must cost its own shot, not the run. It is pre-booted in the background, so this normally
+  # returns at once.
+  boot_bounded "$device" 240 \
+    || { log "NOTE: $device did not finish booting in 240 s — skipping the ${tag} shot for ${lang}"; return 0; }
 
   log "installing $APP"
   xcrun simctl install "$device" "$APP"
