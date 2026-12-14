@@ -7,6 +7,8 @@
     <string name="update_app">Hubul are nevoie de o versiune mai nouă a aplicației. Actualizează Vatra ca să continui.</string>
     <string name="signed_in_as">Conectat ca %1$s</string>
     <string name="hub_offline">Hubul nu răspunde. Afișăm ultima stare cunoscută.</string>
+    <string name="hub_unbound">Acest telefon nu este încă legat de un membru. Deschide Vatra pe hub (Familie → Dispozitive) și leagă-l.</string>
+    <string name="hub_refused">Hub-ul a refuzat această cerere.</string>
     <string name="ha_offline">Home Assistant e offline. Dispozitivele arată ultima stare cunoscută.</string>
     <string name="door_ringing">Sună cineva la ușă</string>
     <string name="door_open">Deschide</string>

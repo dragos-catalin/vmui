@@ -8,6 +8,8 @@
     <string name="update_app">This hub needs a newer version of the app. Update Vatra to continue.</string>
     <string name="signed_in_as">Signed in as %1$s</string>
     <string name="hub_offline">Can\'t reach the hub. Showing the last known state.</string>
+    <string name="hub_unbound">This phone isn\'t linked to a member yet. Open Vatra on the hub (Family → Devices) and link it.</string>
+    <string name="hub_refused">The hub refused this request.</string>
     <string name="ha_offline">Home Assistant is offline. Devices show their last known state.</string>
     <string name="door_ringing">Someone is at the door</string>
     <string name="door_open">Open</string>

@@ -33,6 +33,8 @@ import androidx.compose.ui.unit.dp
 import ro.vatra.home.R
 import ro.vatra.core.home.DeviceTile
 import ro.vatra.core.home.HomeView
+import ro.vatra.core.net.HubError
+import ro.vatra.core.net.hubError
 import ro.vatra.ui.LocalVatraColors
 import ro.vatra.ui.VatraMark
 
@@ -94,7 +96,15 @@ fun HomeScreen(ui: HomeUi, model: HomeModel) {
                 }
             }
         }
-        if (rooms.isEmpty()) item { Text(stringResource(R.string.no_rooms), color = c.fgMuted) }
+        if (ui.state == null) {
+            if (!ui.offline) item {
+                Card(colors = CardDefaults.cardColors(containerColor = c.warning, contentColor = c.warningFg)) {
+                    Text(hubErrorText(ui.refusedCode), Modifier.padding(16.dp))
+                }
+            }
+        } else if (rooms.isEmpty()) {
+            item { Text(stringResource(R.string.no_rooms), color = c.fgMuted) }
+        }
         items(rooms, key = { it.id }) { r ->
             Card {
                 Column(Modifier.padding(vertical = 8.dp)) {
@@ -106,6 +116,14 @@ fun HomeScreen(ui: HomeUi, model: HomeModel) {
         }
         item { Spacer(Modifier.height(24.dp)) }
     }
+}
+
+/** Which hub message the phone shows when it has no data: a refusal told apart from a network failure. */
+@Composable
+private fun hubErrorText(refusedCode: String?): String = when (hubError(refusedCode)) {
+    HubError.Unbound -> stringResource(R.string.hub_unbound)
+    HubError.Refused -> stringResource(R.string.hub_refused)
+    HubError.Offline -> stringResource(R.string.hub_offline)
 }
 
 @Composable

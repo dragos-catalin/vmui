@@ -11,6 +11,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import ro.vatra.home.R
 import ro.vatra.home.VatraApp
 import ro.vatra.home.widget.WidgetSync
 import ro.vatra.core.action.QuickAction
@@ -28,6 +29,8 @@ import ro.vatra.core.model.Water
 import ro.vatra.core.model.WaterAct
 import ro.vatra.core.net.ApiResult
 import ro.vatra.core.net.HubClient
+import ro.vatra.core.net.HubError
+import ro.vatra.core.net.hubError
 
 /** Everything the phone shows about the active hub; refreshed while the app is in front. */
 data class HomeUi(
@@ -40,6 +43,8 @@ data class HomeUi(
     val water: Water? = null,
     val offline: Boolean = false,
     val tooOld: Boolean = false,
+    /** The hub's refusal code when it answered with a refusal, else null; the UI maps it to a message. */
+    val refusedCode: String? = null,
     /** Last refusal text from the hub (already in the device language), shown once as a snackbar. */
     val message: String? = null,
     val loading: Boolean = true,
@@ -83,6 +88,7 @@ class HomeModel(app: Application) : AndroidViewModel(app) {
         if (me is ApiResult.TooOld) return _ui.update { it.copy(tooOld = true, loading = false) }
         val state = c.state()
         val offline = state is ApiResult.Offline
+        val refused = (state as? ApiResult.Refused)?.code ?: (me as? ApiResult.Refused)?.code
         _ui.update {
             it.copy(
                 me = (me as? ApiResult.Ok)?.value ?: it.me,
@@ -92,6 +98,7 @@ class HomeModel(app: Application) : AndroidViewModel(app) {
                 intercom = (c.intercom() as? ApiResult.Ok)?.value ?: it.intercom,
                 water = (c.water() as? ApiResult.Ok)?.value ?: it.water,
                 offline = offline,
+                refusedCode = refused,
                 loading = false,
             )
         }
@@ -102,11 +109,24 @@ class HomeModel(app: Application) : AndroidViewModel(app) {
         val c = client() ?: return
         viewModelScope.launch {
             when (val r = block(c)) {
-                is ApiResult.Refused -> _ui.update { it.copy(message = r.message.ifEmpty { r.code }) }
+                is ApiResult.Refused -> _ui.update { it.copy(message = refusalText(r)) }
                 is ApiResult.Offline -> _ui.update { it.copy(offline = true) }
                 else -> Unit
             }
             refresh(c)
+        }
+    }
+
+    /**
+     * The text a refusal shows. An unbound device always gets the actionable link (the hub's own
+     * `not_bound` text says the phone is not linked, not how to link it); any other refusal keeps the
+     * hub's localised message, falling back to the generic refusal so a bare code is never shown.
+     */
+    private fun refusalText(r: ApiResult.Refused): String {
+        val ctx = getApplication<Application>()
+        return when (hubError(r.code)) {
+            HubError.Unbound -> ctx.getString(R.string.hub_unbound)
+            else -> r.message.ifEmpty { ctx.getString(R.string.hub_refused) }
         }
     }
 

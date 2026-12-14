@@ -43,6 +43,8 @@ import ro.vatra.home.R
 import ro.vatra.home.VatraApp
 import ro.vatra.core.hub.PairedHub
 import ro.vatra.core.net.ApiResult
+import ro.vatra.core.net.HubError
+import ro.vatra.core.net.hubError
 import ro.vatra.ui.LocalVatraColors
 
 /** Opens a page of the hub (privacy policy, account deletion info) in the browser. */
@@ -90,6 +92,8 @@ fun DeleteAccountScreen(hub: PairedHub, onCancel: () -> Unit, onDeleted: () -> U
     var error by rememberSaveable { mutableStateOf<String?>(null) }
     val offlineText = stringResource(R.string.err_offline)
     val genericText = stringResource(R.string.err_generic)
+    val unboundText = stringResource(R.string.hub_unbound)
+    val refusedText = stringResource(R.string.hub_refused)
 
     BackHandler(enabled = !busy, onBack = onCancel)
 
@@ -122,7 +126,7 @@ fun DeleteAccountScreen(hub: PairedHub, onCancel: () -> Unit, onDeleted: () -> U
                                 app.hubs.update { it.remove(hub.id) }
                                 onDeleted()
                             }
-                            is ApiResult.Refused -> error = r.message.ifEmpty { genericText.format(r.code) }
+                            is ApiResult.Refused -> error = if (hubError(r.code) == HubError.Unbound) unboundText else r.message.ifEmpty { refusedText }
                             is ApiResult.Offline -> error = offlineText
                             is ApiResult.TooOld -> error = genericText.format("min_client_${r.minClient}")
                         }
