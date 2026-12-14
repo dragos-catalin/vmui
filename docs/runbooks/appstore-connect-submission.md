@@ -482,7 +482,7 @@ paired for its own capture, §4.1), so they show the app **in use** (Guideline 2
 | iPad 13″                | 2048 × 2732 · **2064 × 2752**                                       | `store/graphics/appstore/ipad-13-{en,ro}.png`                              | **present** |
 | Apple Watch             | 422 × 514 · 416 × 496 · 396 × 484 (the runtime picks the case size) | `store/graphics/appstore/watch-{en,ro}.png` (416 × 496, 23 380 / 20 206 B) | **present** |
 | iPhone (Dynamic Island) | 1398 × 2034 · 2007 × 2853                                           | — (the 6.9″ set is the one submitted)                                      | not needed  |
-| Mac                     | 1280 × 800 · 1440 × 900 · 2560 × 1600 · 2880 × 1800                 | none                                                                       | **MISSING** |
+| Mac                     | 1280 × 800 · 1440 × 900 · 2560 × 1600 · 2880 × 1800                 | `scripts/store-shots/mac-capture.sh` (added 2026-12-14, never run)         | **host missing** |
 
 `node scripts/store-shots/check-committed.mjs` fails in CI if any committed App Store PNG leaves the
 sizes above (Apple accepts more than one size per slot; the catalogue in `scripts/store-shots/stores.mjs`

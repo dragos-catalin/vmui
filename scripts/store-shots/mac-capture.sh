@@ -1,0 +1,156 @@
+#!/usr/bin/env bash
+# Mac App Store screenshots for Vatra — the TAURI desktop app, NOT the iOS app.
+#
+# The macOS record is `ro.vatra.desktop` and that bundle is `apps/desktop` (Tauri 2,
+# `mainBinaryName: vmui-desktop`). `apps/ios/project.yml` deliberately has NO macOS target; an earlier
+# revision of docs/runbooks/appstore-connect-submission.md called that missing target a blocker, which
+# would have produced a second Mac app nobody asked for. The Tauri window is the thing to photograph.
+#
+#   scripts/store-shots/mac-capture.sh <out-dir> [locale ...]     capture (default locales: en ro)
+#   scripts/store-shots/mac-capture.sh --check <out-dir>          verify sizes only, capture nothing
+#
+# It writes `mac-<locale>.png`, each exactly 2560x1600 (an App Store size for Mac, and the one the
+# repo's catalogue marks required).
+#
+# ================================  NEVER RUN YET  ================================
+# There is no Apple-silicon host with a display macOS will actually share behind this repo, so this
+# script is UNVERIFIED: it has been syntax-checked (`bash -n`) and reviewed, not executed. The one Mac
+# here (`vmui-mac`, a GCE guest) cannot capture, MEASURED by the sibling `vitals` repo on the same
+# guest, whose `scripts/macos/appstore-screenshots.sh` carries the evidence:
+#   - the guest DOES have a console GUI session (`who` -> `dragos console`), so a missing session is
+#     NOT the reason;
+#   - `screencapture` refuses anyway: "could not create image from display" for the screen and
+#     "could not create image from window" for `-l <winid>`;
+#   - dumping the framebuffer from the HOST over QEMU QMP ("screendump") works but returns a BLANK
+#     1920x1080 frame: one colour, #E5E5E5, stddev 0. The guest's WindowServer draws its windows, but
+#     nothing reaches QEMU's VRAM.
+# So the requirement is a Mac whose display macOS will share: a GitHub `macos-*` runner (its runners have
+# a logged-in GUI session, which is how the `vitals` script works) or real Apple-silicon hardware.
+#
+# The window id comes from CoreGraphics by PID (same approach as `vitals`): `screencapture -l` wants a
+# CGWindowID, and there is no shell tool for it. The app must be built with a window at the screenshot
+# size — a Tauri config MERGE REPLACES ARRAYS WHOLE, so the temp config below restates the window in
+# full rather than patching one field.
+#
+# Locale: the script passes VATRA_LOCALE to the app and names the file after it. Whether the desktop app
+# honours that variable is NOT verified here — the safe procedure is to look at the two images and
+# confirm they are actually in the languages they are named after before uploading them.
+set -euo pipefail
+
+MODE=capture
+if [ "${1:-}" = "--check" ]; then MODE=check; shift; fi
+OUT="${1:?usage: $0 [--check] <out-dir> [locale ...]}"
+shift || true
+LOCALES=("$@")
+[ "${#LOCALES[@]}" -gt 0 ] || LOCALES=(en ro)
+
+WIDTH=2560
+HEIGHT=1600
+log() { printf '== %s\n' "$*"; }
+die() { printf '!! %s\n' "$*" >&2; exit 1; }
+
+# One size reader for both modes: sips ships with macOS, like the `vitals` script relies on.
+png_size() {
+  sips -g pixelWidth -g pixelHeight "$1" 2>/dev/null | awk '/pixelWidth/ {w=$2} /pixelHeight/ {h=$2} END {print w "x" h}'
+}
+
+if [ "$MODE" = check ]; then
+  [ "$(uname -s)" = "Darwin" ] || die "--check needs macOS (sips); it can also run anywhere with python3"
+  shopt -s nullglob
+  shots=("$OUT"/mac-*.png)
+  ((${#shots[@]})) || die "no mac-*.png in $OUT"
+  bad=0
+  for f in "${shots[@]}"; do
+    size="$(png_size "$f")"
+    if [ "$size" = "${WIDTH}x${HEIGHT}" ]; then
+      log "$(basename "$f") $size OK"
+    else
+      log "$(basename "$f") $size MISMATCH (expected ${WIDTH}x${HEIGHT})"
+      bad=1
+    fi
+  done
+  [ "$bad" = 0 ] || die "an App Store Mac screenshot must be exactly ${WIDTH}x${HEIGHT}"
+  exit 0
+fi
+
+[ "$(uname -s)" = "Darwin" ] || die "this script needs macOS: it drives the Tauri window and screencapture"
+command -v pnpm >/dev/null 2>&1 || die "pnpm is not on PATH"
+command -v swift >/dev/null 2>&1 || die "swift is not on PATH (needed only for the CoreGraphics window id)"
+
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+mkdir -p "$OUT"
+cd "$ROOT"
+
+# The window at exactly the screenshot size. `decorations: false` keeps the OS chrome out of the shot;
+# `center: true` puts it where a runner's display shows it whole.
+CONF="$(mktemp -d)/shots.conf.json"
+cat > "$CONF" <<JSON
+{"app":{"windows":[{"label":"main","title":"Vatra","width":${WIDTH},"height":${HEIGHT},"resizable":false,"center":true,"decorations":false,"transparent":false,"visible":true,"backgroundColor":"#110b07"}]}}
+JSON
+
+log "building the desktop app (no bundle) with a ${WIDTH}x${HEIGHT} window"
+pnpm install --frozen-lockfile >/dev/null
+(
+  cd apps/desktop
+  pnpm exec tauri build --no-bundle --config "$CONF"
+)
+
+# `apps/desktop/src-tauri/Cargo.toml` is a plain [package] with no workspace above it, so the binary
+# lands in that crate's target dir. Both locations are probed so a future workspace move fails loudly
+# rather than silently capturing nothing.
+BIN=""
+for candidate in \
+  "$ROOT/apps/desktop/src-tauri/target/release/vmui-desktop" \
+  "$ROOT/target/release/vmui-desktop"; do
+  [ -x "$candidate" ] && BIN="$candidate" && break
+done
+[ -n "$BIN" ] || die "no vmui-desktop binary in apps/desktop/src-tauri/target/release or target/release"
+
+# The CGWindowID of OUR process, from CoreGraphics: `screencapture -l` wants it and no shell tool gives it.
+WINID="$(mktemp -d)/winid.swift"
+cat > "$WINID" <<'SWIFT'
+import CoreGraphics
+let pid = Int32(CommandLine.arguments[1])!
+let list = CGWindowListCopyWindowInfo([.optionOnScreenOnly], kCGNullWindowID) as! [[String: Any]]
+for w in list where (w[kCGWindowOwnerPID as String] as? Int32) == pid {
+  let b = w[kCGWindowBounds as String] as! [String: CGFloat]
+  if b["Width"]! >= 1000 { print(w[kCGWindowNumber as String] as! Int); break }
+}
+SWIFT
+
+for locale in "${LOCALES[@]}"; do
+  file="$OUT/mac-${locale}.png"
+  log "capturing $locale"
+  VATRA_LOCALE="$locale" "$BIN" &
+  pid=$!
+  id=""
+  for _ in 1 2 3 4 5 6 7 8 9 10; do
+    id="$(swift "$WINID" "$pid" 2>/dev/null || true)"
+    [ -n "$id" ] && break
+    sleep 2
+  done
+  [ -n "$id" ] || { kill "$pid" 2>/dev/null || true; die "no window for locale $locale (the app did not open one)"; }
+  # The window needs a moment to paint: `-o` keeps the window shadow out of the file.
+  sleep 5
+  screencapture -x -o -l "$id" "$file"
+  kill "$pid" 2>/dev/null || true
+  wait "$pid" 2>/dev/null || true
+
+  size="$(png_size "$file")"
+  [ -n "$size" ] || die "$file: not a PNG (screencapture wrote nothing?)"
+  w="${size%x*}"
+  h="${size#*x}"
+  # A Retina display captures at 2x, so 5120x3200 is the expected raw result. Anything that is not a
+  # 16:10 multiple of the target means the window did not get the size we asked for, and resampling it
+  # would distort the picture — refuse instead.
+  [ "$((w * HEIGHT))" = "$((h * WIDTH))" ] || die "$file is ${w}x${h}: not 16:10, so the window was not ${WIDTH}x${HEIGHT}"
+  if [ "$size" != "${WIDTH}x${HEIGHT}" ]; then
+    sips -z "$HEIGHT" "$WIDTH" "$file" >/dev/null
+    size="$(png_size "$file")"
+  fi
+  [ "$size" = "${WIDTH}x${HEIGHT}" ] || { rm -f "$file"; die "$file is $size after resampling, not ${WIDTH}x${HEIGHT}"; }
+  log "$(basename "$file") $size OK"
+done
+
+log "captured ${#LOCALES[@]} file(s) into $OUT"
+log "look at them before uploading: they must show the app in use, and each must really be in its language."

@@ -299,7 +299,7 @@ Accepted pixel sizes (Apple, verified 2026-12-13 in `docs/runbooks/appstore-conn
 | iPhone 6.9″ / 6.5″                       | **1320×2868** · 1290×2796 · 1260×2736                         | **Yes**                    | same                                                                                                                               |
 | iPad 13″                                 | **2064×2752** · 2048×2732                                     | **Yes**                    | Boot an iPad Pro 13″ Simulator, same command                                                                                       |
 | Apple Watch                              | 422×514 · 410×502 · **416×496** · 396×484 · 368×448 · 312×390 | **Yes**                    | watchOS Simulator (`vitals` does exactly this; **skip-with-warning** if the runner has no watchOS runtime)                         |
-| Mac (separate `ro.vatra.desktop` record) | 1280×800 · 1440×900 · **2560×1600** · 2880×1800               | **No** (not via simctl)    | Must run the **Tauri macOS app** on a Mac and capture with `screencapture`/the window — the `vitals` `macos-screenshots.yml` shape |
+| Mac (separate `ro.vatra.desktop` record) | 1280×800 · 1440×900 · **2560×1600** · 2880×1800               | **No** (not via simctl)    | `scripts/store-shots/mac-capture.sh` (added 2026-12-14, `bash -n` clean, **never run** — no usable host, see §"Mac channel"). Same shape as `vitals` `macos-screenshots.yml`: CoreGraphics window id by PID + `screencapture -l`. |
 
 **Missing artefacts today (VERIFIED):**
 
@@ -452,8 +452,33 @@ secrets versions access` into `gh secret set` through stdin. X3 closed.
    first TestFlight build.
 6. **Then:** metadata push (`scripts/ops/apple-push-metadata.mjs --apply`), TestFlight internal testers,
    App Review submission (§6 of the ASC runbook).
-7. **Separately:** decide the **macOS** channel (Developer ID DMG vs Mac App Store) and build the macOS
-   product — that is a different record and a different (larger) build gap, out of scope here.
+7. **Mac channel — DECIDED by the owner on 2026-12-14: a notarized Developer-ID DMG first, the Mac App
+   Store later.** That matches what `apps/desktop/src-tauri/entitlements.plist` already intends in its
+   own comments ("On a non-sandboxed Developer ID build this entitlement is inert, but it is required
+   the moment the app is sandboxed"; "com.apple.security.app-sandbox is intentionally omitted … only
+   needed for the App Store (MAS) variant"). It is a different App Store record (`ro.vatra.desktop`) and
+   a different, larger build gap than iOS. **What the tree has today, and what it has not** (checked in
+   the files, 2026-12-14 — do not re-derive it from memory):
+   - **has**: `bundle.targets` already lists `dmg` and `app`; `hardenedRuntime: true`;
+     `macOS.entitlements: entitlements.plist` (network-client only, no listener);
+     `minimumSystemVersion 11.0`; `signingIdentity: null` (so nothing is signed yet).
+   - **has not**: any notarization tooling (`codesign` / `notarytool` / `stapler`, or a
+     `scripts/ops/notarize*`); a **macOS desktop job** in `release-apps.yml` (it builds Windows NSIS,
+     Android AAB and iOS only, so the DMG has never been built by CI); an updater of ANY kind — no
+     `createUpdaterArtifacts`, no `plugins.updater`, no `tauri-plugin-updater` in the desktop Rust
+     source and no `latest.json` pipeline, so a DMG shipped today has **no update path**;
+     a `PrivacyInfo.xcprivacy` (absent) and a `NSLocalNetworkUsageDescription` (absent, and the app
+     talks to a LAN hub, which macOS gates).
+   - **Mac App Store, when it comes**, additionally needs: the `app-sandbox` entitlement on
+     `entitlements.plist`; `PrivacyInfo.xcprivacy`; the local-network usage description; the
+     2560×1600 shots (script ready, host missing); and an Apple-silicon build host.
+   - **The host is the blocker for the screenshots specifically.** `scripts/store-shots/mac-capture.sh`
+     cannot run here: this workstation is Windows, and the one Mac behind the repo (`vmui-mac`, a GCE
+     guest) cannot capture a window — MEASURED by the sibling repo on the same guest, whose script
+     carries the evidence: the console GUI session exists (`who` → `dragos console`) but
+     `screencapture` still refuses ("could not create image from display"), and the QEMU QMP framebuffer
+     dump returns a blank 1920×1080 frame (one colour, `#E5E5E5`, stddev 0). A GitHub `macos-*` runner or
+     real Apple-silicon hardware is required, and neither is wired up.
 
 ---
 
