@@ -78,10 +78,12 @@ Copy limits enforced by `check-limits.mjs`:
 
 ## App Store screenshots (`graphics/appstore/`)
 
-The four PNGs are captured by `.github/workflows/apple-screenshots.yml` running
+These PNGs are captured by `.github/workflows/apple-screenshots.yml` running
 [apps/ios/scripts/screenshots.sh](../apps/ios/scripts/screenshots.sh) on a hosted macOS runner, and
 they are committed here because a GitHub artefact expires after 30 days while the upload to App Store
-Connect can happen weeks later.
+Connect can happen weeks later. Every slot is captured for both locales; a device whose simulator does
+not come up in its bound is reported as skipped in the run and leaves its file out (the run says so,
+it never ships a wrong-size file).
 
 | File                     | Slot        | Size                          |
 | ------------------------ | ----------- | ----------------------------- |
