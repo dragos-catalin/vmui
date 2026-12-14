@@ -125,12 +125,16 @@ log "generating the Xcode project (project.yml -> Vatra.xcodeproj)"
 xcodegen generate --spec project.yml --project "$HERE"
 
 log "building $SCHEME for the Simulator (unsigned; the Simulator does not check signatures)"
-# tee, so the FULL compiler output lands in the runner log (a plain `| tail -5` threw the actual
-# errors away and left the first real run undiagnosable), with pipefail keeping the failure.
+# The log directory must exist BEFORE the first tee: tee opens its file before reading stdin, so a
+# missing directory kills it instantly and the whole build output (including every compiler
+# diagnostic) disappears — which is exactly what the first two runs looked like.
+mkdir -p "$DERIVED"
 set -o pipefail
+# No `tail`: the runner log is where a Mac-only failure must be readable. tee keeps a copy next to
+# the products for the artefact, and pipefail keeps a failed build a failed step.
 xcodebuild -project "$HERE/Vatra.xcodeproj" -scheme "$SCHEME" -configuration Debug \
   -sdk iphonesimulator -destination "platform=iOS Simulator,name=${IPHONE}" \
-  -derivedDataPath "$DERIVED" build 2>&1 | tee "$DERIVED/build.log" | tail -40
+  -derivedDataPath "$DERIVED" build 2>&1 | tee "$DERIVED/build.log"
 
 APP="$(find "$DERIVED/Build/Products" -maxdepth 2 -name 'Vatra.app' -type d | head -1)"
 [ -n "$APP" ] || die "Vatra.app not found under $DERIVED/Build/Products"
