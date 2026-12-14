@@ -40,8 +40,11 @@ $dirty = (git status --porcelain | Measure-Object).Count
 if ($dirty -gt 0) { Write-Warning "$dirty path(s) uncommitted in the working tree; the image is built from the TREE, so they WILL be baked in." }
 
 if (-not $SkipBuild) {
-  Write-Host "== building $image`:$Tag in Cloud Build (this is the slow step, ~5-10 min)"
-  Invoke-Gcloud @('builds', 'submit', '--tag', "$image`:$Tag", '--project', $Project, '--suppress-logs', '.') | Out-Null
+  Write-Host "== building $image`:$Tag in Cloud Build with BuildKit (this is the slow step, ~5-10 min)"
+  # --config, not --tag: the Dockerfile's `RUN --mount=type=cache` needs BuildKit, and --tag builds with
+  # the legacy builder, which dies on the first cache mount.
+  Invoke-Gcloud @('builds', 'submit', '--config', 'deploy/demo/cloudbuild.yaml', '--substitutions', "_IMAGE=$image`:$Tag",
+    '--project', $Project, '--suppress-logs', '.') | Out-Null
   Write-Host '== build submitted'
 }
 

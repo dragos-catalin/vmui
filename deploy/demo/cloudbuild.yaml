@@ -1,0 +1,15 @@
+# Builds the Vatra hub image in Cloud Build WITH BuildKit.
+#
+# Why this file exists: the Dockerfile uses `RUN --mount=type=cache`, which only BuildKit understands,
+# and `gcloud builds submit --tag` builds with the legacy builder — it fails at the first cache mount
+# with "the --mount option requires BuildKit" (measured 2026-12-14, build 87853733-3c7c-4723-8917-643cbd518f13).
+# DOCKER_BUILDKIT=1 in the step environment is the documented Cloud Build way to get buildx behaviour.
+steps:
+  - name: gcr.io/cloud-builders/docker
+    args: ['build', '--tag', '${_IMAGE}', '.']
+    env: ['DOCKER_BUILDKIT=1']
+images: ['${_IMAGE}']
+options:
+  machineType: E2_HIGHCPU_8
+  logging: CLOUD_LOGGING_ONLY
+timeout: 1800s
