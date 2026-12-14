@@ -260,15 +260,36 @@ PY
 # simulator has no app until that bundle is installed on it — which is why this cannot reuse the
 # iPhone capture. The watch talks to a hub through the phone, so on a fresh watch simulator it shows
 # its own "no hub yet" state: that is what a reviewer sees before pairing, and it is honest.
+# A watchOS simulator can sit in "booting" for a very long time on a cold runner, and `simctl
+# bootstatus -b` has no timeout of its own: an unbounded wait parks the job until the 6 h limit.
+# macOS ships no `timeout`, so the bound is a watchdog on the backgrounded bootstatus. A watch that
+# does not come up costs the watch shot, never the whole run.
+boot_bounded() {
+  local device="$1" seconds="${2:-300}" waited=0 pid
+  xcrun simctl boot "$device" 2>/dev/null || true
+  xcrun simctl bootstatus "$device" -b >/dev/null 2>&1 &
+  pid=$!
+  while kill -0 "$pid" 2>/dev/null; do
+    if [ "$waited" -ge "$seconds" ]; then
+      kill "$pid" 2>/dev/null || true
+      return 1
+    fi
+    sleep 3
+    waited=$((waited + 3))
+  done
+  wait "$pid" 2>/dev/null || return 1
+  return 0
+}
+
 shoot_watch() {
   local device="$1" lang="$2" wait_s="${3:-12}" region watch_app size shot
   [ -n "$device" ] || { log "NOTE: no watchOS simulator on this runtime — skipping the watch shot"; return 0; }
   watch_app="$(find "$APP/Watch" -maxdepth 1 -name 'VatraWatch.app' -type d 2>/dev/null | head -1)"
   [ -n "$watch_app" ] || { log "NOTE: Watch/VatraWatch.app is not in the bundle — skipping the watch shot"; return 0; }
 
-  log "booting $device"
-  xcrun simctl boot "$device" 2>/dev/null || true
-  xcrun simctl bootstatus "$device" -b >/dev/null
+  log "booting $device (bounded to 300 s)"
+  boot_bounded "$device" 300 \
+    || { log "NOTE: $device did not finish booting in 300 s — skipping the watch shot for ${lang}"; return 0; }
   log "installing $watch_app on the watch"
   xcrun simctl install "$device" "$watch_app"
 
