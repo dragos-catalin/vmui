@@ -37,6 +37,12 @@ targets:
   Vatra:
     type: application
     platform: iOS
+    # The screenshots workflow drives the app's own sign-in form through this test, so the schema
+    # must offer a test action (otherwise: "Scheme Vatra is not currently configured for the test
+    # action"). The UI test takes no pictures; see apps/ios/VatraUITests/PairWithDemo.swift.
+    scheme:
+      testTargets:
+        - VatraUITests
     sources:
       - path: Vatra
       - path: Shared
@@ -245,7 +251,6 @@ targets:
         SWIFT_EMIT_LOC_STRINGS: NO
 
 schemes:
-
   Vatra:
     build:
       targets:
