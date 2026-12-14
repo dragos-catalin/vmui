@@ -127,17 +127,19 @@ Screenshots: `store/graphics/windows-shots.md`.
 | Mac App Store listing (RO) | `store/listing/apple-macos.ro.json`              | 4 649             | —         | macOS listing, ro-RO                                                                                    |
 | XcodeGen spec              | `apps/ios/project.yml`                           | —                 | —         | bundle id `ro.vatra.home`, `MARKETING_VERSION 0.4.0`, `CURRENT_PROJECT_VERSION 1` (iOS 18 / watchOS 11) |
 | iPhone screenshots (EN/RO) | `store/graphics/appstore/iphone-6.9-{en,ro}.png` | 391 342 / 388 092 | 1320×2868 | App Store "iPhone 6.9"" slot (demo house, header "Vatra Home")                                          |
-| iPad screenshots (EN/RO)   | `store/graphics/appstore/ipad-13-{en,ro}.png`    | 329 824 / 119 262 | 2064×2752 | App Store "iPad 13"" slot (demo house, header "Vatra Home")                                             |
+| iPad screenshots (EN/RO)   | `store/graphics/appstore/ipad-13-{en,ro}.png`    | 329 824 / 336 508 | 2064×2752 | App Store "iPad 13"" slot (demo house, header "Vatra Home")                                             |
 | Watch screenshots (EN/RO)  | `store/graphics/appstore/watch-{en,ro}.png`      | 23 380 / 20 206   | 416×496   | App Store "Apple Watch" slot (demo house: the water gauge, `+ Glass`, the light scenes)                 |
 
 - App Store bundle id `ro.vatra.home` (SKU `vatra-ios`); Mac App Store bundle id `ro.vatra.desktop`
   (SKU `vatra-macos`).
-- **All three classes are committed above, from ONE run**: `.github/workflows/apple-screenshots.yml`
+- **All three classes are committed above, from the capture pipeline**: `.github/workflows/apple-screenshots.yml`
   captures them on a hosted macOS runner and the script asserts both the pixel size and that the watch app
-  and privacy manifest are inside the bundle. Measured 2026-12-14, run `49323542082` (commit `44fd402e`):
-  the six files above are that run's artifact, each device paired with the demo hub, so every shot shows
-  the demo house — header "Vatra Home", "Signed in as App Review" on the phone, and the water gauge with
-  the light scenes on the watch.
+  and privacy manifest are inside the bundle. Measured 2026-12-14: five of the six files are run
+  `49323542082`'s artifact (`iphone-6.9-{en,ro}.png`, `ipad-13-en.png`, `watch-{en,ro}.png`), and
+  `ipad-13-ro.png` is run `49347639715`'s — the first RO iPad capture that was not blank, judged `in-app`
+  by `scripts/store-shots/screen.mjs` on that run's artifact (its own script predates the in-run judge).
+  Every device is paired with the demo hub, so every shot shows the demo house — header "Vatra Home",
+  "Signed in as App Review" on the phone, and the water gauge with the light scenes on the watch.
 - **Watch screenshots are committed** (measured 2026-12-14, run `49323542082`, which also judged every
   capture it made — see the next bullet): the run installs the
   embedded watch app (`Vatra.app/Watch/VatraWatch.app`) on a watchOS simulator and captures
@@ -160,9 +162,11 @@ Screenshots: `store/graphics/windows-shots.md`.
 - **The run judges its own captures.** After each shot the script asks the repo's own recogniser what the
   pixels show (`scripts/store-shots/screen.mjs`, the same module the `store-checks` gate runs) and prints
   `screen (device locale): in-app`. It answers `in-app`, `onboarding` (a fallback to "Join a home") or
-  `blank` (**a flat screen taken before the app rendered** — measured on the committed `ipad-13-ro.png`,
-  119 KB of white with a status bar, which every size check and the onboarding comparison passed because
-  "blank" is neither a wrong size nor the onboarding screen). With a paired device anything but `in-app`
+  `blank` (**a flat screen taken before the app rendered** — first measured on run `49323542082`'s
+  `ipad-13-ro.png`, 119 262 B of white with a status bar, which every size check and the onboarding
+  comparison passed because "blank" is neither a wrong size nor the onboarding screen; that file is kept as
+  `scripts/store-shots/fixtures/blank-ipad-ro.png`, so the verdict cannot silently regress). With a paired
+  device anything but `in-app`
   makes the run relaunch that device once with a longer wait, and a second bad verdict deletes the file and
   **fails the run** rather than shipping it. An `unknown` verdict — the judge could not run at all — is
   treated the same way, so nothing unjudged ships.

@@ -492,7 +492,7 @@ provided path`) and the job ended `failure` — with the error naming the STEP, 
   60 → **90** min, capture step 45 → **75** min, and the watch log check runs once at 30 s instead of
   twice at 60 s.
 - **A capture can be BLANK, and neither the size check nor the onboarding comparison sees it.** Measured
-  2026-12-14: the committed `ipad-13-ro.png` was 119 KB of white with a status bar (255,255,255 on 99.9 %
+  2026-12-14: the `ipad-13-ro.png` of run `49323542082` was 119 KB of white with a status bar (255,255,255 on 99.9 %
   of sampled pixels) and passed everything — the size gate sees a valid 2064×2752 PNG, and the recogniser
   correctly says "not the onboarding screen". Apple's 2.3.3 wants the app in use, so `screen.mjs` grew a
   third verdict, `blank` (`uniformity()`: the most common colour on ≥ 97 % of a sampled grid), `--check`
@@ -500,6 +500,11 @@ provided path`) and the job ended `failure` — with the error naming the STEP, 
   capture script now relaunches once and waits 45 s before it gives up on a device, on phone, iPad and
   watch alike. Lesson worth keeping: **a judge with two classes (`X` / `not X`) cannot notice "nothing
   rendered"** — add a uniformity test rather than another reference image.
+- **The blank was transient, and the committed file is a good one now.** Run `49347639715` (the next run of
+  the same script, same Xcode) captured the RO iPad **in-app** — 336 508 B, judged by
+  `scripts/store-shots/screen.mjs` on the run's own artifact — and `store/graphics/appstore/ipad-13-ro.png`
+  was replaced with it. That is also why the retry exists instead of a longer first wait: the same device
+  rendered correctly seconds later in another run, so the fix is to notice and re-take.
 - **A failed capture step can leave NOTHING to upload.** The upload step runs `if: always()` with
   `if-no-files-found: error` — correct (a silent empty artifact would be worse), but it means the only
   evidence of where a capture stopped is the **run log**, so read the `== ` lines with their timestamps
@@ -513,16 +518,23 @@ provided path`) and the job ended `failure` — with the error naming the STEP, 
   reads in Simulator builds only (`seedCaptureHub` in `Vatra/AppModel.swift` and
   `VatraWatch/VatraWatchApp.swift`, both gated on `targetEnvironment(simulator)`). The UI test stays in
   the repo as a manual test; the capture path does not depend on it.
-- **The build is the remaining long pole, and it is cached.** **MEASURED 2026-12-14** on run
-  `49323542082`: the capture step took 47.7 min, of which the **build is 38 min** (five targets for the
-  Simulator) and the six captures ~9 min. The workflow restores `apps/ios/build/sim` — the
+- **The build is the long pole, and it is cached.** **MEASURED 2026-12-14 on TWO cold runs of the SAME
+  build** (same Xcode 16.4; the only difference between their commits is the cache step itself): run
+  `49323542082` built for **38m29s** (`xcodebuild` 15:45:32 → `== watch app embedded` 16:24:01) and then
+  spent ~9 min on the six captures; run `49347639715` built for **17m28s** (17:37:43 → 17:55:11) and spent
+  11m26s on them. **The same build therefore spread 17.5-38.5 min across two runs of this shared runner**,
+  with no cache in either one — so the number to beat is that RANGE, and one before/after pair cannot prove
+  a saving. The workflow restores `apps/ios/build/sim` — the
   `-derivedDataPath` the script builds into — from `actions/cache`, keyed on the runner's **Xcode version**
   and the project structure (`project.yml`, `VatraCore/Package.swift`), NOT on the sources: a source change
   must still hit the cache and get an **incremental** build, which is the point. `restore-keys` falls back
   to an older cache with the same Xcode, so the first run after an Xcode or project-structure change pays
   the full build and the ones after it are fast. If a restored tree ever produces a stale build, bump the
   `sim-build-v1` key prefix to bust every entry.
-  **The saving itself is EXPECTED, not measured**: the run that landed this step was also the one that
-  filled the cache, so only the NEXT run can show a restored build. 38 min is the number to beat.
+  **The saving itself is still EXPECTED, not measured.** Both runs above read `Cache not found`; the cache
+  was first written by `49347639715` at 18:07:17 (key `sim-build-v1-macOS-Xcode-16.4-abec3f8e…`), so only a
+  run started after that can restore it. Read its build window the same way **and count its compile lines**:
+  a restored `DerivedData` shows almost no compilation, which is what separates "the cache worked" from
+  "this runner happened to be fast".
 - The `apple-asc.mjs help` verb errored (`Cannot read properties of undefined (reading 'startsWith')`);
   usage was read from the file header instead. Non-blocking.
