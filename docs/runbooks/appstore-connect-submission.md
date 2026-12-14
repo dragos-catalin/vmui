@@ -224,6 +224,25 @@ Store sandbox — see `apps/desktop/src-tauri/tauri.conf.json` and the audit. If
 Tauri config needs `bundle.macOS` entitlements + `PrivacyInfo.xcprivacy` + `NSLocalNetworkUsageDescription`
 (not yet present).
 
+**The macOS record is now wired end-to-end (VERIFIED 2026-12-15).** `ro.vatra.desktop` is App Store
+Connect app **`6847361608`**, store name **Vatra for Mac** (SKU `vatra-macos`), version 1.0 `MAC_OS`
+`PREPARE_FOR_SUBMISSION`. The metadata push ran for real (`apple-push-metadata.mjs --bundle-id
+ro.vatra.desktop --apply`) and wrote the name, subtitle, description, keywords, promotionalText,
+support/privacy URLs and category into both locales (en-US and ro). The two Mac screenshots are
+**uploaded**: `mac-en.png` / `mac-ro.png` (1440×900) as the **`APP_DESKTOP`** set, one per locale —
+verified with `appstore-shots.mjs --list --bundle-id ro.vatra.desktop` (a set each for `en-US` and `ro`).
+The capture itself is produced by `.github/workflows/mac-screenshots.yml` (see `docs/store-artefacts.md`).
+
+The uploader is now bundle-aware (`--bundle-id`, `--dir`), so the two records are driven by the same
+tool:
+
+```bash
+# macOS (the Mac screenshots come from the mac-screenshots.yml artefact, NOT committed):
+node scripts/ops/appstore-shots.mjs --upload --bundle-id ro.vatra.desktop --dir <mac-dir> --apply
+# iOS (the framed set lives in the repo):
+node scripts/ops/appstore-shots.mjs --upload --dir store/graphics/appstore/captioned --apply
+```
+
 **Fixed since the audit:** `apps/ios/project.yml` no longer hardcodes `aps-environment`. It uses
 `aps-environment: $(APS_ENVIRONMENT)` with `Debug: development` / `Release: production`
 (`project.yml` settings.configs) — the “Defect” in
