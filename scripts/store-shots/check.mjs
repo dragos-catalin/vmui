@@ -70,6 +70,10 @@ function checkStore(key, root) {
   const dir = join(root, spec.dir);
   const gaps = [];
   const want = spec.canvas;
+  // A store may take more than one pixel size for the same slot (`accepts`); compare in pixels only,
+  // because the format check above already ran.
+  const accepted = [want, ...(spec.accepts ?? [])];
+  const sizeList = accepted.map((s) => `${s.width}×${s.height}`).join(" or ");
   let files = [];
   try {
     if (!statSync(dir).isDirectory()) throw new Error("not a directory");
@@ -108,8 +112,8 @@ function checkStore(key, root) {
     }
     const okFormat = spec.format === "jpg" ? size.format === "jpg" : size.format === "png";
     if (!okFormat) gaps.push(`${f}: ${size.format.toUpperCase()}, store wants ${spec.format.toUpperCase()}`);
-    if (size.width !== want.width || size.height !== want.height) {
-      gaps.push(`${f}: ${size.width}×${size.height}, expected ${want.width}×${want.height}`);
+    if (!accepted.some((s) => s.width === size.width && s.height === size.height)) {
+      gaps.push(`${f}: ${size.width}×${size.height}, expected ${sizeList}`);
     }
   }
   if (files.length < spec.minCount) gaps.push(`only ${files.length} image(s), need ≥ ${spec.minCount}`);
@@ -121,7 +125,7 @@ function checkStore(key, root) {
     dir: spec.dir,
     count: files.length,
     status: gaps.length ? "gap" : "ok",
-    message: gaps.length ? gaps.join("; ") : `${files.length} × ${want.width}×${want.height} ${spec.format.toUpperCase()}`,
+    message: gaps.length ? gaps.join("; ") : `${files.length} × ${sizeList} ${spec.format.toUpperCase()}`,
     gaps,
   };
 }

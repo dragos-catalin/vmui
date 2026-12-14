@@ -19,8 +19,14 @@
 
 /** @typedef {{ dir: string, surface: "web"|"emulator"|"simulator"|"asset", store: string,
  *            viewport?: {width:number,height:number}, deviceScaleFactor?: number,
- *            canvas: {width:number,height:number}, format: "png"|"jpg",
+ *            canvas: {width:number,height:number}, accepts?: {width:number,height:number}[],
+ *            format: "png"|"jpg",
  *            minCount: number, maxCount: number, note: string }} StoreSpec */
+// `accepts` lists further pixel sizes the store also takes for that slot. Apple accepts more than
+// one size per display class (a 6.9" set may be 1320×2868 or 1290×2796; the 13" iPad is 2064×2752
+// or 2048×2732; the watch is 416×496, 396×484 or 422×514 depending on the case size), and which
+// one a capture produces is a property of the runtime — so `canvas` names the reference size and
+// `accepts` keeps a real capture from being reported as a gap.
 
 /** @type {Record<string, StoreSpec>} */
 export const STORES = {
@@ -110,10 +116,11 @@ export const STORES = {
     dir: "app-store/iphone-6.9",
     surface: "simulator",
     canvas: { width: 1290, height: 2796 },
+    accepts: [{ width: 1320, height: 2868 }],
     format: "png",
     minCount: 1,
     maxCount: 10,
-    note: 'iPhone 6.9" (15/16 Pro Max), portrait; Xcode Simulator or Xcode 26 device',
+    note: 'iPhone 6.9" portrait, 1290×2796 or 1320×2868; Xcode Simulator (apps/ios/scripts/screenshots.sh produces 1320×2868)',
   },
   "appstore-iphone-65": {
     store: "app-store",
@@ -130,20 +137,22 @@ export const STORES = {
     dir: "app-store/ipad-12.9",
     surface: "simulator",
     canvas: { width: 2048, height: 2732 },
+    accepts: [{ width: 2064, height: 2752 }],
     format: "png",
     minCount: 0,
     maxCount: 10,
-    note: 'iPad 12.9"/13" portrait; required only if the app ships an iPad build',
+    note: 'iPad 13" portrait, 2048×2732 or 2064×2752; required only if the app ships an iPad build',
   },
   "appstore-watch": {
     store: "app-store",
     dir: "app-store/watch",
     surface: "simulator",
     canvas: { width: 416, height: 496 },
+    accepts: [{ width: 396, height: 484 }, { width: 422, height: 514 }],
     format: "png",
     minCount: 0,
     maxCount: 10,
-    note: "Apple Watch (Series 10, 416×496); required only for the watchOS target",
+    note: "Apple Watch — 416×496 (46 mm), 396×484 (45 mm) or 422×514 (Ultra); required only for the watchOS target",
   },
 
   // ---------------------------------------------------------------- Microsoft Store --

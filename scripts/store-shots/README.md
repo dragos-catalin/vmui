@@ -42,12 +42,12 @@ reaches them as `viewport × deviceScaleFactor` (see `stores.mjs`).
 
 ### Apple App Store
 
-| Slot            | Key                     | Exact size | Count | Notes                                              |
-| --------------- | ----------------------- | ---------- | ----- | ------------------------------------------------- |
-| iPhone 6.9"     | `appstore-iphone-69`    | 1290×2796  | 1–10  | **simulator** — primary; 15/16 Pro Max             |
-| iPhone 6.5"     | `appstore-iphone-65`    | 1242×2688  | 0–10  | **simulator** — legacy, only if 6.9" not used      |
-| iPad 12.9"/13"  | `appstore-ipad-129`     | 2048×2732  | 0–10  | **simulator** — only if an iPad build ships        |
-| Apple Watch     | `appstore-watch`        | 416×496    | 0–10  | **simulator** — only for the watchOS target        |
+| Slot           | Key                  | Accepted size(s)                      | Count | Notes                                          |
+| -------------- | -------------------- | ------------------------------------- | ----- | ---------------------------------------------- |
+| iPhone 6.9"    | `appstore-iphone-69` | 1290×2796 or 1320×2868                | 1–10  | **simulator** — primary; 15/16 Pro Max         |
+| iPhone 6.5"    | `appstore-iphone-65` | 1242×2688                             | 0–10  | **simulator** — legacy, only if 6.9" not used  |
+| iPad 12.9"/13" | `appstore-ipad-129`  | 2048×2732 or 2064×2752                | 0–10  | **simulator** — only if an iPad build ships    |
+| Apple Watch    | `appstore-watch`     | 416×496, 396×484 or 422×514           | 0–10  | **simulator** — only for the watchOS target    |
 
 ### Microsoft Store
 
@@ -69,7 +69,7 @@ reaches them as `viewport × deviceScaleFactor` (see `stores.mjs`).
 | **Desktop web UI** (`apps/desktop`, Vite) | Cloud browser runner pointed at `pnpm --filter @vmui/desktop dev` (Vite), or the same runner after a build | **Yes** (point `--base` at the Vite server) |
 | **Android phone / TV**                    | Android emulator or a real device (`adb exec-out screencap`) | **No** — devcloud Android-emulator pool **not provisioned** (tracker `DC-052`) |
 | **Wear OS**                               | Android Wear emulator / device                               | **No** — same pool (`DC-052`); never framed |
-| **iOS / iPadOS / watchOS**                | Xcode Simulator on Apple silicon (`xcrun simctl io booted screenshot`) | **No** — `vmui-mac` is `SUSPENDED`, Intel, no Metal |
+| **iOS / iPadOS / watchOS**                | Xcode Simulator on Apple silicon, driven by `apps/ios/scripts/screenshots.sh` | **Yes, in CI** — GitHub macOS runner (`apple-screenshots.yml`); `vmui-mac` (SUSPENDED, Intel) is not needed |
 | **Feature graphic / TV banner / poster**  | Brand tooling (graphics, not captures)                      | separate step |
 
 `capture.mjs` refuses an `emulator`/`simulator`/`asset` store with a clear message; `check.mjs`
@@ -132,13 +132,30 @@ adb -s <wear-serial> exec-out screencap -p > store-shots-out\play\wear\en\01-wat
 node scripts/store-shots/check.mjs --dir store-shots-out --store play-wear
 ```
 
-### iOS / iPadOS / watchOS — **needs a Simulator on Apple silicon (vmui-mac is SUSPENDED)**
+### iOS / iPadOS / watchOS — **captured by `apps/ios/scripts/screenshots.sh`**
+
+Do not hand-run `simctl io` for these: the shots have to come from the same build that was
+submitted, with the demo home already paired on the device. That script builds the scheme, pairs
+each simulator (`VATRA_REQUIRE_PAIRING=1`, so a skipped pairing test fails the run), captures EN and
+RO, and prints every pixel size. It runs on a GitHub-hosted macOS runner — `.github/workflows/apple-screenshots.yml`,
+`gh workflow run apple-screenshots.yml` — and the PNGs land in `store/graphics/appstore/`; the
+workflow also uploads them as an artifact. No Mac and no Apple silicon is needed on this machine.
 
 ```bash
-xcrun simctl boot "iPhone 16 Pro Max"
-xcrun simctl io booted screenshot store-shots-out/app-store/iphone-6.9/en/01-home.png
-node scripts/store-shots/check.mjs --dir store-shots-out --store appstore-iphone-69
+bash apps/ios/scripts/screenshots.sh capture   # iPhone 6.9" + iPad 13" + Apple Watch, EN + RO
+# Apple already accepts both sizes per slot: 1320x2868 or 1290x2796 (6.9"),
+# 2064x2752 or 2048x2732 (13"), 416x496 / 396x484 / 422x514 (watch).
 ```
+
+To validate a set with the store catalogue, lay it out as the checker expects (`<dir>/app-store/<slot>/<locale>/`)
+and run:
+
+```bash
+node scripts/store-shots/check.mjs --dir store-shots-out --store appstore-watch
+```
+
+The watch shot needs the watchOS app that ships inside the iPhone bundle (`Vatra.app/Watch/VatraWatch.app`);
+`screenshots.sh` installs it on the watch simulator itself, which is why it cannot reuse the iPhone capture.
 
 ### Assets (feature graphic, TV banner, poster) — brand tooling, not a capture
 
@@ -182,7 +199,9 @@ Example: `store-shots-out/play/phone/en/01-root-dark.png`.
 
 - Android emulator pool (`DC-052`) **not provisioned** → phone/TV/Wear shots need a real device or
   the pool before they can be produced in CI.
-- `vmui-mac` is **SUSPENDED** (Intel, no Metal) → no Xcode Simulator → no iOS/watch shots until
-  Apple-silicon build capacity exists.
+- iOS / iPadOS / **watchOS** shots are **produced in CI** on a GitHub-hosted macOS runner
+  (`.github/workflows/apple-screenshots.yml` → `apps/ios/scripts/screenshots.sh`), so they no longer
+  depend on `vmui-mac`, which stays SUSPENDED (Intel, no Metal) and is only needed for a local
+  Simulator run.
 - Play/App Store/MS asset graphics (feature graphic, banner, poster, box art) come from brand
   tooling; the exact templates are a separate task.
