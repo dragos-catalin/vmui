@@ -132,9 +132,24 @@ mkdir -p "$DERIVED"
 set -o pipefail
 # No `tail`: the runner log is where a Mac-only failure must be readable. tee keeps a copy next to
 # the products for the artefact, and pipefail keeps a failed build a failed step.
+# NO `-sdk`: it pins one SDK for every target in the build, and this scheme embeds a watchOS app
+# and its complication, so a pinned iphonesimulator SDK compiles watch code against iOS and dies on
+# watch-only API ("'accessoryCorner' is unavailable in iOS"). `-destination` alone picks the right
+# SDK per target — vitals builds its iPhone+watch app exactly this way.
 xcodebuild -project "$HERE/Vatra.xcodeproj" -scheme "$SCHEME" -configuration Debug \
-  -sdk iphonesimulator -destination "platform=iOS Simulator,name=${IPHONE}" \
+  -destination "platform=iOS Simulator,name=${IPHONE}" \
   -derivedDataPath "$DERIVED" build 2>&1 | tee "$DERIVED/build.log"
+
+# The watch half must be embedded, not merely declared: an iPhone bundle without Watch/ ships a phone
+# app whose watch app is missing, and only the built product can say so (vitals checks the same).
+APP="$DERIVED/Build/Products/Debug-iphonesimulator/Vatra.app"
+if [ -d "$APP" ]; then
+  if [ -d "$APP/Watch/VatraWatch.app" ]; then
+    log "watch app embedded: Watch/VatraWatch.app"
+  else
+    log "WARNING: no Watch/VatraWatch.app inside $APP (the watch half is not in the bundle)"
+  fi
+fi
 
 APP="$(find "$DERIVED/Build/Products" -maxdepth 2 -name 'Vatra.app' -type d | head -1)"
 [ -n "$APP" ] || die "Vatra.app not found under $DERIVED/Build/Products"
