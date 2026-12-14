@@ -40,6 +40,12 @@ INVITE_URL="${VATRA_INVITE_URL:-}"
 DEMO_HUB="${VATRA_DEMO_HUB:-}"
 DEMO_EMAIL="${VATRA_DEMO_EMAIL:-}"
 DEMO_PASSWORD="${VATRA_DEMO_PASSWORD:-}"
+# Pairing is OFF by default on purpose. Measured 2026-12-14 (run 49214868892): the link is delivered
+# and the app receives it, but iOS puts up its own "Open in Vatra?" confirmation that nothing
+# headless can tap, so the capture ends up showing the pairing screen WITH a modal over it — worse
+# than the plain pairing screen. Turn it on (VATRA_TRY_PAIRING=1) only on a host where a human can
+# tap Open, or once a UI-test target does it.
+TRY_PAIRING="${VATRA_TRY_PAIRING:-0}"
 
 log() { printf '== %s\n' "$*"; }
 die() { printf '!! %s\n' "$*" >&2; exit 1; }
@@ -176,6 +182,10 @@ APP="$(find "$DERIVED/Build/Products" -maxdepth 2 -name 'Vatra.app' -type d | he
 # The password travels on stdin, never in argv.
 pair_with_demo_hub() {
   local device="$1" tok link
+  if [ "$TRY_PAIRING" != "1" ]; then
+    log "NOTE: pairing is off (VATRA_TRY_PAIRING is not 1); the shots show the pairing screen."
+    return 1
+  fi
   if [ -n "$DEMO_HUB" ] && [ -n "$DEMO_EMAIL" ] && [ -n "$DEMO_PASSWORD" ]; then
     log "signing in to $DEMO_HUB as the demo member (one-shot device token)"
     tok="$(curl -fsS -X POST "$DEMO_HUB/api/devices/pair" -H 'content-type: application/json' --data @- <<JSON | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const j=JSON.parse(s);if(!j.token){process.exit(1)}process.stdout.write(j.token)})'
