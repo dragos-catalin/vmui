@@ -177,7 +177,9 @@ Images must be `.jpeg`/`.jpg`/`.png`, **no alpha channel**, at least 1 and up to
 Least-effort set for Vatra: **iPhone 1320 × 2868** (or 1398 × 2034 for the newest), **iPad 2064 ×
 2752**, **Apple Watch 416 × 496**, **Mac 2560 × 1600**. Screenshots must show the app **in use**
 (Guideline 2.3.3) — not mockups. The screenshot tooling note is in `scripts/store-shots/README.md`
-(iOS shots need the Simulator → **not possible on this machine**, see §7).
+(iOS shots need the Simulator → **not on this Windows machine**, see §7 — but they ARE produced:
+`.github/workflows/apple-screenshots.yml` captures them on a hosted macOS runner, and the committed
+copies live in `store/graphics/appstore/`).
 
 ---
 
@@ -258,10 +260,10 @@ for the reason named:
 | Step                                                                | Why it cannot run here                                                                               |
 | ------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
 | `xcodebuild`, `xcrun`, `xcodegen`, `swift test`                     | **Xcode and the Apple toolchain do not exist on Windows.** Only macOS ships them.                    |
-| iOS Simulator (`xcrun simctl io booted screenshot`) for screenshots | Needs the Simulator, which needs **Metal**; unavailable here (see below).                            |
+| iOS Simulator (`xcrun simctl io booted screenshot`) locally          | Needs the Simulator, which needs **Metal**; unavailable here (see below) — the hosted macOS runner in `apple-screenshots.yml` has both, and that is what produces the committed shots. |
 | Creating the ASC app record, accepting agreements                   | Requires an **Apple ID + the Apple Developer Program**, a browser login. Not scriptable off-console. |
 | Signing / archiving / uploading a build                             | Needs a **Developer certificate + provisioning profile** (owner-owned) and macOS.                    |
-| Screenshots for iPhone/iPad/Watch                                   | Only the Simulator or real devices produce them; neither is available.                               |
+| Screenshots for **Apple Watch**                                     | Only the Simulator or real devices produce them; the workflow photographs the phone and the iPad, not the watch UI. |
 
 **The only mac available is `vmui-mac` and it cannot sign or run the Simulator.** From
 `docs/local-kvm-macos.md`, `docs/devcloud/ADR-0003-macos-ios.md` and
