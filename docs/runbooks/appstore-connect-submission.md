@@ -451,47 +451,80 @@ ERROR: no App Store Connect app record for bundle id "ro.vatra.home" - GET /v1/a
 The script pushes **only** the localized copy and the categories. Everything else is still a
 web-console step, because there is no API (or it is IARC/legal-gated):
 
-| Step                                   | Why it is manual                                                                                                                                     |
-| -------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Creating the app record**            | No API (`Apps → + → New App`).                                                                                                                       |
-| **Age rating** (IARC questionnaire)    | The IARC questionnaire is answered in the console and produces the age rating; the API only exposes the resulting `appStoreAgeRating`.               |
-| **App Privacy answers**                | The privacy questionnaire (data-collection declarations) is console-only.                                                                            |
-| **Pricing** and **Availability**       | Territory pricing / availability are set in the console (no push here).                                                                              |
-| **Screenshots** (uploading them)       | The **files** exist (iPhone / iPad / Watch are captured in CI, §4); putting them into the console is a console step. **Mac** shots still need a Mac. |
-| **App icon** (1024 × 1024)             | Console upload; the source is `store/graphics/apple-icon-1024.png` (§9.5).                                                                           |
-| **"What's New"** per version           | Build/version-specific; not part of the listing JSONs.                                                                                               |
-| **Encryption / export-compliance**     | Answered per build (`ITSAppUsesNonExemptEncryption = NO`), confirmed in the console (§6).                                                            |
-| **TestFlight + App Review submission** | Build upload + submission are console/Xcode steps (§5, §6).                                                                                          |
+| Step                                   | Why it is manual                                                                                                                                                                                                                                                   |
+| -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| **Creating the app record**            | No API (`Apps → + → New App`).                                                                                                                                                                                                                                     |
+| **Age rating** (IARC questionnaire)    | The IARC questionnaire is answered in the console and produces the age rating; the API only exposes the resulting `appStoreAgeRating`.                                                                                                                             |
+| **App Privacy answers**                | The privacy questionnaire (data-collection declarations) is console-only.                                                                                                                                                                                          |
+| **Pricing** and **Availability**       | Territory pricing / availability are set in the console (no push here).                                                                                                                                                                                            |
+| **Screenshots** (uploading them)       | The **files** exist (iPhone / iPad / Watch are captured in CI, §4) **and a script uploads them** — `node scripts/ops/appstore-shots.mjs --upload --apply` (§9.5) — so it is no longer a console drag-and-drop. **Mac** shots still need a macOS target plus a Mac. |
+| **App icon** (1024 × 1024)             | Console upload; the source is `store/graphics/apple-icon-1024.png` (§9.5).                                                                                                                                                                                         |
+| **"What's New"** per version           | Build/version-specific; not part of the listing JSONs.                                                                                                                                                                                                             |
+| **Encryption / export-compliance**     | Answered per build (`ITSAppUsesNonExemptEncryption = NO`), confirmed in the console (§6).                                                                                                                                                                          |
+| **TestFlight + App Review submission** | Build upload + submission are console/Xcode steps (§5, §6).                                                                                                                                                                                                        |
 
-### 9.5 App icon + screenshots (console uploads — the push does NOT set these)
+### 9.5 App icon + screenshots
 
-The push writes **copy only**. The app icon and every screenshot are uploaded by hand in the console.
+The metadata push (`apple-push-metadata.mjs`) writes **copy only**. The app icon is uploaded by hand in
+the console; the **screenshots are uploaded by a script** — see the upload step below.
 
 **App icon (required).** `store/graphics/apple-icon-1024.png` — measured **1024 × 1024** PNG (Apple’s
 exact App Store icon requirement; no alpha channel). Upload it under the iOS record’s **App Store →
 App Icon**. The macOS record takes no separate 1024 icon (its icon comes from the built `.app`).
 
 **Screenshots (required).** iPhone and iPad shots are **produced, committed and size-checked**; the
-Apple Watch shots come from the same run; only the Mac class is still absent (it needs a Mac App Store
-record). Every file below comes from the demo house — the header names the hub's own advertised name,
-and the phone/iPad shots show the app **in use** (Guideline 2.3.3), not mockups:
+Apple Watch shots come from the same run and **show the demo house too** (the watch is paired for its
+capture — §4.1). Every file below comes from the demo house — the header names the hub's own advertised
+name, and the shots show the app **in use** (Guideline 2.3.3), not mockups:
 
-| Class                   | Accepted sizes (Apple, §4)                                          | On disk                                          | Status      |
-| ----------------------- | ------------------------------------------------------------------- | ------------------------------------------------ | ----------- |
-| iPhone 6.9″ / 6.5″      | 1260 × 2736 · 1290 × 2796 · **1320 × 2868**                         | `store/graphics/appstore/iphone-6.9-{en,ro}.png` | **present** |
-| iPad 13″                | 2048 × 2732 · **2064 × 2752**                                       | `store/graphics/appstore/ipad-13-{en,ro}.png`    | **present** |
+| Class                   | Accepted sizes (Apple, §4)                                          | On disk                                          | Status                   |
+| ----------------------- | ------------------------------------------------------------------- | ------------------------------------------------ | ------------------------ |
+| iPhone 6.9″ / 6.5″      | 1260 × 2736 · 1290 × 2796 · **1320 × 2868**                         | `store/graphics/appstore/iphone-6.9-{en,ro}.png` | **present**              |
+| iPad 13″                | 2048 × 2732 · **2064 × 2752**                                       | `store/graphics/appstore/ipad-13-{en,ro}.png`    | **present**              |
 | Apple Watch             | 422 × 514 · 416 × 496 · 396 × 484 (the runtime picks the case size) | `store/graphics/appstore/watch-{en,ro}.png`      | captured by the same run |
-| iPhone (Dynamic Island) | 1398 × 2034 · 2007 × 2853                                           | — (the 6.9″ set is the one submitted)            | not needed  |
-| Mac                     | 1280 × 800 · 1440 × 900 · 2560 × 1600 · 2880 × 1800                 | none                                             | **MISSING** |
+| iPhone (Dynamic Island) | 1398 × 2034 · 2007 × 2853                                           | — (the 6.9″ set is the one submitted)            | not needed               |
+| Mac                     | 1280 × 800 · 1440 × 900 · 2560 × 1600 · 2880 × 1800                 | none                                             | **MISSING**              |
 
 `node scripts/store-shots/check-committed.mjs` fails in CI if any committed App Store PNG leaves the
 sizes above (Apple accepts more than one size per slot; the catalogue in `scripts/store-shots/stores.mjs`
 knows them, so a real capture is never reported as a gap).
 
+**Uploading them, without the console.** `node scripts/ops/appstore-shots.mjs --list` reads the app, its
+version, the per-locale localizations and the screenshot sets that already exist; `--upload` is a
+**dry run** that prints every request, and `--upload --apply` does it: it creates the set when the slot
+has none (`APP_IPHONE_69`, `APP_IPAD_PRO_3GEN_129`, `APP_WATCH_SERIES_10`), uploads each PNG in chunks,
+and commits it with its md5. `--replace` deletes a same-named screenshot first, `--slot`/`--locale`
+narrow the run, `--json` prints machine output. It needs the same ASC key as the metadata push
+(Secret Manager `dragos-devcloud`), and it never prints a secret.
+
+**Measured 2026-12-14:** the client authenticates against the real API and asks for the right app —
+`GET /v1/apps?filter[bundleId]=ro.vatra.home&fields[apps]=name,bundleId,primaryLocale -> 200`, then
+`no App Store Connect app record for ro.vatra.home — create it in the console first` (exit 1). So the
+upload path is live and correct up to the one thing no API can do: **the app record itself is created in
+the console** (§9.0). Until then the only honest invocation is `--list`.
+
+**Order and captions.** `store/graphics/appstore/shots.json` is the manifest of intent: which shot comes
+first per slot and locale, and the caption each shot is meant to carry. The upload follows that order
+(`orderFiles`), because the order is what a shopper sees. **App Store Connect has no per-screenshot
+caption field** for iOS screenshots — any visible text has to be part of the PNG — so the captions there
+are the text to draw on the image in a later overlay step, not something the API receives.
+`node scripts/store-shots/order.mjs --check` fails when a listed file is missing, when a committed PNG is
+listed nowhere, or when a caption is absent in either locale.
+
+**A capture cannot be the pairing screen.** `scripts/store-shots/screen.mjs` recognises a screenshot of
+an onboarding screen ("Join a home") from its pixels (a 16x16 average-hash against references generated
+by the same code) and prints a verdict per file; its test proves the check is not vacuous with a
+negative control that a one-line mutation breaks. The watch shot in particular must show the paired home,
+and the capture run prints a line saying whether the watch app reported its seeded hub.
+
 **Remaining blocker (VERIFIED 2026-12-14).** Only the **Mac** class is missing: those shots need a Mac
-App Store record plus a Mac. This host is Windows, and the one available mac (`vmui-mac`) has **no
-Metal** (§7). **What would unblock it:** an Apple-silicon build host (a GitHub `macos-26` runner or a
-Scaleway Mac mini) with the macOS bundle, or real Mac hardware.
+App Store record plus a Mac — **and, verified again on 2026-12-14, the app has no macOS target at all**:
+`apps/ios/project.yml` declares `platform: iOS` and `platform: watchOS` only (the Mac App Store listing
+JSONs exist, the bundle does not). This host is Windows, and the one available mac (`vmui-mac`) has **no
+Metal** (§7). **What would unblock it:** (1) a `platform: macOS` target that builds the app for the Mac,
+and (2) an Apple-silicon build host (a GitHub `macos-26` runner or a Scaleway Mac mini). Until both
+exist there is nothing to capture, so no Mac job is wired up — a job that can never run would only look
+like coverage.
 
 ---
 

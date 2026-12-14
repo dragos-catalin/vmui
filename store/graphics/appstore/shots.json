@@ -1,0 +1,85 @@
+{
+  "$comment": "Manifest of INTENT for the committed App Store screenshot sets. App Store Connect has NO per-screenshot caption field for iOS screenshots: what a shopper sees is the ORDER of the files in a set, and any text must already be part of the PNG. So `caption` here is what a future overlay step (or a human in a design tool) draws onto each image — the App Store API never receives this text. `file` is exactly the committed name under store/graphics/appstore/, the same files scripts/store-shots/check-committed.mjs maps to catalogue slots; nothing is renamed. Each list is ordered the way a shopper sees it: the first entry is the hero shot. App Store Connect accepts up to 10 shots per set; today each set has one, produced by the capture run that wrote store/graphics/appstore/*.png (iPhone 6.9\" and iPad 13\" are committed; the Apple Watch pair is captured by the same run).",
+  "$order": ["appstore-iphone-69", "appstore-ipad-129", "appstore-watch"],
+  "$whyThisOrder": "The phone set leads because a phone is the surface a shopper assumes, and the demo home (header 'Vatra Home', its rooms with device toggles and the Water today card) reads large at 1320x2868. The iPad 13\" set follows with the same home on a roomier canvas. The Apple Watch set is last: it is the smallest surface and a single glance, not the screen that sells the app.",
+  "slots": {
+    "appstore-iphone-69": {
+      "prefix": "iphone-6.9",
+      "why": "iPhone 6.9\" is the default App Store surface and the shot that shows the app in use (Apple 2.3.3): the demo home with its rooms, device toggles and water card.",
+      "locales": {
+        "en": [
+          {
+            "file": "iphone-6.9-en.png",
+            "caption": {
+              "en": "Your home at a glance: rooms, lights and water.",
+              "ro": "Casa ta dintr-o privire: camere, lumini și apă."
+            },
+            "why": "First and hero: the Home tab of the demo house in use — a room section with its device toggles and the 'Water today' card. It is the one screen that says what Vatra is."
+          }
+        ],
+        "ro": [
+          {
+            "file": "iphone-6.9-ro.png",
+            "caption": {
+              "en": "Your home at a glance: rooms, lights and water.",
+              "ro": "Casa ta dintr-o privire: camere, lumini și apă."
+            },
+            "why": "The same Home tab rendered in Romanian — proves the app is localised, which the English shot alone cannot."
+          }
+        ]
+      }
+    },
+    "appstore-ipad-129": {
+      "prefix": "ipad-13",
+      "why": "The iPad 13\" set shows the same home on the roomier canvas, where more rooms and devices fit without scrolling.",
+      "locales": {
+        "en": [
+          {
+            "file": "ipad-13-en.png",
+            "caption": {
+              "en": "The same home, roomier: every room and light in view.",
+              "ro": "Aceeași casă, mai încăpătoare: toate camerele și luminile."
+            },
+            "why": "Second, because it shows the same app in use on a bigger screen — proof it is not a phone UI stretched — and more of the demo house is visible at once."
+          }
+        ],
+        "ro": [
+          {
+            "file": "ipad-13-ro.png",
+            "caption": {
+              "en": "The same home, roomier: every room and light in view.",
+              "ro": "Aceeași casă, mai încăpătoare: toate camerele și luminile."
+            },
+            "why": "The Romanian iPad shot — the same demo home, localised."
+          }
+        ]
+      }
+    },
+    "appstore-watch": {
+      "prefix": "watch",
+      "why": "The Apple Watch set is last: a glanceable surface paired to the same home, showing the water gauge and the light actions rather than the full home.",
+      "locales": {
+        "en": [
+          {
+            "file": "watch-en.png",
+            "caption": {
+              "en": "Your home on your wrist: water and lights.",
+              "ro": "Casa pe ceas: apă și lumini."
+            },
+            "why": "Last, because the watch is a companion surface — it shows the paired demo home's 'Water today' gauge and the Movie lights / Lights off actions, not the app's main screen."
+          }
+        ],
+        "ro": [
+          {
+            "file": "watch-ro.png",
+            "caption": {
+              "en": "Your home on your wrist: water and lights.",
+              "ro": "Casa pe ceas: apă și lumini."
+            },
+            "why": "The Romanian watch shot — the same glance, localised."
+          }
+        ]
+      }
+    }
+  }
+}

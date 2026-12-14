@@ -24,8 +24,10 @@
     "sbom:generate": "pnpm sbom --sbom-format cyclonedx --sbom-type application --out sbom.cdx.json",
     "store:status": "node --no-warnings scripts/ops/watch-vatra-submissions.mjs",
     "store:shots:check": "node scripts/store-shots/check-committed.mjs",
+    "store:shots:order": "node scripts/store-shots/order.mjs --check",
+    "store:shots:screen": "node scripts/store-shots/screen.mjs store/graphics/appstore --check",
     "check:legal-urls": "node scripts/ci/check-legal-urls.mjs",
-    "test:ci-scripts": "node --test scripts/ci/check-legal-urls.test.mjs scripts/ops/watch-vatra-submissions.test.mjs scripts/store-shots/check-committed.test.mjs"
+    "test:ci-scripts": "node --test scripts/ci/check-legal-urls.test.mjs scripts/ops/watch-vatra-submissions.test.mjs scripts/ops/appstore-shots.test.mjs scripts/store-shots/check-committed.test.mjs scripts/store-shots/order.test.mjs scripts/store-shots/screen.test.mjs"
   },
   "dependencies": {
     "@aws-sdk/client-cloudwatch": "^3.1045.0",

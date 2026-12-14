@@ -100,14 +100,26 @@ the hub advertises on `/api/discover`, which the demo sets with `VATRA_HUB_NAME`
 
 The watch shot is a **different device**, not a crop: the workflow installs the watch app that ships
 inside the iPhone bundle (`Vatra.app/Watch/VatraWatch.app`) on a watchOS simulator and screenshots it
-there. It shows the watch's own "no hub paired yet" state, which is what a reviewer sees before
-pairing — the phone is what carries the pairing.
+there, and it shows the **demo house** too. The watch pairs through the phone with a tap nothing
+headless can perform, so the script pairs it the way the sign-in form would — `POST /api/devices/pair`
+as platform `vatra-watchos` — and passes the resulting token to the app as a launch argument, which the
+watch app honours in Simulator builds only. When pairing is on and the token cannot be minted, the run
+fails rather than shipping a join-a-home screenshot.
 
 Re-capture: `gh workflow run apple-screenshots.yml --ref main`, then
 `gh run download <id> --name vatra-appstore-screenshots --dir <tmp>` and copy the six files here. The
 script prints every captured size, and asserts the watch app and the privacy manifest are inside the
 bundle before the run can be called good. `node scripts/store-shots/check-committed.mjs` re-reads
 these six files in CI and fails if one is at a size the App Store refuses.
+
+**Uploading them.** `node scripts/ops/appstore-shots.mjs --list` shows the app, its version, the
+per-locale localizations and the screenshot sets that already exist; `--upload` prints the plan and
+`--upload --apply` does it (creates a missing set, uploads each PNG, commits it with its md5). No
+console drag-and-drop. `store/graphics/appstore/shots.json` decides the order and records the caption
+each shot is meant to carry — App Store Connect has **no caption field** for iOS screenshots, so that
+text has to be drawn on the image itself; `node scripts/store-shots/order.mjs --check` keeps the
+manifest honest. `scripts/store-shots/screen.mjs` recognises an onboarding screenshot from its pixels,
+so a capture that silently fell back to "Join a home" cannot pass as an in-app shot.
 
 ## External URLs
 
