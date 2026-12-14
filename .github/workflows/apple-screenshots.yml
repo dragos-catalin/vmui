@@ -49,6 +49,15 @@ on:
       - "apps/ios/scripts/screenshots.sh"
       - ".github/workflows/apple-screenshots.yml"
 
+# ONE macOS run at a time per repo: this job and the Mac one in mac-screenshots.yml share the single
+# macOS runner GitHub gives this repo. Without this group, a run dispatched while the other is in
+# flight waits in the queue and is CANCELLED after ~15 min with no steps and an empty log (measured
+# 2026-12-14, runs 49356806024 and 49360093613). The same group name in mac-screenshots.yml serialises
+# the two workflows instead.
+concurrency:
+  group: macos-runner
+  cancel-in-progress: false
+
 permissions:
   contents: read
 

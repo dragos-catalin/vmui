@@ -1,0 +1,86 @@
+name: Mac App Store screenshots
+
+# Real captures of the Tauri desktop app's WINDOW (the Mac App Store surface), EN + RO, on a
+# GitHub-hosted macOS runner — the only Apple-silicon host this repo can reach. The devcloud Mac
+# (`vmui-mac`) is Intel with no Metal and cannot capture a window (measured in the script header and
+# in the sibling `vitals` repo). This is the shape `apple-cloud-build.md` recommends and the one the
+# `vitals` `macos-screenshots.yml` already proves works on a hosted runner.
+#
+# The captured PNGs are 2560x1600 (an App Store size for Mac). Download the artefact and upload it in
+# App Store Connect (the Mac record is `ro.vatra.desktop`) — see docs/store-artefacts.md and
+# docs/runbooks/appstore-connect-submission.md.
+#
+# ONE macOS run at a time per repo. GitHub gives this repo a single macOS runner, and this job and the
+# iOS one in apple-screenshots.yml share it. Two at once means the second sits in the queue and is
+# CANCELLED after ~15 min with no steps and an empty log (measured 2026-12-14, runs 49356806024 and
+# 49360093613). The `concurrency` group below (named the same in apple-screenshots.yml) makes that a
+# queue instead of a cancellation.
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - "scripts/store-shots/mac-capture.sh"
+      - ".github/workflows/mac-screenshots.yml"
+
+concurrency:
+  group: macos-runner
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  screenshots:
+    name: Mac screenshots
+    runs-on: macos-15
+    # The build is the long pole (a Tauri release build); the capture itself is seconds. A wedged build
+    # must not run to the job ceiling with nothing to show, so both the job and the step are bounded.
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4
+        with:
+          version: 12
+
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: "24"
+          cache: pnpm
+
+      - uses: actions-rust-lang/setup-rust-toolchain@166cdcfd11aee3cb47222f9ddb555ce30ddb9659 # v1
+        with:
+          toolchain: stable
+
+      # A Rust dependency cache — the same shape the Windows desktop job in release-apps.yml already
+      # uses. This is NOT the iOS DerivedData cache that was removed from apple-screenshots.yml (that
+      # one was measured there and did not make xcodebuild incremental); a cargo cache cuts the
+      # dependency compile of `apps/desktop/src-tauri`, which is what makes a second run fast.
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+        with:
+          workspaces: apps/desktop/src-tauri
+
+      # The script sets the runner's display to 2560x1600 (best effort, reported) BEFORE building, so
+      # the window is not captured clipped. It refuses a size Apple will not take, so a failure names
+      # the reason in the log.
+      - name: Capture the Mac screenshots
+        timeout-minutes: 70
+        env:
+          OUT: build/mac-screenshots
+        run: bash scripts/store-shots/mac-capture.sh "$OUT"
+
+      - name: Upload the screenshots
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: vatra-macos-screenshots
+          path: build/mac-screenshots/*.png
+          if-no-files-found: error
+          retention-days: 30
+
+      # The run has to say WHAT it captured: a size the store refuses is a silent failure otherwise.
+      - name: Verify the captured sizes
+        if: always()
+        run: bash scripts/store-shots/mac-capture.sh --check build/mac-screenshots

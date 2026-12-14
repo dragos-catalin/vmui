@@ -81,6 +81,23 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 mkdir -p "$OUT"
 cd "$ROOT"
 
+# A headless macOS host starts with a small virtual display, and `screencapture -l` captures a window
+# larger than the display CLIPPED, which the size assertion below would then reject. GitHub's macOS
+# runners accept a resolution up to exactly 2560x1600 (the target) through a VMware tool, the same
+# mechanism the sibling `vitals` Mac script relies on. Best effort and REPORTED: the size check still
+# decides, so a host that cannot set the display fails loudly instead of shipping a clipped image.
+set_display_size() {
+  local tool="/Library/Application Support/VMware Tools/vmware-resolutionSet"
+  if [ -x "$tool" ] && sudo -n "$tool" "$WIDTH" "$HEIGHT" >/dev/null 2>&1; then
+    sleep 3
+    log "display set to ${WIDTH}x${HEIGHT}"
+  else
+    log "display left as-is (no '${tool}' or no passwordless sudo): the capture must still fit"
+  fi
+  system_profiler SPDisplaysDataType 2>/dev/null | awk -F': ' '/Resolution/{print "display: " $2}' || true
+}
+set_display_size
+
 # The window at exactly the screenshot size. `decorations: false` keeps the OS chrome out of the shot;
 # `center: true` puts it where a runner's display shows it whole.
 CONF="$(mktemp -d)/shots.conf.json"
