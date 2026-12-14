@@ -82,6 +82,21 @@ mkdir -p "$OUT" "$DERIVED"
 
 # ---- device names: the first runtime-provided device whose type matches wins, so a different Xcode
 # ---- version does not break the script (device names move every release).
+# Preferred order matters: App Store Connect's big slots want the LARGEST device of the family
+# (a 6.9" iPhone, a 13" iPad). "Any iPhone" would silently produce a 6.1" capture in the wrong slot.
+DEVICE_PREFS_IPHONE=("iphone 17 pro max" "iphone 16 pro max" "iphone 15 pro max" "iphone pro max" "iphone 1")
+DEVICE_PREFS_IPAD=("ipad pro 13" "ipad pro 12.9" "ipad pro")
+
+# pick_device <pref1> <pref2> … — the first preference that matches any available device wins.
+pick_pref() {
+  local p got
+  for p in "$@"; do
+    got="$(pick_device "$p")"
+    if [ -n "$got" ]; then printf '%s' "$got"; return 0; fi
+  done
+  return 0
+}
+
 pick_device() {
   local want="$1"
   xcrun simctl list devices available --json \
@@ -100,8 +115,8 @@ if best:
 " "$want"
 }
 
-IPHONE="$(pick_device 'iphone 1' )"; IPHONE="${IPHONE:-$(pick_device 'iphone')}"
-IPAD="$(pick_device 'ipad pro')"
+IPHONE="$(pick_pref "${DEVICE_PREFS_IPHONE[@]}")"; IPHONE="${IPHONE:-$(pick_device 'iphone')}"
+IPAD="$(pick_pref "${DEVICE_PREFS_IPAD[@]}")"
 [ -n "$IPHONE" ] || die "no iPhone simulator device found (scripts/screenshots.sh list)"
 log "iPhone simulator: ${IPHONE}"
 [ -n "$IPAD" ] && log "iPad simulator:   ${IPAD}" || log "iPad simulator:   (none on this runtime — skipping iPad shots)"
@@ -110,9 +125,12 @@ log "generating the Xcode project (project.yml -> Vatra.xcodeproj)"
 xcodegen generate --spec project.yml --project "$HERE"
 
 log "building $SCHEME for the Simulator (unsigned; the Simulator does not check signatures)"
+# tee, so the FULL compiler output lands in the runner log (a plain `| tail -5` threw the actual
+# errors away and left the first real run undiagnosable), with pipefail keeping the failure.
+set -o pipefail
 xcodebuild -project "$HERE/Vatra.xcodeproj" -scheme "$SCHEME" -configuration Debug \
   -sdk iphonesimulator -destination "platform=iOS Simulator,name=${IPHONE}" \
-  -derivedDataPath "$DERIVED" build | tail -5
+  -derivedDataPath "$DERIVED" build 2>&1 | tee "$DERIVED/build.log" | tail -40
 
 APP="$(find "$DERIVED/Build/Products" -maxdepth 2 -name 'Vatra.app' -type d | head -1)"
 [ -n "$APP" ] || die "Vatra.app not found under $DERIVED/Build/Products"
