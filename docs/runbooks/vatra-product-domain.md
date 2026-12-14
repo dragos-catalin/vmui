@@ -210,15 +210,15 @@ switched by its owner — report, do not edit.
 Once the domain serves (A.3 / B.3 green), do these **together, one value**:
 
 1. `pwsh -NoProfile -File scripts/ops/map-vatra-domain.ps1 -Apply` — creates the mapping and rewrites
-  the static files above.
+   the static files above.
 2. Set `VATRA_PUBLIC_URL=https://vatra.dragoscatalin.ro` on the hub / demo service (the runtime
-  switch — `.env.example`, "Network"). The script already rewrote `DEFAULT_PUBLIC_URL`, so a hub
-  with no env var also serves the product domain.
+   switch — `.env.example`, "Network"). The script already rewrote `DEFAULT_PUBLIC_URL`, so a hub
+   with no env var also serves the product domain.
 3. `apps/android/store/play.json` (owner) → replace the three demo-hub URLs (lines 8, 11, 87).
 4. Tidy the prose that still calls the demo hub the host: this file, `store/README.md` ("Interim
-  host"), `docs/legal/LAWYER-CHECKLIST.md`, `docs/runbooks/appstore-connect-submission.md`.
+   host"), `docs/legal/LAWYER-CHECKLIST.md`, `docs/runbooks/appstore-connect-submission.md`.
 5. Re-run `node store/scripts/check-limits.mjs` **and** `node scripts/ci/check-legal-urls.mjs`
-  (both must exit 0).
+   (both must exit 0).
 6. Re-enter the URLs in each store console (the static JSON is the source you paste from).
 
 ---

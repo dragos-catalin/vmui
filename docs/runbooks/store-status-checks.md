@@ -24,6 +24,69 @@ Exit code is **0** when every probe got an answer (a store listing that is not l
 answer) and **1** only when a probe could not get any HTTP response at all (DNS/TCP/TLS/timeout).
 Usage errors exit **2**.
 
+## Automated checks (CI) — the `store-checks` workflow
+
+[`.github/workflows/store-checks.yml`](../../.github/workflows/store-checks.yml) runs the two static
+checks that used to exist only as manual commands, on every push to `main` and every PR that touches a
+store/legal file (`store/listing/**`, `store/graphics/**`, `apps/android/store/**`,
+`apps/desktop/store/**`, `src/lib/legal/config.ts`, or either script), plus `workflow_dispatch`. Pure
+Node, ~2 s, no network, no secret — so path filters keep it off unrelated PRs.
+
+| Gate                | What it asserts                                                                                                  | Fails when                                                                     |
+| ------------------- | ---------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------ |
+| **Legal / store URLs** | every store/legal URL names the ONE allowed base host (`scripts/ci/check-legal-urls.mjs`)                          | a finding names a host that is **neither** the allowed base **nor** the tracked product domain |
+| **Form-factor assets** | the graphics each form factor's listing **declares** (`screenshots`/`graphics` in `form-factors.json`) exist, are the right size and are unique | a **declaring** factor has a missing, mis-sized or duplicate file               |
+
+Both gates first run the scripts' own unit tests (`node --test …`), so a broken check is caught before it gates.
+
+### Why the gates wrap the scripts instead of calling them raw
+
+Each script exits **1** on a condition that is real today but **tracked and expected**, so calling it
+raw would paint `main` red for a known state:
+
+1. **14 known URL findings (legal gate).** The Microsoft store listings and `apps/desktop` (Partner
+   Center + winget) name the product domain `https://vatra.dragoscatalin.ro` (`src/lib/legal/config.ts`
+   `PRODUCT_DOMAIN`), which is **not deployed yet**, while the allowed base is the demo hub
+   (`DEFAULT_PUBLIC_URL` = `https://vatra-demo-oouyuce4fq-lm.a.run.app`). **The owner is clearing this
+   by deploying the product domain and flipping `DEFAULT_PUBLIC_URL`** (he chose the domain-first
+   order). Until then the gate fails **only on NEW drift** — a finding on a host that is neither the
+   base nor the product domain. The 14 known findings still print (each tagged `known`), so they stay
+   visible. When the base is flipped, the demo-hub URLs in the Play/Apple listings become the
+   "known" set instead — both hosts are on the allow-list, so the gate stays green either way.
+2. **Phone screenshots (asset gate).** The repo's `store/graphics/phone-*.png` are raw 1440×3120
+   device captures that fall outside Play's square/16:9 rule, so the **convention-glob** check reports
+   `phone: 0/5 screenshots invalid`. The images Play actually accepted live in Play Console, not the
+   repo. The gate therefore asserts only over what `form-factors.json` **declares** (today only `tv`,
+   which is fully covered); the phone/wear convention globs stay **informational**, as they always were.
+
+### Run a gate locally
+
+```powershell
+pnpm check:legal-urls     # the RAW gate: exits 1 with all 14 known findings (expected — see above)
+pnpm test:ci-scripts      # both scripts' unit tests (node:test)
+pnpm store:status         # the Form factors + Form factor assets blocks (informational)
+```
+
+The CI verdicts are baseline-aware; to reproduce one exactly, copy the `run:` body of the matching
+step from [`.github/workflows/store-checks.yml`](../../.github/workflows/store-checks.yml).
+
+### What a red means
+
+- **Legal gate red** → a store/legal URL names a host that is neither the allowed base nor the product
+  domain. Fix it, or — if a second legitimate host is intended — that is a decision: the gate assumes
+  exactly ONE base. The 14 `known` lines are **not** a failure.
+- **Asset gate red** → a form factor whose `form-factors.json` entry declares `screenshots`/`graphics`
+  is missing a declared file, has one the wrong size, or has a duplicate (identical MD5). Re-capture
+  the graphic, or correct the declaration.
+
+### Known follow-up (one line in each script)
+
+Both gates are inlined in the workflow as `node --input-type=module` heredocs because
+`scripts/ci/check-legal-urls.mjs` and `scripts/ops/watch-vatra-submissions.mjs` are owned by other
+agents and cannot take a new flag right now. The clean version is a single flag in each —
+`check-legal-urls.mjs` a `--allow-hosts <a,b>` (or a baseline file), `watch-vatra-submissions.mjs` a
+`--require-assets` — after which each workflow step becomes one `node scripts/...` call.
+
 ## What it can see (public, no login)
 
 | Target          | Source                                                          | "Live" means                                           | "Not live yet" means                     |
@@ -82,7 +145,8 @@ the file is absent the report prints `unknown` for the block — a missing file 
 when it is unblocked.
 
 The form-factor block is **informational only**: it never changes the exit code. Exit stays **1**
-only when a legal URL cannot be reached at all, exactly as described above.
+only when a legal URL cannot be reached at all, exactly as described above. (The CI `store-checks`
+workflow runs a baseline-aware gate over this block's data — see **Automated checks (CI)**.)
 
 ## Form-factor assets (offline — no network)
 
@@ -95,11 +159,11 @@ convention glob (`store/graphics/phone-*.png`, `…/wear-*.png`, `…/androidtv-
 `…/tv-banner-1280x720.*.png`). For every file it reads the PNG `IHDR` (no image library) and checks
 Play's rule for that slot, plus MD5 uniqueness within a group:
 
-| Group                          | Rule                                                     |
-| ------------------------------ | -------------------------------------------------------- |
-| phone / Wear screenshots       | square **or** 16:9, every side 320–3840 px                |
-| Android TV screenshots         | landscape 16:9, **≥ 1366×768**                            |
-| Android TV banner              | **exactly** 1280×720                                      |
+| Group                    | Rule                                       |
+| ------------------------ | ------------------------------------------ |
+| phone / Wear screenshots | square **or** 16:9, every side 320–3840 px |
+| Android TV screenshots   | landscape 16:9, **≥ 1366×768**             |
+| Android TV banner        | **exactly** 1280×720                       |
 
 ```powershell
 node scripts/ops/watch-vatra-submissions.mjs        # the block prints after "Form factors"
@@ -117,7 +181,8 @@ each bad file on a line of its own with its reason. The verdicts mean:
   not a PNG); each offender is listed with its exact reason.
 
 This block is **informational only**, like the form-factor summary above: a `missing`/`invalid`
-asset **never** changes the exit code.
+asset **never** changes the exit code. (The CI `store-checks` workflow turns it into a gate over the
+assets a form factor **declares** — see **Automated checks (CI)**.)
 
 ## What it CANNOT see (needs the signed-in console)
 

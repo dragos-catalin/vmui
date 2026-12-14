@@ -334,15 +334,15 @@ smoke test, not a submission artifact.
 Do this once per record (iOS and macOS are **two** records — §1). Repeat steps 1–8 for the macOS row.
 
 1. Sign in at <https://appstoreconnect.apple.com> as **Account Holder** and accept any pending
-  agreements (Business → Agreements, Tax, and Banking) — a record cannot be created until they are
-  active.
+   agreements (Business → Agreements, Tax, and Banking) — a record cannot be created until they are
+   active.
 2. **My Apps → ＋ → New App.**
 3. **Platforms**: tick **iOS** (the iOS record also carries iPadOS + watchOS). For the second record
-  tick **macOS**.
+   tick **macOS**.
 4. **Name**: `Vatra` (≤ 30 chars; if already taken, use `Vatra — Home` and fix the name in step 8).
 5. **Primary Language**: `English (U.S.)`.
 6. **Bundle ID**: select `ro.vatra.app` (iOS) / `ro.vatra.desktop` (macOS) from the dropdown — it
-  appears only after the bundle id exists in Certificates, Identifiers & Profiles (owner-gated, §7).
+   appears only after the bundle id exists in Certificates, Identifiers & Profiles (owner-gated, §7).
 7. **SKU**: `vatra-ios` (iOS) / `vatra-macos` (macOS). Any unique private string works.
 8. **User Access**: leave **Full Access**, then **Create**.
 9. Back in the repo: re-run the dry-run (`§9.1`), confirm it reads clean, then `--apply` per record.
@@ -405,17 +405,17 @@ Notes that matter:
 Two records × two locales = four listing files. The push writes the **same field shape** for both
 surfaces; only the copy differs. `meta.bundleId` selects the file, `meta.locale` the locale.
 
-| Push field (ASC object)                        | iOS `ro.vatra.app` (en-US / `ro`)               | macOS `ro.vatra.desktop` (en-US / `ro`)       | Source key                          |
-| ---------------------------------------------- | ----------------------------------------------- | --------------------------------------------- | ----------------------------------- |
-| `name` (appInfoLocalization)                   | `Vatra`                                         | `Vatra`                                       | `name`                              |
-| `subtitle` (appInfoLocalization)               | `Home & machines` / `Casă și mașini`            | `Home & machines` / `Casă și mașini`          | `subtitle`                          |
-| `privacyPolicyUrl` (appInfoLocalization)       | `…/privacy`                                     | `…/privacy`                                   | `urls.privacyPolicyUrl`             |
-| `primaryCategory` + `secondaryCategory` (appInfos, one write) | `LIFESTYLE` + `UTILITIES`        | `UTILITIES` + `LIFESTYLE`                     | `availability.category` / `.secondaryCategory` |
-| `description` (appStoreVersionLocalization)    | 1541 / 1705 chars                               | 1284 / 1384 chars                             | `description`                       |
-| `keywords` (appStoreVersionLocalization)       | 89 / 95 bytes                                   | 96 / 91 bytes                                 | `keywords`                          |
-| `supportUrl` (appStoreVersionLocalization)     | `…/legal`                                       | `…/legal`                                     | `urls.supportUrl`                   |
-| `promotionalText` (appStoreVersionLocalization)| 128 / 113 chars                                 | 124 / 107 chars                               | `promotionalText`                   |
-| `marketingUrl`                                 | **omitted** (`null`)                            | **omitted** (`null`)                          | `urls.marketingUrl`                 |
+| Push field (ASC object)                                       | iOS `ro.vatra.app` (en-US / `ro`)    | macOS `ro.vatra.desktop` (en-US / `ro`) | Source key                                     |
+| ------------------------------------------------------------- | ------------------------------------ | --------------------------------------- | ---------------------------------------------- |
+| `name` (appInfoLocalization)                                  | `Vatra`                              | `Vatra`                                 | `name`                                         |
+| `subtitle` (appInfoLocalization)                              | `Home & machines` / `Casă și mașini` | `Home & machines` / `Casă și mașini`    | `subtitle`                                     |
+| `privacyPolicyUrl` (appInfoLocalization)                      | `…/privacy`                          | `…/privacy`                             | `urls.privacyPolicyUrl`                        |
+| `primaryCategory` + `secondaryCategory` (appInfos, one write) | `LIFESTYLE` + `UTILITIES`            | `UTILITIES` + `LIFESTYLE`               | `availability.category` / `.secondaryCategory` |
+| `description` (appStoreVersionLocalization)                   | 1541 / 1705 chars                    | 1284 / 1384 chars                       | `description`                                  |
+| `keywords` (appStoreVersionLocalization)                      | 89 / 95 bytes                        | 96 / 91 bytes                           | `keywords`                                     |
+| `supportUrl` (appStoreVersionLocalization)                    | `…/legal`                            | `…/legal`                               | `urls.supportUrl`                              |
+| `promotionalText` (appStoreVersionLocalization)               | 128 / 113 chars                      | 124 / 107 chars                         | `promotionalText`                              |
+| `marketingUrl`                                                | **omitted** (`null`)                 | **omitted** (`null`)                    | `urls.marketingUrl`                            |
 
 The push writes **9 fields** (`marketingUrl` deliberately omitted). Apple-required of those: `name`,
 `subtitle`, `description`, `keywords`, `supportUrl`, `privacyPolicyUrl`. **Not** covered by the push
@@ -473,13 +473,13 @@ watch-app preview, **not** an accepted Apple Watch screenshot size), `androidtv-
 `play-*` / `microsoft-*` belong to other stores. **None matches an accepted Apple size**, so every
 required Apple screenshot size is still missing:
 
-| Class                     | Accepted sizes (Apple, §4)                                            | On disk                                   | Status      |
-| ------------------------- | --------------------------------------------------------------------- | ----------------------------------------- | ----------- |
-| iPhone (Dynamic Island)   | 1398 × 2034 · 2007 × 2853                                             | none                                      | **MISSING** |
-| iPhone 6.9″ / 6.5″        | 1260 × 2736 · 1290 × 2796 · 1320 × 2868                               | none                                      | **MISSING** |
-| iPad 13″                  | 2064 × 2752 · 2048 × 2732                                             | none                                      | **MISSING** |
-| Apple Watch               | 422 × 514 · 410 × 502 · 416 × 496 · 396 × 484 · 368 × 448 · 312 × 390 | `wear-*` are 480 × 480 (not accepted)     | **MISSING** |
-| Mac                       | 1280 × 800 · 1440 × 900 · 2560 × 1600 · 2880 × 1800                   | none                                      | **MISSING** |
+| Class                   | Accepted sizes (Apple, §4)                                            | On disk                               | Status      |
+| ----------------------- | --------------------------------------------------------------------- | ------------------------------------- | ----------- |
+| iPhone (Dynamic Island) | 1398 × 2034 · 2007 × 2853                                             | none                                  | **MISSING** |
+| iPhone 6.9″ / 6.5″      | 1260 × 2736 · 1290 × 2796 · 1320 × 2868                               | none                                  | **MISSING** |
+| iPad 13″                | 2064 × 2752 · 2048 × 2732                                             | none                                  | **MISSING** |
+| Apple Watch             | 422 × 514 · 410 × 502 · 416 × 496 · 396 × 484 · 368 × 448 · 312 × 390 | `wear-*` are 480 × 480 (not accepted) | **MISSING** |
+| Mac                     | 1280 × 800 · 1440 × 900 · 2560 × 1600 · 2880 × 1800                   | none                                  | **MISSING** |
 
 **Blocker (VERIFIED 2026-12-14).** iPhone / iPad / Watch screenshots are produced only by the iOS
 Simulator or real devices; Mac screenshots only by a Mac. This host is Windows, and the one available
@@ -487,7 +487,7 @@ mac (`vmui-mac`) has **no Metal** (§7). **What would unblock it:** an Apple-sil
 GitHub `macos-26` runner or a Scaleway Mac mini) to run the Simulator, or real iPhone / iPad / Watch
 hardware. Screenshots must show the app **in use** (Guideline 2.3.3), not mockups.
 
-----
+---
 
 > **Do not run `--apply` today (re-verified 2026-12-14).** No record exists for either bundle id. The
 > only safe invocation now is `node scripts/ops/apple-push-metadata.mjs --dry-run`, which prints the

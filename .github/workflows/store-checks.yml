@@ -1,0 +1,161 @@
+# store-checks — run the two store/legal gates that used to exist only as manual commands:
+#
+#   * scripts/ci/check-legal-urls.mjs  — every store/legal URL must name the ONE allowed base host
+#   * the "Form factor assets" block of scripts/ops/watch-vatra-submissions.mjs — the graphics each
+#     form factor's listing DECLARES must exist, be the right size and be unique
+#
+# Both are cheap and pure Node (the legal check reads files; the asset check reads only the repo),
+# so path filters keep them off unrelated PRs. Every action is pinned to a full commit SHA, what
+# zizmor's unpinned-uses policy requires (the same convention store-status.yml documents).
+#
+# WHY EACH STEP WRAPS THE SCRIPT INSTEAD OF CALLING IT BLINDLY
+#
+#   * Legal URLs — check-legal-urls.mjs exits 1 on ANY finding, and the repo today carries 14
+#     TRACKED findings: the Microsoft / winget / partner-center files name the product domain
+#     (src/lib/legal/config.ts PRODUCT_DOMAIN = https://vatra.dragoscatalin.ro), which is not
+#     deployed yet, while the allowed base is the demo hub. The owner clears that by deploying the
+#     product domain first (he chose that order). So this step fails ONLY on NEW drift — a finding
+#     whose host is neither the allowed base nor the tracked product domain. The 14 known findings
+#     still print (each tagged `known`), so they stay visible; the runbook explains them.
+#
+#   * Form-factor assets — the asset block is INFORMATIONAL by design: watch-vatra-submissions.mjs
+#     never changes its exit code on a bad asset. This step turns it into a gate over what
+#     apps/android/store/form-factors.json DECLARES (a `screenshots`/`graphics` key): a declaring
+#     factor must be fully covered. A factor with no declaration (checked by the convention glob in
+#     the report) stays informational — today the repo's phone screenshots are raw 1440x3120 device
+#     captures that fall outside Play's square/16:9 rule, a known condition the owner is resolving
+#     (the accepted images live in Play Console, not in the repo).
+#
+# TEMPORARY: both assertions are inlined here as a `node --input-type=module` heredoc because the
+# scripts they wrap are owned by other agents and cannot take a new flag right now. The clean
+# follow-up is ONE line in each script — `check-legal-urls.mjs` a `--allow-hosts a,b` (or a baseline
+# file), `watch-vatra-submissions.mjs` a `--require-assets` flag — after which these steps become a
+# single `node scripts/...` call. See docs/runbooks/store-status-checks.md.
+name: store-checks
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "scripts/ci/check-legal-urls.mjs"
+      - "scripts/ci/check-legal-urls.test.mjs"
+      - "scripts/ops/watch-vatra-submissions.mjs"
+      - "scripts/ops/watch-vatra-submissions.test.mjs"
+      - "store/listing/**"
+      - "store/graphics/**"
+      - "apps/android/store/**"
+      - "apps/desktop/store/**"
+      - "src/lib/legal/config.ts"
+      - ".github/workflows/store-checks.yml"
+  pull_request:
+    paths:
+      - "scripts/ci/check-legal-urls.mjs"
+      - "scripts/ci/check-legal-urls.test.mjs"
+      - "scripts/ops/watch-vatra-submissions.mjs"
+      - "scripts/ops/watch-vatra-submissions.test.mjs"
+      - "store/listing/**"
+      - "store/graphics/**"
+      - "apps/android/store/**"
+      - "apps/desktop/store/**"
+      - "src/lib/legal/config.ts"
+      - ".github/workflows/store-checks.yml"
+  workflow_dispatch:
+
+concurrency:
+  group: store-checks-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  store-checks:
+    # vmui's own workflows pin ubuntu-24.04 (firmware.yml, release-image.yml, store-status.yml).
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: "24"
+
+      # The pure logic of both scripts is unit-tested with node:test; running it here keeps the
+      # workflow self-verifying and costs ~1 s (the same step store-status.yml runs).
+      - name: Self-test the checks
+        run: node --test scripts/ci/check-legal-urls.test.mjs scripts/ops/watch-vatra-submissions.test.mjs
+
+      - name: Legal / store URLs name the allowed base host (fail on NEW drift only)
+        run: |
+          node --input-type=module <<'NODE_EOF'
+          import { readFileSync } from "node:fs";
+          import { join } from "node:path";
+          import { pathToFileURL } from "node:url";
+
+          const { check } = await import(pathToFileURL(join(process.cwd(), "scripts/ci/check-legal-urls.mjs")).href);
+          const res = check({ repoRoot: process.cwd() });
+
+          let prodHost = "";
+          try {
+            const cfg = readFileSync("src/lib/legal/config.ts", "utf8");
+            const m = cfg.match(/export\s+const\s+PRODUCT_DOMAIN\s*=\s*"([^"]+)"/);
+            if (m) prodHost = new URL(m[1]).host;
+          } catch {
+            /* base host alone is the allow-list */
+          }
+
+          const known = new Set([res.base.host, prodHost].filter(Boolean));
+          for (const f of res.findings) {
+            console.log(`  ${known.has(f.host) ? "known" : "NEW  "}  ${f.file}:${f.line}  ${f.key} = ${f.url}`);
+          }
+          console.log(`allowed base host:    ${res.base.host}  (${res.base.source})`);
+          console.log(`tracked product host: ${prodHost || "(none)"}`);
+
+          const fresh = res.findings.filter((f) => !known.has(f.host));
+          if (fresh.length) {
+            console.error(`::error::${fresh.length} NEW legal/store URL finding(s) name a host that is neither the base nor the tracked product domain`);
+            for (const f of fresh) console.error(`  ${f.file}:${f.line}  ${f.key} = ${f.url}  (host ${f.host})`);
+            process.exit(1);
+          }
+          console.log(`OK: ${res.findings.length} known finding(s) (the demo-hub vs product-domain switch is in flight), 0 new — see docs/runbooks/store-status-checks.md`);
+          NODE_EOF
+
+      - name: Form-factor assets a form factor DECLARES are present, sized and unique
+        run: |
+          node --input-type=module <<'NODE_EOF'
+          import { readFileSync } from "node:fs";
+          import { join } from "node:path";
+          import { pathToFileURL } from "node:url";
+
+          const { readFormFactorAssets } = await import(pathToFileURL(join(process.cwd(), "scripts/ops/watch-vatra-submissions.mjs")).href);
+          const ffPath = "apps/android/store/form-factors.json";
+          const raw = JSON.parse(readFileSync(ffPath, "utf8"));
+          const declares = (v) => v && typeof v === "object" && !Array.isArray(v) && (v.screenshots != null || v.graphics != null);
+          const declaredIds = Object.entries(raw).filter(([, v]) => declares(v)).map(([k]) => k);
+
+          const assets = readFormFactorAssets(ffPath);
+          for (const f of assets.factors ?? []) console.log(`  ${f.line}`);
+
+          const byId = Object.fromEntries((assets.factors ?? []).map((f) => [f.id, f]));
+          const bad = [];
+          for (const id of declaredIds) {
+            const f = byId[id];
+            if (!f) {
+              bad.push(`${id}: form-factors.json declares assets but the check produced no result`);
+              continue;
+            }
+            if (f.status === "ok") continue;
+            const offenders = f.groups.flatMap((g) => g.files.filter((x) => !x.ok).map((x) => `${x.file}: ${x.reason}`));
+            const short = f.groups.filter((g) => g.found < g.need).map((g) => `${g.kind} needs ${g.need}, found ${g.found} (${g.patterns.join(", ")})`);
+            bad.push(`${id}: ${f.status} — ${[...offenders, ...short].join("; ")}`);
+          }
+
+          console.log(`declaring form factor(s): ${declaredIds.length ? declaredIds.join(", ") : "(none)"}`);
+          if (bad.length) {
+            for (const b of bad) console.error(`::error::declared form-factor asset unusable — ${b}`);
+            process.exit(1);
+          }
+          console.log("OK: every declaring form factor has usable, correctly-sized, unique graphics (convention-glob factors such as phone/wear stay informational — see docs/runbooks/store-status-checks.md)");
+          NODE_EOF

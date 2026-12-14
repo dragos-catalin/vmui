@@ -80,9 +80,9 @@ is absent from the shared checkout but present there:
 E:\gh\.wt\vmui\release\apps\desktop\src-tauri\target\release\bundle\nsis\Vatra_0.4.0_x64-setup.exe
 ```
 
-| Fact | Value | How |
-| ---- | ----- | --- |
-| Bytes | `2 354 729` | `Get-Item … .Length`, 2026-12-14 |
+| Fact    | Value                                                               | How                              |
+| ------- | ------------------------------------------------------------------- | -------------------------------- |
+| Bytes   | `2 354 729`                                                         | `Get-Item … .Length`, 2026-12-14 |
 | SHA-256 | `FE022FC9D12CFBEBCA073B0D21025D84109EDDF4BFB45A225AF8D3FB7BA21F3DA` | `Get-FileHash -Algorithm SHA256` |
 
 The two commands that finish the manifest, once the file is hosted at the URL you will submit with:

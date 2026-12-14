@@ -4,14 +4,14 @@ Six 480x480 PNGs captured from the **Vatra Wear app on the owner's real watch**,
 Console "Upload Wear OS screenshots for all store listings" slot (1–10 square 1:1, 320–3840 px per
 side, PNG/JPEG ≤ 8 MB).
 
-| File                     | Screen                                                                     | Bytes  |
-| ------------------------ | -------------------------------------------------------------------------- | ------ |
-| `wear-1-pair.png`        | Pairing screen ("Join a home" + hub-address field + "Ask for approval")    | 34,275 |
-| `wear-2-dashboard.png`   | Dashboard top: `Vatra` header, water button, first two light rows          | 28,963 |
-| `wear-3-lights.png`      | Scrolled: water button, `Desk Light Bar`, `LED ARGB strip (MELK)`          | 45,220 |
-| `wear-4-lights-more.png` | Scrolled further: `LED ARGB strip (MELK)`, `Star Projector`, bedroom row   | 44,256 |
-| `wear-5-devices.png`     | Lower rows: `Bedroom Smart Display`, `Sufragerie TV`, `Kitchen TV`         | 32,602 |
-| `wear-6-light-on.png`    | Dashboard top with `Desk Light Bar` switched **on** (switch pill lit)      | 32,131 |
+| File                     | Screen                                                                   | Bytes  |
+| ------------------------ | ------------------------------------------------------------------------ | ------ |
+| `wear-1-pair.png`        | Pairing screen ("Join a home" + hub-address field + "Ask for approval")  | 34,275 |
+| `wear-2-dashboard.png`   | Dashboard top: `Vatra` header, water button, first two light rows        | 28,963 |
+| `wear-3-lights.png`      | Scrolled: water button, `Desk Light Bar`, `LED ARGB strip (MELK)`        | 45,220 |
+| `wear-4-lights-more.png` | Scrolled further: `LED ARGB strip (MELK)`, `Star Projector`, bedroom row | 44,256 |
+| `wear-5-devices.png`     | Lower rows: `Bedroom Smart Display`, `Sufragerie TV`, `Kitchen TV`       | 32,602 |
+| `wear-6-light-on.png`    | Dashboard top with `Desk Light Bar` switched **on** (switch pill lit)    | 32,131 |
 
 All six are 480x480 (square, 1:1), PNG, unique (distinct MD5) — accepted by the Play "Wear OS
 screenshots" slot. Verified by reading the PNG `IHDR` in Node:
@@ -66,7 +66,7 @@ POST /api/devices {"op":"approve","id":"<id>","code":"<code>"}
 ```
 
 **This alone is not enough on the hub as deployed today.** `bindingFor` only binds an approval
-through the shared token to the owner for the app platforms once the *deployed* hub carries that
+through the shared token to the owner for the app platforms once the _deployed_ hub carries that
 change; the hub on `homepi` still returned `user_id = NULL` for the `vatra-wear` row, so every
 `/api/v1/app/*` call answered `403 not_bound` and the watch showed the refusal line ("Can't reach the
 hub.") instead of the dashboard — it cannot tell a refusal from a dead network. To get a usable

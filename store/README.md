@@ -81,7 +81,7 @@ Every URL is a **real intended value**: the product domain is **`https://vatra.d
 replace it before public launch, in which case **all** base URLs move together, one value).
 
 > **Current state (2026-12-14).** `vatra.dragoscatalin.ro` still does **not** resolve (NXDOMAIN), so
-> the *served* base — `DEFAULT_PUBLIC_URL` in `src/lib/legal/config.ts`, the host the hub's legal
+> the _served_ base — `DEFAULT_PUBLIC_URL` in `src/lib/legal/config.ts`, the host the hub's legal
 > pages and the Google Play / Apple listings use — is the **demo hub**
 > `https://vatra-demo-oouyuce4fq-lm.a.run.app`. The Microsoft Store listing, the RO twin,
 > `apps/desktop/store/partner-center.json` and the winget manifest still name the un-deployed

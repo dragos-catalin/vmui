@@ -103,15 +103,15 @@ so the console text and the files cannot drift.
 ## Known traps (each one cost time)
 
 - **Pairing a TV by approving the code from the owner's PC used to leave the app dead.** Before
-   2026-12-13 `bindingFor` (`src/lib/devices/pairing.ts`) bound an approval made through the shared
-   desktop token only for `vitals-*` platforms, so a `vatra-tv` row stayed `user_id = NULL` and every
-   `/api/v1/app/*` call answered `403 not_bound` — while the TV UI printed "Can't reach the hub.",
-   which sent you hunting a network fault. The Vatra app platforms (`vatra-tv`, `vatra-wear`,
-   `vatra-android`, `vatra-ios`, `vatra-watchos`, legacy `android`) now bind to the owner too, so a
-   fresh approval works; an already-dead row is fixed by binding it to a member (the hub's
-   Family → Devices card, or `UPDATE paired_devices SET user_id = <member id> WHERE id = <device id>;`
-   on the hub's `vmui.db`) and the dashboard appears on the next 5 s poll. The app-side refusal strings
-   (`tv_unbound` / `tv_refused` in the TV and Wear apps) still tell a refusal from a network failure.
+  2026-12-13 `bindingFor` (`src/lib/devices/pairing.ts`) bound an approval made through the shared
+  desktop token only for `vitals-*` platforms, so a `vatra-tv` row stayed `user_id = NULL` and every
+  `/api/v1/app/*` call answered `403 not_bound` — while the TV UI printed "Can't reach the hub.",
+  which sent you hunting a network fault. The Vatra app platforms (`vatra-tv`, `vatra-wear`,
+  `vatra-android`, `vatra-ios`, `vatra-watchos`, legacy `android`) now bind to the owner too, so a
+  fresh approval works; an already-dead row is fixed by binding it to a member (the hub's
+  Family → Devices card, or `UPDATE paired_devices SET user_id = <member id> WHERE id = <device id>;`
+  on the hub's `vmui.db`) and the dashboard appears on the next 5 s poll. The app-side refusal strings
+  (`tv_unbound` / `tv_refused` in the TV and Wear apps) still tell a refusal from a network failure.
 - **A Compose text field on TV swallows the D-pad**: after typing the hub address in "Join a home",
   `input keyevent 20` moves the caret, not the focus, and an injected touch tap
   (`input tap x y`) does not fire the button. `input keyevent 61` (TAB) moves the focus onto the
