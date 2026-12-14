@@ -21,7 +21,7 @@ const md5hex = (b) => createHash("md5").update(b).digest("hex");
 const BYTES = Buffer.from("ABCDEFGHIJKLMNOPQRSTUVWXYZ"); // 26 bytes
 const FILE = {
   slotId: "iphone-6.9",
-  displayType: "APP_IPHONE_69",
+  displayType: "APP_IPHONE_67",
   locale: "en-US",
   fileName: "iphone-6.9-en.png",
   bytes: BYTES,
@@ -46,7 +46,7 @@ const LOC = { id: "LOC1", type: "appStoreVersionLocalizations", attributes: { lo
 const SET = {
   id: "SET1",
   type: "appScreenshotSets",
-  attributes: { screenshotDisplayType: "APP_IPHONE_69" },
+  attributes: { screenshotDisplayType: "APP_IPHONE_67" },
 };
 
 // Two upload operations: the first 10 bytes and the rest.
@@ -196,7 +196,7 @@ test("upload: exact request sequence — POST body, one PUT per op, PATCH with m
 
 test("upload: creates the appScreenshotSet when none exists", async () => {
   const fetchImpl = makeFetch(
-    handler({ sets: [], set: { id: "SET_NEW", type: "appScreenshotSets", attributes: { screenshotDisplayType: "APP_IPHONE_69" } } }),
+    handler({ sets: [], set: { id: "SET_NEW", type: "appScreenshotSets", attributes: { screenshotDisplayType: "APP_IPHONE_67" } } }),
   );
   const { log } = collect();
   const res = await run({ fetchImpl, credentials: creds, files: [FILE], log, apply: true });
@@ -206,7 +206,7 @@ test("upload: creates the appScreenshotSet when none exists", async () => {
   assert.deepEqual(JSON.parse(createSet.body), {
     data: {
       type: "appScreenshotSets",
-      attributes: { screenshotDisplayType: "APP_IPHONE_69" },
+      attributes: { screenshotDisplayType: "APP_IPHONE_67" },
       relationships: {
         appStoreVersionLocalization: { data: { type: "appStoreVersionLocalizations", id: "LOC1" } },
       },
@@ -270,10 +270,10 @@ test("list: prints the app, versions, locales and existing sets", async () => {
   assert.equal(res.app.id, "APP1");
   assert.equal(res.versions[0].appStoreState, "PREPARE_FOR_SUBMISSION");
   assert.equal(res.versions[0].localizations[0].locale, "en-US");
-  assert.equal(res.versions[0].localizations[0].sets[0].displayType, "APP_IPHONE_69");
+  assert.equal(res.versions[0].localizations[0].sets[0].displayType, "APP_IPHONE_67");
   assert.equal(res.versions[0].localizations[0].sets[0].count, 1);
   assert.ok(lines.some((l) => l.includes("app Vatra (ro.vatra.home)")));
-  assert.ok(lines.some((l) => l.includes("set APP_IPHONE_69 shots=1")));
+  assert.ok(lines.some((l) => l.includes("set APP_IPHONE_67 shots=1")));
   assert.equal(fetchImpl.calls.filter((c) => c.method !== "GET").length, 0);
 });
 
@@ -348,7 +348,7 @@ test("recordSteps names the record's own platform and SKU", () => {
 // ------------------------------------------------------------------ mapping table
 
 test("SLOTS: display types and canvases for this app", () => {
-  assert.equal(SLOTS["iphone-6.9"].displayType, "APP_IPHONE_69");
+  assert.equal(SLOTS["iphone-6.9"].displayType, "APP_IPHONE_67");
   assert.deepEqual(SLOTS["iphone-6.9"].canvas, [1320, 2868]);
   assert.equal(SLOTS["ipad-13"].displayType, "APP_IPAD_PRO_3GEN_129");
   assert.deepEqual(SLOTS["ipad-13"].canvas, [2064, 2752]);

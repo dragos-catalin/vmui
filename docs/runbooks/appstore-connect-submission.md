@@ -491,7 +491,7 @@ knows them, so a real capture is never reported as a gap).
 **Uploading them, without the console.** `node scripts/ops/appstore-shots.mjs --list` reads the app, its
 version, the per-locale localizations and the screenshot sets that already exist; `--upload` is a
 **dry run** that prints every request, and `--upload --apply` does it: it creates the set when the slot
-has none (`APP_IPHONE_69`, `APP_IPAD_PRO_3GEN_129`, `APP_WATCH_SERIES_10`), uploads each PNG in chunks,
+has none (`APP_IPHONE_67`, `APP_IPAD_PRO_3GEN_129`, `APP_WATCH_SERIES_10`), uploads each PNG in chunks,
 and commits it with its md5. `--replace` deletes a same-named screenshot first, `--slot`/`--locale`
 narrow the run, `--json` prints machine output. It needs the same ASC key as the metadata push
 (Secret Manager `dragos-devcloud`), and it never prints a secret.

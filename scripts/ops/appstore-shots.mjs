@@ -37,7 +37,7 @@ import { execFileSync } from "node:child_process";
 import { createHash, createPrivateKey, sign } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { dirname, join } from "node:path";
+import { dirname, join, relative, resolve } from "node:path";
 
 export const API = "https://api.appstoreconnect.apple.com";
 const SECRETS_PROJECT = process.env.APPLE_SECRETS_PROJECT || "dragos-devcloud";
@@ -49,7 +49,7 @@ const SECRETS_PROJECT = process.env.APPLE_SECRETS_PROJECT || "dragos-devcloud";
 // verbatim (it lists the accepted values) — that is never swallowed.
 // --------------------------------------------------------------------------------------
 export const SLOTS = {
-  "iphone-6.9": { displayType: "APP_IPHONE_69", canvas: [1320, 2868], label: 'iPhone 6.9"' },
+  "iphone-6.9": { displayType: "APP_IPHONE_67", canvas: [1320, 2868], label: 'iPhone 6.9"' },
   "ipad-13": { displayType: "APP_IPAD_PRO_3GEN_129", canvas: [2064, 2752], label: 'iPad 13"' },
   watch: { displayType: "APP_WATCH_SERIES_10", canvas: [416, 496], label: "Apple Watch 46 mm" },
 };
@@ -602,7 +602,7 @@ export function orderFiles(files, manifestPath = join(graphicsDir, "shots.json")
 }
 
 function parseArgs(argv) {
-  const out = { mode: null, apply: false, replace: false, json: false, slot: null, locale: null, help: false };
+  const out = { mode: null, apply: false, replace: false, json: false, slot: null, locale: null, dir: null, help: false };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (a === "--list") out.mode = "list";
@@ -614,6 +614,8 @@ function parseArgs(argv) {
     else if (a.startsWith("--slot=")) out.slot = a.slice("--slot=".length);
     else if (a === "--locale") out.locale = argv[++i];
     else if (a.startsWith("--locale=")) out.locale = a.slice("--locale=".length);
+    else if (a === "--dir") out.dir = argv[++i];
+    else if (a.startsWith("--dir=")) out.dir = a.slice("--dir=".length);
     else if (a === "-h" || a === "--help") out.help = true;
     else {
       console.error(`unknown argument: ${a}`);
@@ -635,6 +637,8 @@ const USAGE = `usage: node scripts/ops/appstore-shots.mjs <command> [options]
     --apply                  actually send the writes
     --slot <id>              only one slot: ${Object.keys(SLOTS).join(" | ")}
     --locale <l>             only one locale (e.g. en-US | ro)
+    --dir <path>             source dir (default store/graphics/appstore; use
+                 store/graphics/appstore/captioned for the framed set)
     --replace                delete a same-name screenshot before re-uploading
   --json                     machine-readable output
   --help                     this message
@@ -653,13 +657,14 @@ async function main() {
 
   let files = [];
   if (args.mode === "upload") {
-    const { files: found, missing } = discoverFiles();
+    const dir = args.dir ? resolve(repoRoot, args.dir) : graphicsDir;
+    const { files: found, missing } = discoverFiles(dir);
     files = orderFiles(found);
     for (const m of missing) {
       log(`! missing ${m.fileName} for slot ${m.slotId} (${m.locale}) — not uploaded`);
     }
     if (!found.length) {
-      log("no screenshots found under store/graphics/appstore/ — nothing to upload");
+      log(`no screenshots found under ${relative(repoRoot, dir)} — nothing to upload`);
       process.exit(1);
     }
     if (args.slot && !found.some((f) => f.slotId === args.slot)) {
