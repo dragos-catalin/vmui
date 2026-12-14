@@ -175,7 +175,7 @@ Images must be `.jpeg`/`.jpg`/`.png`, **no alpha channel**, at least 1 and up to
 | Apple Watch                                   | 422 × 514 · 410 × 502 · 416 × 496 · 396 × 484 · 368 × 448 · 312 × 390 |
 
 Least-effort set for Vatra: **iPhone 1320 × 2868** (or 1398 × 2034 for the newest), **iPad 2064 ×
-2752**, **Apple Watch 416 × 496**, **Mac 2560 × 1600**. Screenshots must show the app **in use**
+2752**, **Apple Watch 416 × 496**, **Mac 1440 × 900**. Screenshots must show the app **in use**
 (Guideline 2.3.3) — not mockups. The screenshot tooling note is in `scripts/store-shots/README.md`
 (iOS shots need the Simulator → **not on this Windows machine**, see §7 — but they ARE produced:
 `.github/workflows/apple-screenshots.yml` captures them on a hosted macOS runner, and the committed
@@ -482,7 +482,7 @@ paired for its own capture, §4.1), so they show the app **in use** (Guideline 2
 | iPad 13″                | 2048 × 2732 · **2064 × 2752**                                       | `store/graphics/appstore/ipad-13-{en,ro}.png`                              | **present** |
 | Apple Watch             | 422 × 514 · 416 × 496 · 396 × 484 (the runtime picks the case size) | `store/graphics/appstore/watch-{en,ro}.png` (416 × 496, 23 380 / 20 206 B) | **present** |
 | iPhone (Dynamic Island) | 1398 × 2034 · 2007 × 2853                                           | — (the 6.9″ set is the one submitted)                                      | not needed  |
-| Mac                     | 1280 × 800 · 1440 × 900 · 2560 × 1600 · 2880 × 1800                 | `.github/workflows/mac-screenshots.yml` runs `scripts/store-shots/mac-capture.sh` on a hosted macOS runner | **dispatch, then upload** |
+| Mac                     | 1280 × 800 · **1440 × 900** · 2560 × 1600 · 2880 × 1800             | `.github/workflows/mac-screenshots.yml` runs `scripts/store-shots/mac-capture.sh` on a hosted macOS runner | **dispatch, then upload** |
 
 `node scripts/store-shots/check-committed.mjs` fails in CI if any committed App Store PNG leaves the
 sizes above (Apple accepts more than one size per slot; the catalogue in `scripts/store-shots/stores.mjs`
@@ -528,8 +528,9 @@ script for the Tauri window — **done** (`scripts/store-shots/mac-capture.sh`).
 macOS runner** (the only Apple-silicon host this repo can reach — this host is Windows and `vmui-mac` has
 **no Metal**, §7): `.github/workflows/mac-screenshots.yml` runs the script there, uploads the PNGs as the
 `vatra-macos-screenshots` artefact and shares the `macos-runner` concurrency group with the iOS workflow,
-so the two serialise instead of one being cancelled in the queue. The script sets the runner's display to
-2560×1600 before building, because a window larger than the display is captured clipped.
+so the two serialise instead of one being cancelled in the queue. The script targets 1440×900 — an App
+Store size for Mac and the one the runner's display shows whole — and sets that resolution on the display
+first (best effort, reported), because a window larger than the display is captured clipped.
 
 ---
 

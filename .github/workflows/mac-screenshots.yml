@@ -6,9 +6,9 @@ name: Mac App Store screenshots
 # in the sibling `vitals` repo). This is the shape `apple-cloud-build.md` recommends and the one the
 # `vitals` `macos-screenshots.yml` already proves works on a hosted runner.
 #
-# The captured PNGs are 2560x1600 (an App Store size for Mac). Download the artefact and upload it in
-# App Store Connect (the Mac record is `ro.vatra.desktop`) — see docs/store-artefacts.md and
-# docs/runbooks/appstore-connect-submission.md.
+# The captured PNGs are 1440x900 (an App Store size for Mac, and the one the runner's display shows
+# whole). Download the artefact and upload it in App Store Connect (the Mac record is `ro.vatra.desktop`)
+# — see docs/store-artefacts.md and docs/runbooks/appstore-connect-submission.md.
 #
 # ONE macOS run at a time per repo. GitHub gives this repo a single macOS runner, and this job and the
 # iOS one in apple-screenshots.yml share it. Two at once means the second sits in the queue and is
@@ -62,7 +62,7 @@ jobs:
         with:
           workspaces: apps/desktop/src-tauri
 
-      # The script sets the runner's display to 2560x1600 (best effort, reported) BEFORE building, so
+      # The script sets the runner's display to 1440x900 (best effort, reported) BEFORE building, so
       # the window is not captured clipped. It refuses a size Apple will not take, so a failure names
       # the reason in the log.
       - name: Capture the Mac screenshots

@@ -9,8 +9,9 @@
 #   scripts/store-shots/mac-capture.sh <out-dir> [locale ...]     capture (default locales: en ro)
 #   scripts/store-shots/mac-capture.sh --check <out-dir>          verify sizes only, capture nothing
 #
-# It writes `mac-<locale>.png`, each exactly 2560x1600 (an App Store size for Mac, and the one the
-# repo's catalogue marks required).
+# It writes `mac-<locale>.png`, each exactly 1440x900 — an App Store size for Mac and the one a hosted
+# runner's display shows whole (measured: the sibling `vitals` Mac capture on the same kind of runner
+# produces exactly 1440x900).
 #
 # ================================  NEVER RUN YET  ================================
 # There is no Apple-silicon host with a display macOS will actually share behind this repo, so this
@@ -44,8 +45,11 @@ shift || true
 LOCALES=("$@")
 [ "${#LOCALES[@]}" -gt 0 ] || LOCALES=(en ro)
 
-WIDTH=2560
-HEIGHT=1600
+# 1440x900 is an App Store size for Mac AND the size a hosted runner's display shows whole (measured:
+# the sibling `vitals` Mac capture on the same kind of runner is exactly 1440x900). Apple also accepts
+# 2560x1600, but no runner this repo can reach presents it natively, and an upscaled file is only softer.
+WIDTH=1440
+HEIGHT=900
 log() { printf '== %s\n' "$*"; }
 die() { printf '!! %s\n' "$*" >&2; exit 1; }
 
@@ -82,10 +86,10 @@ mkdir -p "$OUT"
 cd "$ROOT"
 
 # A headless macOS host starts with a small virtual display, and `screencapture -l` captures a window
-# larger than the display CLIPPED, which the size assertion below would then reject. GitHub's macOS
-# runners accept a resolution up to exactly 2560x1600 (the target) through a VMware tool, the same
-# mechanism the sibling `vitals` Mac script relies on. Best effort and REPORTED: the size check still
-# decides, so a host that cannot set the display fails loudly instead of shipping a clipped image.
+# larger than the display CLIPPED, which the size assertion below would then reject. The target
+# (1440x900) fits the runner's default display, and GitHub's older x86 runners also accept it through a
+# VMware tool (the arm64 ones have no such tool) — so this is best effort and REPORTED, and the size
+# check below still decides: a host with a display smaller than 1440x900 fails loudly, never silently.
 set_display_size() {
   local tool="/Library/Application Support/VMware Tools/vmware-resolutionSet"
   if [ -x "$tool" ] && sudo -n "$tool" "$WIDTH" "$HEIGHT" >/dev/null 2>&1; then
@@ -157,7 +161,7 @@ for locale in "${LOCALES[@]}"; do
   [ -n "$size" ] || die "$file: not a PNG (screencapture wrote nothing?)"
   w="${size%x*}"
   h="${size#*x}"
-  # A Retina display captures at 2x, so 5120x3200 is the expected raw result. Anything that is not a
+  # A Retina display captures at 2x, so 2880x1800 is the expected raw result. Anything that is not a
   # 16:10 multiple of the target means the window did not get the size we asked for, and resampling it
   # would distort the picture — refuse instead.
   [ "$((w * HEIGHT))" = "$((h * WIDTH))" ] || die "$file is ${w}x${h}: not 16:10, so the window was not ${WIDTH}x${HEIGHT}"
