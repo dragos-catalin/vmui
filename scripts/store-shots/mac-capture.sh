@@ -21,8 +21,11 @@
 # A dispatch on `macos-15` was never acquired by a runner and was cancelled by GitHub after 15 min
 # ("capacity constraints, jobs targeting macOS arm64 runners"); `macos-latest` got one at once. The Rust
 # build is warning-clean under the runner's default `RUSTFLAGS=-D warnings`.
-# The app opens on its DEFAULT page (Ambilight) and, without a paired hub, shows connection errors — a
-# real screen, but not a marketing one; seeding a paired hub is a separate improvement.
+# The app opens on its DEFAULT page (Ambilight). MEASURED 2026-12-15 (run 49413319869): seeding the demo
+# hub SUCCEEDS (`POST /api/devices/pair` returns a token, hub.json is written, the log says "paired") but
+# the page renders unchanged — the demo hub answers a bare `/api/*` from a desktop device with
+# 307 -> /sign-in. So the shots show the app's real UI with its status banner, not a connected home:
+# a limitation of the demo hub for a desktop client, not of this capture.
 #
 # The one Mac behind this repo (`vmui-mac`, a GCE guest) cannot capture, MEASURED by the sibling
 # `vitals` repo on the same guest, whose `scripts/macos/appstore-screenshots.sh` carries the evidence:
@@ -152,11 +155,12 @@ SWIFT
 DATA="$HOME/Library/Application Support/ro.vatra.desktop"
 mkdir -p "$DATA"
 
-# Optional pairing, so the shots show a HOME instead of the unpaired error banner. The app reads its hub
-# ONLY from `<app data>/hub.json` (`{url, token: hex(raw), protected:false}` — `hub.rs`), never from the
-# environment, so the token is minted through the same API the app calls (`POST /api/devices/pair`, as
-# the iOS capture does) and written there. Silent when the demo credentials are absent: the shots then
-# show the unpaired app, which is still real UI, merely with connection errors.
+# Optional pairing. The app reads its hub ONLY from `<app data>/hub.json` (`{url, token: hex(raw),
+# protected:false}` — `hub.rs`), never from the environment, so the token is minted through the same API
+# the app calls (`POST /api/devices/pair`, as the iOS capture does) and written there. Silent when the
+# demo credentials are absent. MEASURED 2026-12-15: it pairs (the log says so) yet the demo hub 307s a
+# bare `/api/*` to `/sign-in`, so the page is unchanged — keep this as the correct mechanism for a hub
+# that serves a paired desktop, not as a fix for the demo one.
 seed_hub() {
   if [ -z "${VATRA_DEMO_HUB:-}" ] || [ -z "${VATRA_DEMO_EMAIL:-}" ] || [ -z "${VATRA_DEMO_PASSWORD:-}" ]; then
     log "no VATRA_DEMO_* credentials: the shots will show the unpaired app"
