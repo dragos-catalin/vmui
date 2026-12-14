@@ -23,6 +23,8 @@ store/
     microsoft-logo-300.png                # Microsoft 1:1 logo        300x300   PNG, no alpha
     microsoft-poster-720x1080.en.png|.ro  # Microsoft 2:3 poster      720x1080  PNG, no alpha
     apple-icon-1024.png                   # App Store icon            1024x1024 PNG, no alpha
+    appstore/iphone-6.9-{en,ro}.png       # App Store iPhone 6.9"     1320x2868 (captured in CI)
+    appstore/ipad-13-{en,ro}.png          # App Store iPad 13"        2064x2752 (captured in CI)
     svg/*.svg                             # the same art as editable vector source
   scripts/
     check-limits.mjs           # the copy gate: parse + limit assertions, exits non-zero on overflow
@@ -73,6 +75,30 @@ Copy limits enforced by `check-limits.mjs`:
 | Microsoft Store   | shortDescription ≤ 200 · description ≤ 10000 · keywords ≤ 7 (≤ 30 each) · whatNew ≤ 1500 |
 | Google Play       | title ≤ 30 · shortDescription ≤ 80 · fullDescription ≤ 4000                              |
 | App Store / macOS | name ≤ 30 · subtitle ≤ 30 · promotionalText ≤ 170 · description ≤ 4000 · keywords ≤ 100  |
+
+## App Store screenshots (`graphics/appstore/`)
+
+The four PNGs are captured by `.github/workflows/apple-screenshots.yml` running
+[apps/ios/scripts/screenshots.sh](../apps/ios/scripts/screenshots.sh) on a hosted macOS runner, and
+they are committed here because a GitHub artefact expires after 30 days while the upload to App Store
+Connect can happen weeks later.
+
+| File                        | Slot                  | Size      |
+| --------------------------- | --------------------- | --------- |
+| `iphone-6.9-{en,ro}.png`    | iPhone 6.9"           | 1320×2868 |
+| `ipad-13-{en,ro}.png`       | iPad 13"              | 2064×2752 |
+
+They show the **demo house**, not the pairing screen: the workflow sets `VATRA_TRY_PAIRING=1` with the
+demo credentials, and the script pairs each simulator through the app's own sign-in form
+(`apps/ios/VatraUITests/PairWithDemo.swift`) before capturing. Pairing is REQUIRED in that mode — a run
+that cannot pair fails instead of shipping pairing-screen shots as a success. The header reads the name
+the hub advertises on `/api/discover`, which the demo sets with `VATRA_HUB_NAME` (see
+`deploy/demo/README.md`), so it shows "Vatra Home" rather than the container's own "localhost".
+
+Re-capture: `gh workflow run apple-screenshots.yml --ref main`, then
+`gh run download <id> --name vatra-appstore-screenshots --dir <tmp>` and copy the four files here. The
+script prints every captured size, and asserts the watch app and the privacy manifest are inside the
+bundle before the run can be called good.
 
 ## External URLs
 

@@ -12,7 +12,7 @@ other apps, and the API key itself is valid (`apple-asc.mjs whoami` → `http: 2
 | ---------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
 | The four Actions secrets           | `ASC_KEY_ID`, `ASC_ISSUER_ID`, `ASC_KEY_P8`, `ASC_TEAM_ID` are set on the repo                                                                 |
 | The app builds on a Mac            | `release-apps.yml` → `component: ios`, `dry_run: true` is **green** (run `49203670600`)                                                        |
-| Screenshots exist for both locales | `apple-screenshots.yml` produces `iphone-{en,ro}.png` 1320×2868 and `ipad-{en,ro}.png` 2064×2752                                               |
+| Screenshots exist for both locales | committed in `store/graphics/appstore/` (1320×2868 iPhone, 2064×2752 iPad, en+ro), captured by `apple-screenshots.yml` on run `49238860415`     |
 | Listing copy, EN + RO              | `store/listing/apple-appstore.{en,ro}.json`, 34 fields, key-for-key identical, gated by `store/scripts/check-limits.mjs` (8 files, 0 failures) |
 | Legal URLs answer 200              | `/privacy`, `/legal`, `/account/delete` on the demo host, re-verified 2026-12-13                                                               |
 | The App IDs, in the Apple team     | all five registered + capabilities enabled — table below                                                                                       |
@@ -82,7 +82,9 @@ inert.
    - `https://vatra-demo-oouyuce4fq-lm.a.run.app` (resets nightly), account
      `review@vatra.dragoscatalin.ro`, password from the secret `vatra-demo-review-password`.
    - Note for the reviewer: the app needs that hub; sign in with the account, or open the pairing link.
-9. **Screenshots** — drag in the four PNGs from the `vatra-appstore-screenshots` artefact (per locale).
+9. **Screenshots** — drag in the four PNGs from `store/graphics/appstore/` (per locale): `iphone-6.9-en.png`,
+   `iphone-6.9-ro.png`, `ipad-13-en.png`, `ipad-13-ro.png`. The same four come out of the
+   `vatra-appstore-screenshots` artefact of a screenshots run, if you would rather re-capture first.
 
 ## How the screenshots get the demo house in them
 
