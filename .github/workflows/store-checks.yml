@@ -85,7 +85,7 @@ jobs:
       # The pure logic of both scripts is unit-tested with node:test; running it here keeps the
       # workflow self-verifying and costs ~1 s (the same step store-status.yml runs).
       - name: Self-test the checks
-        run: node --test scripts/ci/check-legal-urls.test.mjs scripts/ops/watch-vatra-submissions.test.mjs
+        run: node --test scripts/ci/check-legal-urls.test.mjs scripts/ci/check-security-txt.test.mjs scripts/ops/watch-vatra-submissions.test.mjs
 
       - name: Legal / store URLs name the allowed base host (fail on NEW drift only)
         run: |
@@ -101,3 +101,12 @@ jobs:
           # form factor declares screenshots/banner and the files are missing, mis-sized, duplicate
           # or (Wear) carry an alpha channel Play refuses.
           node scripts/ops/watch-vatra-submissions.mjs --assets-only
+
+      - name: security.txt is valid and not about to lapse (RFC 9116)
+        run: |
+          # A5 in docs/legal/LAWYER-CHECKLIST.md used to be "the owner keeps a calendar reminder".
+          # A lapse is the quiet way to lose every security report, and the file must be renewed
+          # yearly anyway, so the reminder is a check: a missing Contact, a missing/unparseable or
+          # already-passed Expires, one more than a year away, or one inside the 60-day window all
+          # fail here. `--warn-days` moves that window.
+          node scripts/ci/check-security-txt.mjs
