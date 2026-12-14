@@ -30,6 +30,7 @@ cd "$HERE"
 OUT="$HERE/build/shots"
 DERIVED="$HERE/build/sim"
 BUNDLE_ID="ro.vatra.home"
+BUNDLE_ID_WATCH="ro.vatra.home.watchkitapp"
 SCHEME="Vatra"
 
 # Demo-hub credentials. With VATRA_TRY_PAIRING=1 the script pairs each captured simulator itself,
@@ -97,6 +98,10 @@ mkdir -p "$OUT" "$DERIVED"
 # (a 6.9" iPhone, a 13" iPad). "Any iPhone" would silently produce a 6.1" capture in the wrong slot.
 DEVICE_PREFS_IPHONE=("iphone 17 pro max" "iphone 16 pro max" "iphone 15 pro max" "iphone pro max" "iphone 1")
 DEVICE_PREFS_IPAD=("ipad pro 13" "ipad pro 12.9" "ipad pro")
+# The watch app is part of the submitted bundle, so App Store Connect asks for its screenshots too.
+# The 46 mm runtime yields 416x496 and the 45 mm one 396x484 — both are accepted by Apple; the script
+# prints which one it got instead of assuming.
+DEVICE_PREFS_WATCH=("apple watch series 11 (46mm)" "apple watch series 11 (45mm)" "apple watch series 10 (46mm)" "apple watch ultra 3" "apple watch ultra 2" "apple watch")
 
 # pick_device <pref1> <pref2> … — the first preference that matches any available device wins.
 pick_pref() {
@@ -128,9 +133,11 @@ if best:
 
 IPHONE="$(pick_pref "${DEVICE_PREFS_IPHONE[@]}")"; IPHONE="${IPHONE:-$(pick_device 'iphone')}"
 IPAD="$(pick_pref "${DEVICE_PREFS_IPAD[@]}")"
+WATCH="$(pick_pref "${DEVICE_PREFS_WATCH[@]}")"
 [ -n "$IPHONE" ] || die "no iPhone simulator device found (scripts/screenshots.sh list)"
 log "iPhone simulator: ${IPHONE}"
 [ -n "$IPAD" ] && log "iPad simulator:   ${IPAD}" || log "iPad simulator:   (none on this runtime — skipping iPad shots)"
+[ -n "$WATCH" ] && log "watch simulator:  ${WATCH}" || log "watch simulator:  (none on this runtime — skipping the watch shot)"
 
 log "generating the Xcode project (project.yml -> Vatra.xcodeproj)"
 xcodegen generate --spec project.yml --project "$HERE"
@@ -249,6 +256,43 @@ PY
   esac
 }
 
+# The watch app ships INSIDE the iPhone bundle (Vatra.app/Watch/VatraWatch.app), so the watch
+# simulator has no app until that bundle is installed on it — which is why this cannot reuse the
+# iPhone capture. The watch talks to a hub through the phone, so on a fresh watch simulator it shows
+# its own "no hub yet" state: that is what a reviewer sees before pairing, and it is honest.
+shoot_watch() {
+  local device="$1" lang="$2" wait_s="${3:-12}" region watch_app size shot
+  [ -n "$device" ] || { log "NOTE: no watchOS simulator on this runtime — skipping the watch shot"; return 0; }
+  watch_app="$(find "$APP/Watch" -maxdepth 1 -name 'VatraWatch.app' -type d 2>/dev/null | head -1)"
+  [ -n "$watch_app" ] || { log "NOTE: Watch/VatraWatch.app is not in the bundle — skipping the watch shot"; return 0; }
+
+  log "booting $device"
+  xcrun simctl boot "$device" 2>/dev/null || true
+  xcrun simctl bootstatus "$device" -b >/dev/null
+  log "installing $watch_app on the watch"
+  xcrun simctl install "$device" "$watch_app"
+
+  region="$(printf '%s' "$lang" | tr '[:lower:]' '[:upper:]')"
+  xcrun simctl terminate "$device" "$BUNDLE_ID_WATCH" >/dev/null 2>&1 || true
+  xcrun simctl launch "$device" "$BUNDLE_ID_WATCH" -AppleLanguages "($lang)" -AppleLocale "${lang}_${region}" >/dev/null
+  sleep "$wait_s"
+
+  shot="$OUT/watch-${lang}.png"
+  xcrun simctl io "$device" screenshot "$shot"
+  size="$(python3 - "$shot" <<'PY'
+import struct,sys
+with open(sys.argv[1],'rb') as f: head = f.read(33)
+w,h = struct.unpack('>II', head[16:24])
+print(f'{w}x{h}')
+PY
+)"
+  printf '   %s  %s\n' "$(basename "$shot")" "$size"
+  case "$size" in
+    416x496|396x484|422x514) : ;;
+    *) log "NOTE: the watch shot is $size; Apple accepts 416x496 (46 mm), 396x484 (45 mm) and 422x514 (Ultra)" ;;
+  esac
+}
+
 # Pair each device that gets captured, before the loop, so every shot of it shows a home. Doing it
 # per device (not once) matters: the pairing lives on that simulator, and the iPad is a second one.
 pair_device "$IPHONE"
@@ -257,6 +301,7 @@ if [ -n "$IPAD" ]; then pair_device "$IPAD"; fi
 for lang in en ro; do
   shoot "$IPHONE" "$lang" iphone
   [ -n "$IPAD" ] && shoot "$IPAD" "$lang" ipad
+  shoot_watch "$WATCH" "$lang"
 done
 
 log "done: $(ls -1 "$OUT" | tr '\n' ' ')"
