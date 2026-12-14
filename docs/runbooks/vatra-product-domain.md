@@ -81,11 +81,11 @@ answers **`501 Creating domain mappings is not allowed in europe-central2`** (UN
 Run custom domains exist in other regions; this project's region does not offer them, and moving the
 service would move every other resource with it. **Do not plan on Path A.** The working routes are:
 
-| Route | What it costs | What it needs |
-| --- | --- | --- |
-| **Global external HTTPS load balancer** with a serverless NEG to `vatra-demo` | a few dollars a month, works in every region, Google-managed cert | the DNS record below + ~10 min of gcloud |
-| **Caddy on `homepi`** (it already runs there) proxying to the service | nothing (the Pi is already on) | the DNS pointing at the home IP + a public reachable port, or a Tailscale Funnel (which is how the hub already publishes `/api/v1/me/health`) |
-| **A CDN/proxy in front** (Cloudflare, Vercel) terminating TLS for the domain | free tiers exist | a zone you can edit + the origin URL |
+| Route                                                                         | What it costs                                                     | What it needs                                                                                                                                 |
+| ----------------------------------------------------------------------------- | ----------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Global external HTTPS load balancer** with a serverless NEG to `vatra-demo` | a few dollars a month, works in every region, Google-managed cert | the DNS record below + ~10 min of gcloud                                                                                                      |
+| **Caddy on `homepi`** (it already runs there) proxying to the service         | nothing (the Pi is already on)                                    | the DNS pointing at the home IP + a public reachable port, or a Tailscale Funnel (which is how the hub already publishes `/api/v1/me/health`) |
+| **A CDN/proxy in front** (Cloudflare, Vercel) terminating TLS for the domain  | free tiers exist                                                  | a zone you can edit + the origin URL                                                                                                          |
 
 Measured again on the same run: the zone **does** route mail (MX `mx.fabricai.ro`, SPF
 `v=spf1 mx -all`) and `dragoscatalin.ro` itself is served by Brivio's nameservers — so the DNS write
