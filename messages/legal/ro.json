@@ -9,7 +9,8 @@
     "legal": "Contact și informații legale",
     "licenses": "Licențe",
     "support": "Suport",
-    "deleteAccount": "Ștergerea contului"
+    "deleteAccount": "Ștergerea contului",
+    "terms": "Termeni"
   },
   "privacy": {
     "metaTitle": "Confidențialitate",
@@ -194,8 +195,59 @@
       "title": "Confidențialitate și contul tău",
       "privacy": "Politica de confidențialitate",
       "contact": "Contact și informații legale",
-      "delete": "Șterge-ți contul"
+      "delete": "Șterge-ți contul",
+      "terms": "Termeni de utilizare"
     }
+  },
+  "terms": {
+    "metaTitle": "Termeni",
+    "title": "Termeni de utilizare",
+    "description": "Ce se aplică atunci când folosești software-ul hubului Vatra și, în perioada beta, serviciile opționale Vatra Cloud.",
+    "inForce": "În vigoare astăzi: licența AGPL-3.0 a software-ului hubului și regulile de utilizare acceptabilă de mai jos. Încă în așteptarea verificării juridice, deci nevigoare: termenii Vatra Cloud din beta, marcați „ciornă” în titluri.",
+    "scope": {
+      "title": "Ce acoperă acești termeni",
+      "body": "Această pagină enumeră termenii care se aplică efectiv pentru Vatra. Software-ul hubului rulează pe hardware care îți aparține și este guvernat de licența lui și de regulile de utilizare acceptabilă de mai jos. Serviciile opționale Vatra Cloud (acces de la distanță, releu de notificări, certificate) sunt separate, oprite implicit, și oferite în perioada beta sub termenii ciornă marcați mai jos."
+    },
+    "software": {
+      "title": "Software-ul hubului (în vigoare)",
+      "body": "Software-ul hubului Vatra este software liber sub GNU Affero General Public License v3.0. Îl poți rula, studia, distribui și modifica. Dacă rulezi o versiune modificată și o pui la dispoziția altora prin rețea, trebuie să le oferi codul ei sursă. Vine FĂRĂ NICIO GARANȚIE, în măsura permisă de lege."
+    },
+    "yours": {
+      "title": "Hubul tău este al tău",
+      "body": "Hubul este administrat de proprietarul lui, nu de editor. Conturile, datele gospodăriei, dispozitivele și istoricul stau pe hubul tău. Editorul nu rulează niciun serviciu pentru tine și nu primește niciodată aceste date decât dacă pornești o funcție opțională Vatra Cloud descrisă mai jos."
+    },
+    "use": {
+      "title": "Utilizare acceptabilă (în vigoare)",
+      "items": [
+        "Folosește hubul și aplicațiile lui doar pentru gospodăria sau organizația ta.",
+        "Nu îl folosi ca să găzduiești conținut public, să transmiți trafic pentru alții, să ataci pe nimeni, să ocolești limitele sau să încalci legea.",
+        "Ține hubul actualizat și păstrează în siguranță cheia principală și credențialele contului.",
+        "Răspunzi de cei cărora le dai acces la hub și de ce fac ei cu el."
+      ]
+    },
+    "cloud": {
+      "title": "Vatra Cloud, opțional și în beta (ciornă — în așteptarea verificării juridice)",
+      "body": "Vatra Cloud este un set de servicii opționale pe care proprietarul le poate porni; un hub fără ele funcționează complet în rețeaua de acasă. În perioada beta este gratuit și oferit „ca atare”. Editorul ar anunța cu cel puțin 30 de zile înainte introducerea unui preț; planurile plătite s-ar vinde pe web, cu termeni de comandă proprii, niciodată în aplicații. Editorul poate suspenda un hub care încalcă regulile de utilizare acceptabilă, cu motivare și posibilitatea de contestare prin e-mail.",
+      "limits": "Disponibilitatea este în limita posibilităților, fără garanție de funcționare în beta. Alertele critice (ușă, fum) nu trebuie să depindă doar de Vatra Cloud: hubul le livrează și local.",
+      "termination": "Poți opri Vatra Cloud oricând din hub; prelucrarea se oprește și rămân doar jurnale de scurtă durată (30 de zile). Editorul poate încheia beta cu un preaviz de 60 de zile. Datele tale stau pe hubul tău, deci nu este nimic de exportat din Vatra Cloud."
+    },
+    "liability": {
+      "title": "Răspundere (ciornă — în așteptarea verificării juridice)",
+      "body": "În perioada beta serviciile sunt oferite gratuit și „ca atare”; software-ul hubului poartă declinarea de garanție AGPL-3.0 de mai sus. În măsura permisă de lege editorul nu răspunde pentru prejudicii indirecte; nimic aici nu limitează răspunderea pentru intenție, culpă gravă, deces sau vătămare corporală ori drepturile consumatorilor la care nu se poate renunța. Această clauză este o ciornă în verificare juridică și nu este încă în vigoare."
+    },
+    "changes": {
+      "title": "Modificări ale acestor termeni",
+      "body": "Modificările importante se anunță în hub și în notele de versiune, cu cel puțin 30 de zile înainte când e nevoie de acordul tău."
+    },
+    "law": {
+      "title": "Lege și litigii (ciornă — în așteptarea verificării juridice)",
+      "body": "Se aplică legea română, iar instanțele sunt cele din România, fără a priva consumatorii de protecția țării lor de reședință. Consumatorii pot apela la ANPC / SAL. Această clauză este o ciornă în verificare juridică și nu este încă în vigoare."
+    },
+    "contact": {
+      "title": "Contact",
+      "body": "Întrebări despre acești termeni: {email}. Vezi și pagina de suport și pagina de contact și informații legale."
+    },
+    "supportLink": "Suport"
   },
   "deleteAccount": {
     "metaTitle": "Ștergerea contului",

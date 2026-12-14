@@ -90,29 +90,29 @@ verifiable fact, or proving a page/URL works. Every legal interpretation or sign
 
 No A-item needs a lawyer; most need the owner because the value does not exist yet. The honest split:
 
-| #   | Owner action                                     | Classification                    | What is true today / what remains                                                                                                                                  |
-| --- | ------------------------------------------------ | --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| A1  | postal address (+ optional phone)                | **OWNER-ONLY** (unknown fact)     | No value exists to fill. Already a visible placeholder on `/legal` and named once in every doc; do NOT invent one.                                                   |
-| A2  | deploy `vatra.dragoscatalin.ro`, move base URLs  | **OWNER-ONLY** (deploy)           | Domain is dead (**NXDOMAIN**, measured 2026-12-14). Legal URLs correctly stay on the demo hub; no doc claims it is live (re-checked).                               |
-| A3  | set Cloud Logging retention to 30 days           | **OWNER-ONLY** (console)          | Docs already state 30 days; only the `dragos-devcloud` log-bucket value remains.                                                                                    |
-| A4  | confirm the public source repository name        | **AGENT-VERIFIED** (part)         | `github.com/dragos-catalin/vmui` agrees in `config.ts`, `license-policy.md`, `security.txt` `Policy` and `NOTICE`. Making it *reachable* (public) is OWNER — AGPL §13. |
-| A5  | renew `security.txt` `Expires`                   | **OWNER-ONLY** (yearly)           | Current value `2027-11-07T00:00:00.000Z` is valid today; only a calendar reminder remains.                                                                          |
-| A6  | version/commit for `/licenses`                   | **AGENT-PARTIAL**                 | `VATRA_VERSION` is wired (`next.config.ts` reads `package.json`); `VATRA_COMMIT` is **read but set nowhere** (`config.ts:72`), so the page shows "not recorded". One-line build-config fix remains (outside this pass's file set). |
-| A7  | provision the mailboxes                          | **OWNER-ONLY** (mail hosting)     | Values are fixed and consistent across pages, docs and listings; inbound delivery is not verifiable from the repo.                                                  |
-| A8  | store-account items                              | **OUT OF SCOPE**                  | Not a legal-document gap (Play/App Store accounts, keystores, Authenticode cert).                                                                                   |
+| #   | Owner action                                    | Classification                | What is true today / what remains                                                                                                                                                                                                  |
+| --- | ----------------------------------------------- | ----------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| A1  | postal address (+ optional phone)               | **OWNER-ONLY** (unknown fact) | No value exists to fill. Already a visible placeholder on `/legal` and named once in every doc; do NOT invent one.                                                                                                                 |
+| A2  | deploy `vatra.dragoscatalin.ro`, move base URLs | **OWNER-ONLY** (deploy)       | Domain is dead (**NXDOMAIN**, measured 2026-12-14). Legal URLs correctly stay on the demo hub; no doc claims it is live (re-checked).                                                                                              |
+| A3  | set Cloud Logging retention to 30 days          | **OWNER-ONLY** (console)      | Docs already state 30 days; only the `dragos-devcloud` log-bucket value remains.                                                                                                                                                   |
+| A4  | confirm the public source repository name       | **AGENT-VERIFIED** (part)     | `github.com/dragos-catalin/vmui` agrees in `config.ts`, `license-policy.md`, `security.txt` `Policy` and `NOTICE`. Making it _reachable_ (public) is OWNER — AGPL §13.                                                             |
+| A5  | renew `security.txt` `Expires`                  | **OWNER-ONLY** (yearly)       | Current value `2027-11-07T00:00:00.000Z` is valid today; only a calendar reminder remains.                                                                                                                                         |
+| A6  | version/commit for `/licenses`                  | **AGENT-PARTIAL**             | `VATRA_VERSION` is wired (`next.config.ts` reads `package.json`); `VATRA_COMMIT` is **read but set nowhere** (`config.ts:72`), so the page shows "not recorded". One-line build-config fix remains (outside this pass's file set). |
+| A7  | provision the mailboxes                         | **OWNER-ONLY** (mail hosting) | Values are fixed and consistent across pages, docs and listings; inbound delivery is not verifiable from the repo.                                                                                                                 |
+| A8  | store-account items                             | **OUT OF SCOPE**              | Not a legal-document gap (Play/App Store accounts, keystores, Authenticode cert).                                                                                                                                                  |
 
 ### Page probes — demo hub `https://vatra-demo-oouyuce4fq-lm.a.run.app` (VERIFIED 2026-12-14)
 
-| Route                     | Status | Note                                                                                     |
-| ------------------------- | ------ | ---------------------------------------------------------------------------------------- |
-| `/privacy`                | 200    | store privacy-policy URL                                                                 |
-| `/legal`                  | 200    | DSA contact page                                                                         |
-| `/licenses`               | 200    |                                                                                          |
-| `/account/delete`         | 200    | store account-deletion URL                                                               |
-| `/.well-known/security.txt`| 200   | RFC 9116                                                                                 |
-| `/support`                | 307    | **live hub predates the allow-list entry** → redirects to `/sign-in`. The repo (`src/proxy.ts`) already allows `/support`; the next demo-hub deploy serves it. |
-| `/terms`                  | 307    | **no such page** (redirects to `/sign-in` because it is not public) — consistent with `docs/runbooks/vatra-product-domain.md`. |
-| `/`                       | 307    | app shell requires a session (expected)                                                   |
+| Route                       | Status | Note                                                                                                                                                           |
+| --------------------------- | ------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `/privacy`                  | 200    | store privacy-policy URL                                                                                                                                       |
+| `/legal`                    | 200    | DSA contact page                                                                                                                                               |
+| `/licenses`                 | 200    |                                                                                                                                                                |
+| `/account/delete`           | 200    | store account-deletion URL                                                                                                                                     |
+| `/.well-known/security.txt` | 200    | RFC 9116                                                                                                                                                       |
+| `/support`                  | 307    | **live hub predates the allow-list entry** → redirects to `/sign-in`. The repo (`src/proxy.ts`) already allows `/support`; the next demo-hub deploy serves it. |
+| `/terms`                    | 307    | **no such page on the live hub yet** — the repo now serves it (`src/app/(legal)/terms` + `/terms` in `src/proxy.ts`); the next demo-hub deploy serves it.      |
+| `/`                         | 307    | app shell requires a session (expected)                                                                                                                        |
 
 **Proxy allow-list verdict (VERIFIED):** `PUBLIC_PREFIXES` in `src/proxy.ts` covers exactly the
 store-visible legal paths — `/privacy`, `/legal`, `/licenses`, `/support`, `/account/delete` and

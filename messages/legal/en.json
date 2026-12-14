@@ -9,7 +9,8 @@
     "legal": "Contact & legal",
     "licenses": "Licences",
     "support": "Support",
-    "deleteAccount": "Delete account"
+    "deleteAccount": "Delete account",
+    "terms": "Terms"
   },
   "privacy": {
     "metaTitle": "Privacy",
@@ -194,8 +195,59 @@
       "title": "Privacy and your account",
       "privacy": "Privacy policy",
       "contact": "Contact & legal information",
-      "delete": "Delete your account"
+      "delete": "Delete your account",
+      "terms": "Terms of use"
     }
+  },
+  "terms": {
+    "metaTitle": "Terms",
+    "title": "Terms of use",
+    "description": "What applies when you use the Vatra hub software and, during the beta, the optional Vatra Cloud services.",
+    "inForce": "In force today: the AGPL-3.0 licence of the hub software and the acceptable-use rules below. Still pending lawyer review, and therefore not in force: the Vatra Cloud beta terms, marked “draft” in their headings.",
+    "scope": {
+      "title": "What these terms cover",
+      "body": "This page states the terms that actually apply to Vatra. The hub software runs on hardware you own and is governed by its licence and by the acceptable-use rules below. The optional Vatra Cloud services (remote access, push relay, certificates) are separate, off by default, and offered during the beta under the draft terms marked below."
+    },
+    "software": {
+      "title": "The hub software (in force)",
+      "body": "The Vatra hub software is free software under the GNU Affero General Public License v3.0. You may run, study, share and modify it. If you run a modified version and let others use it over a network, you must offer them its source code. It comes with ABSOLUTELY NO WARRANTY, to the extent permitted by law."
+    },
+    "yours": {
+      "title": "Your hub is yours",
+      "body": "The hub is operated by its owner, not by the publisher. Accounts, household data, devices and history live on your hub. The publisher runs no service for you and never receives that data unless you switch on an optional Vatra Cloud feature described below."
+    },
+    "use": {
+      "title": "Acceptable use (in force)",
+      "items": [
+        "Use the hub and its apps only for your own household or organisation.",
+        "Do not use it to host public content, to relay traffic for others, to attack anyone, to circumvent limits or to break the law.",
+        "Keep your hub updated and keep your master key and account credentials safe.",
+        "You are responsible for who you give access to your hub and for what they do with it."
+      ]
+    },
+    "cloud": {
+      "title": "Vatra Cloud, optional and in beta (draft — pending lawyer review)",
+      "body": "Vatra Cloud is a set of optional services the owner can switch on; a hub without them works fully on the home network. During the beta it is free and provided “as is”. The publisher would announce at least 30 days in advance before introducing a price; paid plans would be sold on the web with their own order terms, never inside the apps. The publisher may suspend a hub that breaches the acceptable-use rules, with a statement of reasons and a way to contest it by email.",
+      "limits": "Availability is best effort, with no uptime guarantee during the beta. Critical alerts (door, smoke) must not depend on Vatra Cloud alone: the hub also delivers them locally.",
+      "termination": "You can switch Vatra Cloud off at any time in the hub; processing stops and only short-lived logs (30 days) remain. The publisher may end the beta with 60 days' notice. Your data lives on your hub, so there is nothing to export from Vatra Cloud."
+    },
+    "liability": {
+      "title": "Liability (draft — pending lawyer review)",
+      "body": "During the beta the services are provided without charge and “as is”; the hub software carries the AGPL-3.0 warranty disclaimer above. To the extent permitted by law the publisher is not liable for indirect loss; nothing here limits liability for intent, gross negligence, death or personal injury, or consumer rights that cannot be waived. This clause is a draft under lawyer review and is not yet in force."
+    },
+    "changes": {
+      "title": "Changes to these terms",
+      "body": "Material changes are announced in the hub and in the release notes, with at least 30 days' notice where a change needs your consent."
+    },
+    "law": {
+      "title": "Law and disputes (draft — pending lawyer review)",
+      "body": "Romanian law applies, and the courts are those of Romania, without depriving consumers of the protection of their country of residence. Consumers may turn to ANPC / SAL. This clause is a draft under lawyer review and is not yet in force."
+    },
+    "contact": {
+      "title": "Contact",
+      "body": "Questions about these terms: {email}. See also the support page and the contact and legal information page."
+    },
+    "supportLink": "Support"
   },
   "deleteAccount": {
     "metaTitle": "Delete your account",

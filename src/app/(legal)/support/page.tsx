@@ -79,6 +79,11 @@ export default async function SupportPage() {
             </Link>
           </li>
           <li>
+            <Link href="/terms" className={link}>
+              {t("legal.terms")}
+            </Link>
+          </li>
+          <li>
             <Link href="/account/delete" className={link}>
               {t("legal.delete")}
             </Link>
