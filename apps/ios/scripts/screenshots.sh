@@ -174,7 +174,11 @@ shoot() {
   log "capturing ${device} (${lang})"
   # Relaunching with the language arguments is what makes the app render EN or RO.
   xcrun simctl terminate "$device" "$BUNDLE_ID" >/dev/null 2>&1 || true
-  xcrun simctl launch "$device" "$BUNDLE_ID" -AppleLanguages "($lang)" -AppleLocale "${lang}_${lang^^}" >/dev/null
+  # The region half of the locale must be upper case, and macOS ships bash 3.2, where ${lang^^} is a
+  # parse error ("bad substitution", line 177 of the first run that got this far): use tr.
+  local region
+  region="$(printf '%s' "$lang" | tr '[:lower:]' '[:upper:]')"
+  xcrun simctl launch "$device" "$BUNDLE_ID" -AppleLanguages "($lang)" -AppleLocale "${lang}_${region}" >/dev/null
   sleep "$wait_s"
 
   local shot="$OUT/${tag}-${lang}.png"
