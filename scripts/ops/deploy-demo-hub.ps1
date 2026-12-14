@@ -28,9 +28,11 @@ $image = "$Region-docker.pkg.dev/$Project/$Repo/$ImageName"
 
 # Named Invoke-Gcloud on purpose: a function called `Gcloud` SHADOWS the gcloud.cmd on PATH
 # (PowerShell is case-insensitive), so `& gcloud` inside it recursed until "call depth overflow".
-function Invoke-Gcloud { param([string[]]$Args)
-  $out = & gcloud @Args 2>&1
-  if ($LASTEXITCODE -ne 0) { throw "gcloud $($Args -join ' ') failed:`n$($out -join "`n")" }
+# The parameter is NOT `$Args`: that is PowerShell's automatic argument array, and a function that
+# declares it splats the WRONG (empty) array, which is how `gcloud` printed its top-level usage.
+function Invoke-Gcloud { param([string[]]$CmdArgs)
+  $out = & gcloud @CmdArgs 2>&1
+  if ($LASTEXITCODE -ne 0) { throw "gcloud $($CmdArgs -join ' ') failed:`n$($out -join "`n")" }
   return $out
 }
 
