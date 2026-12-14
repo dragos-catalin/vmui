@@ -272,13 +272,10 @@ PY
 # simulator has no app until that bundle is installed on it — which is why this cannot reuse the
 # iPhone capture. The watch talks to a hub through the phone, so on a fresh watch simulator it shows
 # its own "no hub yet" state: that is what a reviewer sees before pairing, and it is honest.
-# A watchOS simulator can sit in "booting" for a very long time on a cold runner, and `simctl
-# bootstatus -b` has no timeout of its own: an unbounded wait parks the job until the 6 h limit.
-# macOS ships no `timeout`, so the bound is a watchdog on the backgrounded bootstatus. A watch that
-# does not come up costs the watch shot, never the whole run.
 # Run a command with a hard bound, reporting 124 when the bound expires (the `timeout` convention).
-# `simctl install|launch|io` wait on a device that can wedge, and each of those would otherwise park
-# the run: a stuck simulator costs the watch shot, never the job.
+# macOS ships no `timeout`, so the bound is a watchdog on the backgrounded child. `simctl
+# install|launch|io` wait on a device that can wedge, and each of those would otherwise park the run
+# until the 6 h limit: a stuck simulator costs the watch shot, never the job.
 run_bounded() {
   local seconds="$1"; shift
   local pid waited=0 rc
@@ -298,6 +295,9 @@ run_bounded() {
   return "$rc"
 }
 
+# `simctl bootstatus -b` has no timeout of its own either, and a cold watchOS simulator can take many
+# minutes to reach "Booted" — an unbounded wait here parks the job the same way. Boots that exceed the
+# bound are reported as a skip, so the run still produces the shots it can.
 boot_bounded() {
   local device="$1" seconds="${2:-300}" waited=0 pid
   xcrun simctl boot "$device" 2>/dev/null || true
