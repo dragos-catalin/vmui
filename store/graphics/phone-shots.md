@@ -4,13 +4,13 @@ Five 1440x3120 PNGs captured from the **Vatra Android app on a real phone**, for
 phone-screenshot slot. Three re-shoot the images the listing already has (same names), two are new —
 the listing needs ≥4, so these take it to five.
 
-| File                       | Screen                                                             | Bytes   |
-| -------------------------- | ------------------------------------------------------------------ | ------- |
-| `phone-home.png`           | Home: hub header "localhost" / "Signed in as App Review", water card, Ambilight + PC buttons, all four rooms with their devices | 198,080 |
-| `phone-alerts.png`         | Alerts: the three demo cards (water, front door locked, welcome)   | 130,268 |
-| `phone-settings.png`       | Settings: the paired home, push method, presence, NFC, language, account, version | 214,834 |
-| `phone-rooms.png`          | Home scrolled to the last room (Hallway: front door lock, hallway light, intercom) | 169,160 |
-| `phone-light-control.png`  | Home with lights **on**: brightness sliders under the living-room lights | 196,816 |
+| File                      | Screen                                                                                                                          | Bytes   |
+| ------------------------- | ------------------------------------------------------------------------------------------------------------------------------- | ------- |
+| `phone-home.png`          | Home: hub header "localhost" / "Signed in as App Review", water card, Ambilight + PC buttons, all four rooms with their devices | 198,080 |
+| `phone-alerts.png`        | Alerts: the three demo cards (water, front door locked, welcome)                                                                | 130,268 |
+| `phone-settings.png`      | Settings: the paired home, push method, presence, NFC, language, account, version                                               | 214,834 |
+| `phone-rooms.png`         | Home scrolled to the last room (Hallway: front door lock, hallway light, intercom)                                              | 169,160 |
+| `phone-light-control.png` | Home with lights **on**: brightness sliders under the living-room lights                                                        | 196,816 |
 
 All five are portrait 1440x3120 (the device's physical resolution, uncropped), RGBA, unique images,
 with a valid IHDR and IEND. Play's promotion threshold (≥4 screenshots, ≥1080 px per side) is met
