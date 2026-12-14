@@ -482,7 +482,7 @@ paired for its own capture, §4.1), so they show the app **in use** (Guideline 2
 | iPad 13″                | 2048 × 2732 · **2064 × 2752**                                       | `store/graphics/appstore/ipad-13-{en,ro}.png`                              | **present** |
 | Apple Watch             | 422 × 514 · 416 × 496 · 396 × 484 (the runtime picks the case size) | `store/graphics/appstore/watch-{en,ro}.png` (416 × 496, 23 380 / 20 206 B) | **present** |
 | iPhone (Dynamic Island) | 1398 × 2034 · 2007 × 2853                                           | — (the 6.9″ set is the one submitted)                                      | not needed  |
-| Mac                     | 1280 × 800 · 1440 × 900 · 2560 × 1600 · 2880 × 1800                 | `scripts/store-shots/mac-capture.sh` (added 2026-12-14, never run)         | **host missing** |
+| Mac                     | 1280 × 800 · 1440 × 900 · 2560 × 1600 · 2880 × 1800                 | `.github/workflows/mac-screenshots.yml` runs `scripts/store-shots/mac-capture.sh` on a hosted macOS runner | **dispatch, then upload** |
 
 `node scripts/store-shots/check-committed.mjs` fails in CI if any committed App Store PNG leaves the
 sizes above (Apple accepts more than one size per slot; the catalogue in `scripts/store-shots/stores.mjs`
@@ -523,10 +523,13 @@ record is `ro.vatra.desktop` and that bundle is the **Tauri desktop app** (`apps
 `platform: iOS` and `platform: watchOS` only. An earlier revision of this runbook called the missing iOS
 `platform: macOS` target a blocker — that was WRONG and would have produced a second Mac app nobody asked
 for; the Tauri window is the thing to photograph (same shape as `apple-cloud-build.md` §4 and the
-`vitals` `macos-screenshots.yml`). **What unblocks it:** (1) an Apple-silicon host to RUN it on (a GitHub
-`macos-26` runner or a Scaleway Mac mini — this host is Windows and the one available mac, `vmui-mac`,
-has **no Metal**, §7) and (2) a capture script for the Tauri window. Until a host exists there is nothing
-to capture, so no Mac job is wired up — a job that can never run would only look like coverage.
+`vitals` `macos-screenshots.yml`). **What unblocks it:** (1) the **Mac App Store record** (owner, console-only — §9.0) and (2) a capture
+script for the Tauri window — **done** (`scripts/store-shots/mac-capture.sh`). The host is a **GitHub-hosted
+macOS runner** (the only Apple-silicon host this repo can reach — this host is Windows and `vmui-mac` has
+**no Metal**, §7): `.github/workflows/mac-screenshots.yml` runs the script there, uploads the PNGs as the
+`vatra-macos-screenshots` artefact and shares the `macos-runner` concurrency group with the iOS workflow,
+so the two serialise instead of one being cancelled in the queue. The script sets the runner's display to
+2560×1600 before building, because a window larger than the display is captured clipped.
 
 ---
 
