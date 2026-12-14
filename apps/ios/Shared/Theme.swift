@@ -77,9 +77,14 @@ struct VatraMarkView: View {
     let g = VatraMarks.optical(for: Double(size))
     Canvas { ctx, sz in
       let b = g.bbox
-      let w = b[1] - b[0], h = b[3] - b[2]
+      // The geometry comes from VatraCore as Double, the canvas gives CGFloat. Mixing them is fine
+      // for + and * (Swift converts), but `/` has no single winner and the iOS build failed with
+      // "ambiguous use of operator '/'" until these became CGFloat explicitly.
+      let w = CGFloat(b[1] - b[0]), h = CGFloat(b[3] - b[2])
       let k = min(sz.width / w, sz.height / h)
-      ctx.translateBy(x: -b[0] * k + (sz.width - w * k) / 2, y: -b[2] * k + (sz.height - h * k) / 2)
+      ctx.translateBy(
+        x: -CGFloat(b[0]) * k + (sz.width - w * k) / 2,
+        y: -CGFloat(b[2]) * k + (sz.height - h * k) / 2)
       ctx.scaleBy(x: k, y: k)
       let stroke = StrokeStyle(lineWidth: g.stroke, lineCap: .round, lineJoin: .round)
       ctx.stroke(Path(svg: g.roof), with: .color(line), style: stroke)

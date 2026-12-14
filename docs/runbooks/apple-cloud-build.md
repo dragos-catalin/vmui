@@ -300,9 +300,45 @@ Accepted pixel sizes (Apple, verified 2026-12-13 in `docs/runbooks/appstore-conn
 
 **Missing artefacts today (VERIFIED):**
 
-- **No** `apps/ios/scripts/screenshots.sh` and **no** screenshots workflow exist in `vmui`. The `vitals`
-  pair (`apps/ios/scripts/build.sh screenshots` + `.github/workflows/ios-screenshots.yml`) is the
-  template.
+- **DONE 2026-12-14:** `apps/ios/scripts/screenshots.sh` (`list|capture|verify`) and
+  `.github/workflows/apple-screenshots.yml` now exist, modelled on the `vitals` pair
+  (`apps/ios/scripts/build.sh screenshots` + `.github/workflows/ios-screenshots.yml`). The workflow is
+  dispatched by hand (`gh workflow run apple-screenshots.yml --repo dragos-catalin/vmui --ref main`);
+  the repository is public, so the macOS runner minutes are free.
+
+### What the first runs on a real runner found (VERIFIED 2026-12-14)
+
+The value of running this on macOS is that three defects showed up that no static check had caught:
+
+1. **The watch targets were compiling against the iOS SDK.** Both watchOS targets (`VatraWatch`,
+   `VatraWatchWidgets`) declared no `TARGETED_DEVICE_FAMILY`, so they inherited the project's iOS
+   families and Xcode built `VatraWatchWidgets` into `…/Debug-iphonesimulator/…/arm64-apple-ios-simulator`.
+   Watch-only API then does not exist, the Swift compile fails, and `SwiftMergeGeneratedHeaders` cascades
+   with it — four errors with the real cause three layers down. Fix: `TARGETED_DEVICE_FAMILY: "4"` on both
+   watch targets. `vitals/apps/ios/project.yml` sets it on **every** target (`'1'` iOS, `'4'` watch) — that
+   is what the working repo does differently.
+2. **A pipeline must not eat its own diagnostics.** The first version of the capture step ended in
+   `xcodebuild … | tail -5`, so the runner log carried five lines of a build that failed in four places and
+   nothing else. The second version used `tee "$DERIVED/build.log"` — but `tee` opens its file _before_
+   reading stdin, and `$DERIVED` does not exist until Xcode makes it, so `tee` died instantly and took the
+   whole build output with it (`pipefail` then failed the step). Fix: `mkdir -p "$DERIVED"` first, then
+   `tee` with no `tail`. **Rule: a step that can fail on another OS must print the failure in full.**
+3. **The runner picks the first matching simulator, not the one the store wants.** The first run chose
+   "iPhone 16" (6.1″) and "iPad Pro 11-inch (M4)" — a valid App Store set, but the wrong _slots_: Apple
+   wants the **6.9″** and **13″** sizes. The script now asks for the largest device of each family first
+   (`DEVICE_PREFS_IPHONE` / `DEVICE_PREFS_IPAD`) and its `verify` mode prints the real pixel size of every
+   capture, so a wrong-size set is visible instead of silent.
+4. **`Shared/Theme.swift` did not compile, and nothing but a Mac could say so:**
+  `Theme.swift:82:57: error: ambiguous use of operator '/'`. The mark geometry arrives from `VatraCore`
+  as `Double` (`bbox: [Double]`, `stroke: Double`) while the canvas passes `CGFloat`; mixing the two is
+  fine for `+` and `*`, but the literal `/ 2` has no single winning overload. Fixed by converting the
+  geometry to `CGFloat` once (`let w = CGFloat(b[1] - b[0])`) instead of sprinkling conversions.
+  `swift test` in `VatraCore` never saw it — this file lives in `Shared/` and is only compiled by the
+  Xcode targets.
+
+`macos-15` currently resolves to **Xcode 16.4 / iOS 18.5 SDK**, and a watch target built for the iOS
+simulator is the tell to look for (`arm64-apple-ios-simulator` in the path of a `*WatchWidgets` build).
+
 - The **Mac** screenshots belong to the _macOS Tauri_ record, which is not built here at all (the macOS
   product is still `MISSING` per the publish-readiness audit) — a separate, larger gap than iOS.
 - `store/graphics/apple-icon-1024.png` (1024×1024) already exists (**VERIFIED**, `docs/store-artefacts.md` §3).
