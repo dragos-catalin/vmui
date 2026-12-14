@@ -303,14 +303,24 @@ PY
 # macOS ships no `timeout`, so the bound is a watchdog on the backgrounded child. `simctl
 # install|launch|io` wait on a device that can wedge, and each of those would otherwise park the run
 # until the 6 h limit: a stuck simulator costs the watch shot, never the job.
+#
+# The kill must be UNCONDITIONAL: a wedged `simctl` can ignore SIGTERM, and a loop that only sends TERM
+# then keeps polling `kill -0` never ends — which is exactly how a capture step ran past every bound
+# without producing an artifact. So: TERM, a short grace window, KILL, and return either way.
 run_bounded() {
   local seconds="$1"; shift
-  local pid waited=0 rc
+  local pid waited=0 grace rc
   "$@" &
   pid=$!
   while kill -0 "$pid" 2>/dev/null; do
     if [ "$waited" -ge "$seconds" ]; then
       kill "$pid" 2>/dev/null || true
+      grace=0
+      while kill -0 "$pid" 2>/dev/null && [ "$grace" -lt 10 ]; do
+        sleep 1
+        grace=$((grace + 1))
+      done
+      kill -9 "$pid" 2>/dev/null || true
       wait "$pid" 2>/dev/null || true
       return 124
     fi
@@ -326,13 +336,19 @@ run_bounded() {
 # minutes to reach "Booted" — an unbounded wait here parks the job the same way. Boots that exceed the
 # bound are reported as a skip, so the run still produces the shots it can.
 boot_bounded() {
-  local device="$1" seconds="${2:-300}" waited=0 pid
+  local device="$1" seconds="${2:-300}" waited=0 pid grace
   xcrun simctl boot "$device" 2>/dev/null || true
   xcrun simctl bootstatus "$device" -b >/dev/null 2>&1 &
   pid=$!
   while kill -0 "$pid" 2>/dev/null; do
     if [ "$waited" -ge "$seconds" ]; then
       kill "$pid" 2>/dev/null || true
+      grace=0
+      while kill -0 "$pid" 2>/dev/null && [ "$grace" -lt 10 ]; do
+        sleep 1
+        grace=$((grace + 1))
+      done
+      kill -9 "$pid" 2>/dev/null || true
       return 1
     fi
     sleep 3
