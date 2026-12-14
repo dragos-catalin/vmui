@@ -47,10 +47,11 @@ DEMO_PASSWORD="${VATRA_DEMO_PASSWORD:-}"
 # that nothing headless can tap, so that capture showed the pairing screen WITH a modal over it.
 # Typing the code into the app's sign-in form needs no confirmation at all.
 TRY_PAIRING="${VATRA_TRY_PAIRING:-0}"
-# The watch's own `vmd_` token, minted by pair_watch below; empty when pairing is off.
-WATCH_TOKEN=""
-
 log() { printf '== %s\n' "$*"; }
+# For the one function that also prints a value: `$(pair_device …)` captures stdout, so its progress goes
+# to stderr. Without this the token would be every log line plus the token, and the app would store a
+# nonsense credential (a silent failure that looks exactly like a pairing problem).
+logerr() { printf '== %s\n' "$*" >&2; }
 die() { printf '!! %s\n' "$*" >&2; exit 1; }
 
 [ "$(uname -s)" = "Darwin" ] || die "this script needs macOS (xcrun simctl); see docs/runbooks/apple-cloud-build.md"
@@ -231,81 +232,51 @@ fi
 APP="$(find "$DERIVED/Build/Products" -maxdepth 2 -name 'Vatra.app' -type d | head -1)"
 [ -n "$APP" ] || die "Vatra.app not found under $DERIVED/Build/Products"
 
-# Pairs ONE simulator with the demo home, through the app's own sign-in form, so every shot of that
-# device shows a real home. Called once per device before its captures: the pairing lives in that
-# simulator's app container, not in this shell.
+# Pairs ONE device with the demo home and prints its `vmd_` token, so every shot of that device shows a
+# real home. Called once per device before its captures: the token is that device's own credential and it
+# is handed to the app as a launch argument at capture time.
 #
-# The credentials go in the ENVIRONMENT of xcodebuild (Apple's TEST_RUNNER_ prefix). They were
-# silently dropped when passed as trailing build settings: run 49222088130 reported "1 test skipped"
-# and the capture came out as the pairing screen, which is worse than having no shot at all because
-# it looks like a success. VATRA_REQUIRE_PAIRING turns "no credentials reached the runner" from a
-# skip into a failure, so that can never happen quietly again.
+# WHY NOT the sign-in form any more (MEASURED 2026-12-14, run 49296006449): `PairWithDemo` drives the
+# real form through a UI test, so it costs a whole `xcodebuild test` — a SECOND build of the UI-test
+# target plus a run — per simulator. That run spent 20 min building and then ~15 min per device in the
+# test, and before it a 45-minute step bound killed an unbounded copy of the same test and the job
+# produced no artifact at all. POST /api/devices/pair is the same request the form makes
+# (`src/app/api/devices/pair/route.ts`, unauthenticated by design, rate-limited per IP); using it takes
+# seconds and removes the long pole entirely. The app reads it in SIMULATOR builds only, so a device
+# build has no such path (see `seedCaptureHub` in Vatra/AppModel.swift and VatraWatch/VatraWatchApp.swift).
+#
+# Pairing stays REQUIRED when it is on: a run that cannot mint a token fails instead of quietly shipping
+# a screenshot of the "Join a home" screen, which looks like a success and is not.
 pair_device() {
-  local device="$1" pair_log
+  local device="$1" platform="$2" label="$3" out body token
+  [ -n "$device" ] || return 0
   if [ "$TRY_PAIRING" != "1" ]; then
-    log "NOTE: pairing is off (VATRA_TRY_PAIRING is not 1); the shots show the pairing screen."
+    logerr "NOTE: pairing is off (VATRA_TRY_PAIRING is not 1); the shots show the pairing screen."
     return 0
   fi
   if [ -z "$DEMO_HUB" ] || [ -z "$DEMO_EMAIL" ] || [ -z "$DEMO_PASSWORD" ]; then
     die "VATRA_TRY_PAIRING=1 but the demo credentials are incomplete (hub / email / password), so no shot can show a home"
   fi
-  pair_log="$DERIVED/pair-$(printf '%s' "$device" | tr ' ' '-').log"
-  log "pairing $device with $DEMO_HUB through the app's sign-in form (VatraUITests)"
-  # BOUNDED, and the bound is not cosmetic: measured 2026-12-14 (run 49284806070) this test hung for
-  # 24 minutes with no output, `xcodebuild` was still running when the 45-minute step bound killed it,
-  # and the job produced NO artifact at all — the failure named the step, not the cause. A hung UI test
-  # must cost one bounded wait and then say so. (macOS ships no `timeout`; run_bounded is the watchdog.)
-  if ! run_bounded 900 env TEST_RUNNER_VATRA_DEMO_HUB="$DEMO_HUB" \
-      TEST_RUNNER_VATRA_DEMO_EMAIL="$DEMO_EMAIL" \
-      TEST_RUNNER_VATRA_DEMO_PASSWORD="$DEMO_PASSWORD" \
-      TEST_RUNNER_VATRA_REQUIRE_PAIRING=1 \
-      xcodebuild -project "$HERE/Vatra.xcodeproj" -scheme "$SCHEME" -configuration Debug \
-        -destination "platform=iOS Simulator,name=${device}" -derivedDataPath "$DERIVED" \
-        -only-testing:VatraUITests/PairWithDemo/testPairWithDemoHub test >"$pair_log" 2>&1; then
-    tail -40 "$pair_log" >&2
-    die "the pairing test on $device failed or did not finish within 900 s (full log: $pair_log)"
-  fi
-  if grep -q "testPairWithDemoHub]' skipped" "$pair_log"; then
-    tail -40 "$pair_log" >&2
-    die "the pairing test SKIPPED on $device, so the credentials never reached the runner (full log: $pair_log)"
-  fi
-  grep -q "Test Suite 'PairWithDemo' passed" "$pair_log" \
-    || { tail -40 "$pair_log" >&2; die "the pairing test did not pass on $device (full log: $pair_log)"; }
-  # Proof that the app really got the values, without ever printing them.
-  grep -o 'pairing: hub [0-9]* chars, email [0-9]* chars, password [0-9]* chars' "$pair_log" | tail -1 || true
-  log "paired: $device shows the demo home from here on"
-}
-
-# The watch cannot be tapped from a headless runner, so it is paired the way the phone's sign-in form
-# pairs — POST /api/devices/pair with the demo account — and the resulting token is handed to the app as
-# a launch argument, which it reads in Simulator builds only (VatraWatchApp.swift: seedCaptureHub). Without
-# this the shot is the "Join a home" screen: it is honest, but it shows no app in use, which is not what
-# a store screenshot is for. A run that cannot mint the token fails, for the same reason pairing does.
-pair_watch() {
-  local out body
-  [ -n "$WATCH" ] || return 0
-  if [ "$TRY_PAIRING" != "1" ]; then
-    log "NOTE: pairing is off (VATRA_TRY_PAIRING is not 1); the watch shot shows its join-a-home screen."
-    return 0
-  fi
-  body="$(python3 - "$DEMO_EMAIL" "$DEMO_PASSWORD" <<'PY'
+  # The password may contain quotes, so the body is built by python rather than by hand.
+  body="$(python3 - "$DEMO_EMAIL" "$DEMO_PASSWORD" "$label" "$platform" <<'PY'
 import json,sys
-print(json.dumps({"email": sys.argv[1], "password": sys.argv[2], "name": "Vatra Watch", "platform": "vatra-watchos"}))
+print(json.dumps({"email": sys.argv[1], "password": sys.argv[2], "name": sys.argv[3], "platform": sys.argv[4]}))
 PY
 )"
-  log "pairing the watch with $DEMO_HUB (POST /api/devices/pair as vatra-watchos)"
+  logerr "pairing $label ($platform) with $DEMO_HUB (POST /api/devices/pair)"
   out="$(curl -sS --max-time 60 -X POST "$DEMO_HUB/api/devices/pair" \
     -H 'content-type: application/json' -H 'accept: application/json' -d "$body" 2>/dev/null || true)"
-  WATCH_TOKEN="$(printf '%s' "$out" | python3 -c 'import json,sys
+  token="$(printf '%s' "$out" | python3 -c 'import json,sys
 try: print((json.load(sys.stdin) or {}).get("token") or "")
 except Exception: print("")')"
-  [ -n "$WATCH_TOKEN" ] \
-    || die "could not mint a watch token from $DEMO_HUB (the API said: $(printf '%s' "$out" | head -c 300))"
-  log "watch paired: a $(printf '%s' "$WATCH_TOKEN" | wc -c | tr -d ' ')-char token, so the shot shows the demo home"
+  [ -n "$token" ] \
+    || die "could not mint a $platform token from $DEMO_HUB (the API said: $(printf '%s' "$out" | head -c 300))"
+  logerr "$label paired: a $(printf '%s' "$token" | wc -c | tr -d ' ')-char token, so its shots show the demo home"
+  printf '%s' "$token"
 }
 
 shoot() {
-  local device="$1" lang="$2" tag="$3" wait_s="${4:-12}"
+  local device="$1" lang="$2" tag="$3" wait_s="${4:-12}" token="${5:-}"
   log "booting $device (bounded to 240 s)"
   # Bounded for the same reason as the watch: `bootstatus -b` waits forever, and a device that never
   # comes up must cost its own shot, not the run. It is pre-booted in the background, so this normally
@@ -323,8 +294,10 @@ shoot() {
   # parse error ("bad substitution", line 177 of the first run that got this far): use tr.
   local region
   region="$(printf '%s' "$lang" | tr '[:lower:]' '[:upper:]')"
-  xcrun simctl launch "$device" "$BUNDLE_ID" -AppleLanguages "($lang)" -AppleLocale "${lang}_${region}" >/dev/null
-  sleep "$wait_s"
+  xcrun simctl launch "$device" "$BUNDLE_ID" $(if [ -n "$token" ]; then printf '%s' "-vatra-demo-hub $DEMO_HUB -vatra-demo-token $token"; fi) \
+    -AppleLanguages "($lang)" -AppleLocale "${lang}_${region}" >/dev/null
+  # A seeded hub fetches the state over the network, so it needs longer than a local screen to render.
+  sleep "$([ -n "$token" ] && echo 20 || echo "$wait_s")"
 
   local shot="$OUT/${tag}-${lang}.png"
   xcrun simctl io "$device" screenshot "$shot"
@@ -409,7 +382,7 @@ boot_bounded() {
 }
 
 shoot_watch() {
-  local device="$1" lang="$2" wait_s="${3:-12}" region watch_app size shot
+  local device="$1" lang="$2" wait_s="${3:-12}" token="${4:-$WATCH_TOKEN}" region watch_app size shot
   local demo_args=""
   [ -n "$device" ] || { log "NOTE: no watchOS simulator on this runtime — skipping the watch shot"; return 0; }
   watch_app="$(find "$APP/Watch" -maxdepth 1 -name 'VatraWatch.app' -type d 2>/dev/null | head -1)"
@@ -429,21 +402,21 @@ shoot_watch() {
     || { log "NOTE: installing the watch app on $device failed or timed out — skipping the watch shot"; return 0; }
 
   region="$(printf '%s' "$lang" | tr '[:lower:]' '[:upper:]')"
-  if [ -n "$WATCH_TOKEN" ]; then
-    demo_args="-vatra-demo-hub $DEMO_HUB -vatra-demo-token $WATCH_TOKEN"
+  if [ -n "$token" ]; then
+    demo_args="-vatra-demo-hub $DEMO_HUB -vatra-demo-token $token"
   fi
   xcrun simctl terminate "$device" "$BUNDLE_ID_WATCH" >/dev/null 2>&1 || true
   run_bounded 120 xcrun simctl launch "$device" "$BUNDLE_ID_WATCH" $demo_args -AppleLanguages "($lang)" -AppleLocale "${lang}_${region}" >/dev/null \
     || { log "NOTE: the watch app did not launch on $device within 120 s — skipping the watch shot"; return 0; }
   # A seeded hub fetches /api/v1/app/state over the network, so give it longer than a local screen.
-  sleep "$([ -n "$WATCH_TOKEN" ] && echo 20 || echo "$wait_s")"
+  sleep "$([ -n "$token" ] && echo 20 || echo "$wait_s")"
 
   # The screenshot cannot say whether the hub was seeded or the app fell back to "Join a home"; the app's
   # own log can, and a reader of the run should not have to open the PNG to find out. Advisory only: the
   # `log` command itself is moody on a fresh simulator, so a failure to read it is not a failed capture.
   # Once, on the first capture: the answer is the same for both, and `log show` is not cheap on a
   # watch simulator.
-  if [ -n "$WATCH_TOKEN" ] && [ "$lang" = "en" ]; then
+  if [ -n "$token" ] && [ "$lang" = "en" ]; then
     if run_bounded 30 xcrun simctl spawn "$device" log show --last 3m --style compact \
       --predicate 'eventMessage CONTAINS "vatra capture"' > "$DERIVED/watch-log.txt" 2>&1; then
       if grep -q 'vatra capture: seeded hub' "$DERIVED/watch-log.txt"; then
@@ -473,16 +446,17 @@ PY
   esac
 }
 
-# Pair each device that gets captured, before the loop, so every shot of it shows a home. Doing it
-# per device (not once) matters: the pairing lives on that simulator, and the iPad is a second one.
-pair_device "$IPHONE"
-if [ -n "$IPAD" ]; then pair_device "$IPAD"; fi
-pair_watch
+# Pair each device that gets captured, before the loop, so every shot of it shows a home. One token per
+# device (not one for all): the hub records them as separate devices, which is what a reviewer expects.
+PHONE_TOKEN="$(pair_device "$IPHONE" vatra-ios 'Vatra iPhone')"
+IPAD_TOKEN=""
+[ -n "$IPAD" ] && IPAD_TOKEN="$(pair_device "$IPAD" vatra-ios 'Vatra iPad')"
+WATCH_TOKEN="$(pair_device "$WATCH" vatra-watchos 'Vatra Watch')"
 
 for lang in en ro; do
-  shoot "$IPHONE" "$lang" iphone
-  [ -n "$IPAD" ] && shoot "$IPAD" "$lang" ipad
-  shoot_watch "$WATCH" "$lang"
+  shoot "$IPHONE" "$lang" iphone 12 "$PHONE_TOKEN"
+  [ -n "$IPAD" ] && shoot "$IPAD" "$lang" ipad 12 "$IPAD_TOKEN"
+  shoot_watch "$WATCH" "$lang" 12 "$WATCH_TOKEN"
 done
 
 log "done: $(ls -1 "$OUT" | tr '\n' ' ')"

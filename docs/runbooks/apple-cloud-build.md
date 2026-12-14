@@ -479,5 +479,30 @@ secrets versions access` into `gh secret set` through stdin. X3 closed.
   and the script now asserts the produced PNG rather than the device name: `iPhone 17 Pro Max` →
   1320×2868, `iPad Pro 13-inch (M4)` → 2064×2752 (both committed and re-checked in CI by
   `scripts/store-shots/check-committed.mjs`).
+- **What the capture actually costs, and what made a run produce nothing.** **MEASURED 2026-12-14**
+  (run `49284806070`, `macos-15`): the job went `queued` 12:20 → `in_progress` 12:31 (~11 min of macOS
+  queue) and the **build alone took 20 min** (12:31 → 12:51, `== watch app embedded` is the first line
+  after it). Then the phone **pairing UI test never finished**: at 13:15:45 the 45-minute step bound
+  killed the step, the log's cleanup names the survivors (`Terminate orphan process: pid … (xcodebuild)`
+  and `(SWBBuildService)`), the upload then found **no PNG at all** (`No files were found with the
+provided path`) and the job ended `failure` — with the error naming the STEP, not the cause. The cause
+  was that `pair_device` was the one `xcodebuild` call in `screenshots.sh` **without a bound**, and
+  `macOS` ships no `timeout`. It is now `run_bounded 900`, and a bound that trips says so
+  (`the pairing test … did not finish within 900 s`). The ceilings moved with the measurement: job
+  60 → **90** min, capture step 45 → **75** min, and the watch log check runs once at 30 s instead of
+  twice at 60 s.
+- **A failed capture step can leave NOTHING to upload.** The upload step runs `if: always()` with
+  `if-no-files-found: error` — correct (a silent empty artifact would be worse), but it means the only
+  evidence of where a capture stopped is the **run log**, so read the `== ` lines with their timestamps
+  before blaming the script.
+- **Pairing through the app's sign-in form was the real cost, and it is gone.** **MEASURED 2026-12-14**:
+  `PairWithDemo` drives the real form through a UI test, so it costs a whole `xcodebuild test` (a second
+  build of the test target plus a run) **per simulator** — run `49296006449` was still inside the capture
+  step at 47 minutes with only the build (20 min) and the phone pairing behind it. The capture script no
+  longer runs a UI test: `pair_device` mints each device's own `vmd_` token with one POST to
+  `/api/devices/pair` (the same request the form makes) and passes it as a launch argument, which the app
+  reads in Simulator builds only (`seedCaptureHub` in `Vatra/AppModel.swift` and
+  `VatraWatch/VatraWatchApp.swift`, both gated on `targetEnvironment(simulator)`). The UI test stays in
+  the repo as a manual test; the capture path does not depend on it.
 - The `apple-asc.mjs help` verb errored (`Cannot read properties of undefined (reading 'startsWith')`);
   usage was read from the file header instead. Non-blocking.

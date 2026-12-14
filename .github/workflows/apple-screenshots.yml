@@ -51,12 +51,12 @@ jobs:
   screenshots:
     name: Screenshots
     runs-on: macos-15
-    # Budget, MEASURED. Run 49284806070 (2026-12-14) spent 20 min building (12:31 -> 12:51) and then a
-    # single pairing UI test was still running 24 min later when the 45-minute step bound killed it, so
-    # the job produced NO artifact and the error named the step, not the cause. That test is now bounded
-    # in `screenshots.sh` (900 s, and the failure says "pairing test … did not finish within 900 s"), so
-    # this ceiling is a ceiling again: a hung test costs 15 min and the reason is in the log.
-    timeout-minutes: 90
+    # Budget, MEASURED. Two runs on 2026-12-14 priced the old route: a 20-minute build (49284806070,
+    # 12:31 -> 12:51) and then a pairing UI test per device that took 15+ minutes each (49296006449 was
+    # still in the step at 47 minutes). That route is gone — pairing is now one POST per device and a
+    # launch argument (`screenshots.sh` pair_device) — so the step is build + four bounded captures + the
+    # watch. These ceilings keep a wedge from running to the job limit.
+    timeout-minutes: 70
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -70,12 +70,11 @@ jobs:
       # step fails, so a partial capture still reaches the artefact and the log says where it stopped.
       #
       # The bound is MEASURED, not guessed: run 49238860415 (build ~9 min, pairing ~4 min calm / ~10 min
-      # loaded, four captures ~10 min, watch ~2 min warm) succeeded in 31 min of job, while run 49284806070
-      # measured a 20-minute build on a cold runner plus an unbounded pairing test. With the pairing test
-      # now bounded at 900 s the slow end of the range is ~20 + 10 + 10 + 12 = ~52 min, so 75 min leaves
-      # room without letting a wedge run to the job ceiling.
+      # loaded, four captures ~10 min, watch ~2 min warm) succeeded in 31 min of job; run 49284806070
+      # measured a 20-minute build on a cold runner. Pairing no longer runs a UI test at all, so the slow
+      # end is ~20 + 10 + 12 = ~42 min: 55 min covers it and still bounds a wedge.
       - name: Capture screenshots
-        timeout-minutes: 75
+        timeout-minutes: 55
         env:
           # Pair the simulator with the demo home first, so the shots show a home and not the pairing
           # screen (Apple 2.3.3). It goes through the app's OWN sign-in form (VatraUITests), not the

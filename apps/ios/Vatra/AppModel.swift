@@ -31,7 +31,32 @@ final class AppModel {
 
   private var poll: Task<Void, Never>?
 
-  init() { hubs = VatraEnv.store.current() }
+  init() {
+    Self.seedCaptureHub()
+    hubs = VatraEnv.store.current()
+  }
+
+  /// CI capture hook, Simulator builds only — the same one the watch app carries
+  /// (`VatraWatch/VatraWatchApp.swift`), and for the same reason: the App Store shots must show the demo
+  /// home, and driving the app's sign-in form costs a whole `xcodebuild test` per device (measured
+  /// 2026-12-14: a 20-minute build then 15+ minutes of UI test per device, run 49296006449).
+  /// `screenshots.sh` mints a device token through POST /api/devices/pair and passes it here, so the app
+  /// starts already paired. Gated on the SIMULATOR, not on DEBUG: a build on a real phone cannot reach
+  /// this code, so no pairing shortcut can ship.
+  private static func seedCaptureHub() {
+    #if targetEnvironment(simulator)
+    let args = ProcessInfo.processInfo.arguments
+    func value(_ flag: String) -> String? {
+      guard let i = args.firstIndex(of: flag), i + 1 < args.count, !args[i + 1].isEmpty else { return nil }
+      return args[i + 1]
+    }
+    guard let url = value("-vatra-demo-hub"), let token = value("-vatra-demo-token") else { return }
+    let hub = PairedHub(id: "capture", name: value("-vatra-demo-name") ?? "Vatra Home",
+                        baseUrl: url, token: token, deviceId: "capture")
+    _ = VatraEnv.store.update { $0.add(hub) }
+    NSLog("vatra capture: seeded hub %@", url)
+    #endif
+  }
 
   var hub: PairedHub? { hubs.active }
   var unread: Int { cards?.cards.filter(\.unread).count ?? 0 }
