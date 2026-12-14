@@ -13,11 +13,19 @@
 # runner's display shows whole (measured: the sibling `vitals` Mac capture on the same kind of runner
 # produces exactly 1440x900).
 #
-# ================================  NEVER RUN YET  ================================
-# There is no Apple-silicon host with a display macOS will actually share behind this repo, so this
-# script is UNVERIFIED: it has been syntax-checked (`bash -n`) and reviewed, not executed. The one Mac
-# here (`vmui-mac`, a GCE guest) cannot capture, MEASURED by the sibling `vitals` repo on the same
-# guest, whose `scripts/macos/appstore-screenshots.sh` carries the evidence:
+# ==============================  RUN AND VERIFIED  ==============================
+# `.github/workflows/mac-screenshots.yml` runs this on a hosted macOS runner and uploads the PNGs as the
+# `vatra-macos-screenshots` artefact. MEASURED 2026-12-15 (run 49411260896): two DISTINCT files,
+# mac-en.png (English) and mac-ro.png (Romanian), each 1440x900.
+#
+# A dispatch on `macos-15` was never acquired by a runner and was cancelled by GitHub after 15 min
+# ("capacity constraints, jobs targeting macOS arm64 runners"); `macos-latest` got one at once. The Rust
+# build is warning-clean under the runner's default `RUSTFLAGS=-D warnings`.
+# The app opens on its DEFAULT page (Ambilight) and, without a paired hub, shows connection errors — a
+# real screen, but not a marketing one; seeding a paired hub is a separate improvement.
+#
+# The one Mac behind this repo (`vmui-mac`, a GCE guest) cannot capture, MEASURED by the sibling
+# `vitals` repo on the same guest, whose `scripts/macos/appstore-screenshots.sh` carries the evidence:
 #   - the guest DOES have a console GUI session (`who` -> `dragos console`), so a missing session is
 #     NOT the reason;
 #   - `screencapture` refuses anyway: "could not create image from display" for the screen and
