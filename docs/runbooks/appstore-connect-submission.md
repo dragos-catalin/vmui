@@ -343,12 +343,15 @@ Do this once per record (iOS and macOS are **two** records — §1). Repeat step
 2. **My Apps → ＋ → New App.**
 3. **Platforms**: tick **iOS** (the iOS record also carries iPadOS + watchOS). For the second record
    tick **macOS**.
-4. **Name**: `Vatra` (≤ 30 chars; if already taken, use `Vatra — Home` and fix the name in step 8).
+4. **Name**: `Vatra Smart Home` (≤ 30 chars). MEASURED 2026-12-15: plain `Vatra` is rejected with
+   "The app name you entered is already being used" — the name must be unique across the whole store, so
+   the committed name in `store/listing/apple-appstore.{en,ro}.json` is the one to use here.
 5. **Primary Language**: `English (U.S.)`.
 6. **Bundle ID**: select `ro.vatra.home` (iOS) / `ro.vatra.desktop` (macOS) from the dropdown — it
    appears only after the bundle id exists in Certificates, Identifiers & Profiles (owner-gated, §7).
 7. **SKU**: `vatra-ios` (iOS) / `vatra-macos` (macOS). Any unique private string works.
-8. **User Access**: leave **Full Access**, then **Create**.
+8. **User Access**: actively choose **Full Access** (the radio starts UNSELECTED — with it unset the
+   **Create** button stays disabled even with every field filled: measured 2026-12-15), then **Create**.
 9. Back in the repo: re-run the dry-run (`§9.1`), confirm it reads clean, then `--apply` per record.
 
 Only after step 8 does the record exist, and the API can then fill the listing copy (§9.2).
@@ -534,7 +537,13 @@ first (best effort, reported), because a window larger than the display is captu
 
 ---
 
-> **Do not run `--apply` today (re-verified 2026-12-14).** No record exists for either bundle id. The
-> only safe invocation now is `node scripts/ops/apple-push-metadata.mjs --dry-run`, which prints the
-> no-record message above and sends nothing. Once the owner creates the record(s) (§9.0), re-run the
-> dry-run — it must read clean — then `--apply` per record (§9.1).
+> **The iOS record EXISTS now (created 2026-12-15).** `ro.vatra.home` is App Store Connect app
+> **6847353934**, whose store name is **Vatra Smart Home** (`Vatra` alone is taken by another developer —
+> App Store Connect rejects it with "The app name you entered is already being used"); SKU `vatra-ios`,
+> platform iOS, primary language en-US. The metadata push ran for real (`apple-push-metadata.mjs
+> --bundle-id ro.vatra.home --apply`) and wrote the name, subtitle, description, keywords,
+> promotionalText, support/privacy URLs and category into both locales (en-US and ro). All six App Store
+> screenshots are uploaded (`appstore-shots.mjs --upload --dir store/graphics/appstore/captioned --apply`
+> — the framed set; `APP_IPHONE_67`, not the deprecated `APP_IPHONE_69`): iPhone 6.9" 1320×2868,
+> iPad 13" 2064×2752 and Apple Watch 416×496, each in en-US and ro. **Still owner-only:** the macOS
+> record `ro.vatra.desktop` does not exist yet, and the "Add for Review" submission.
