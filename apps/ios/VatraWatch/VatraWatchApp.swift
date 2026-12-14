@@ -26,11 +26,35 @@ final class WatchModel: NSObject, WCSessionDelegate {
 
   override init() {
     super.init()
+    // CI capture hook (Simulator builds only). The App Store shots of the watch must show the demo home, and
+    // the watch's own pairing needs a tap on "Use my iPhone" that no headless runner can perform.
+    // `screenshots.sh` mints the watch's device token through POST /api/devices/pair — the same call the
+    // pairing flow makes, with the demo account — and passes it here, so the app starts already paired.
+    // Gated on the SIMULATOR, not on DEBUG: a build that runs on a real watch cannot reach this code, so
+    // no pairing backdoor can ship no matter which configuration is used.
+    #if targetEnvironment(simulator)
+    Self.seedCaptureHub()
+    hubs = VatraEnv.store.current()
+    #endif
     if WCSession.isSupported() {
       WCSession.default.delegate = self
       WCSession.default.activate()
     }
   }
+
+  #if targetEnvironment(simulator)
+  private static func seedCaptureHub() {
+    let args = ProcessInfo.processInfo.arguments
+    func value(_ flag: String) -> String? {
+      guard let i = args.firstIndex(of: flag), i + 1 < args.count, !args[i + 1].isEmpty else { return nil }
+      return args[i + 1]
+    }
+    guard let url = value("-vatra-demo-hub"), let token = value("-vatra-demo-token") else { return }
+    let hub = PairedHub(id: "capture", name: value("-vatra-demo-name") ?? "Vatra Home",
+                        baseUrl: url, token: token, deviceId: "capture")
+    _ = VatraEnv.store.update { $0.add(hub) }
+  }
+  #endif
 
   var client: HubClient? { hubs.active.map(VatraEnv.client) }
 

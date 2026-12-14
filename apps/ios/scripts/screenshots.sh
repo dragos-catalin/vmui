@@ -47,6 +47,8 @@ DEMO_PASSWORD="${VATRA_DEMO_PASSWORD:-}"
 # that nothing headless can tap, so that capture showed the pairing screen WITH a modal over it.
 # Typing the code into the app's sign-in form needs no confirmation at all.
 TRY_PAIRING="${VATRA_TRY_PAIRING:-0}"
+# The watch's own `vmd_` token, minted by pair_watch below; empty when pairing is off.
+WATCH_TOKEN=""
 
 log() { printf '== %s\n' "$*"; }
 die() { printf '!! %s\n' "$*" >&2; exit 1; }
@@ -268,6 +270,34 @@ pair_device() {
   log "paired: $device shows the demo home from here on"
 }
 
+# The watch cannot be tapped from a headless runner, so it is paired the way the phone's sign-in form
+# pairs — POST /api/devices/pair with the demo account — and the resulting token is handed to the app as
+# a launch argument, which it reads in Simulator builds only (VatraWatchApp.swift: seedCaptureHub). Without
+# this the shot is the "Join a home" screen: it is honest, but it shows no app in use, which is not what
+# a store screenshot is for. A run that cannot mint the token fails, for the same reason pairing does.
+pair_watch() {
+  local out body
+  [ -n "$WATCH" ] || return 0
+  if [ "$TRY_PAIRING" != "1" ]; then
+    log "NOTE: pairing is off (VATRA_TRY_PAIRING is not 1); the watch shot shows its join-a-home screen."
+    return 0
+  fi
+  body="$(python3 - "$DEMO_EMAIL" "$DEMO_PASSWORD" <<'PY'
+import json,sys
+print(json.dumps({"email": sys.argv[1], "password": sys.argv[2], "name": "Vatra Watch", "platform": "vatra-watchos"}))
+PY
+)"
+  log "pairing the watch with $DEMO_HUB (POST /api/devices/pair as vatra-watchos)"
+  out="$(curl -sS --max-time 60 -X POST "$DEMO_HUB/api/devices/pair" \
+    -H 'content-type: application/json' -H 'accept: application/json' -d "$body" 2>/dev/null || true)"
+  WATCH_TOKEN="$(printf '%s' "$out" | python3 -c 'import json,sys
+try: print((json.load(sys.stdin) or {}).get("token") or "")
+except Exception: print("")')"
+  [ -n "$WATCH_TOKEN" ] \
+    || die "could not mint a watch token from $DEMO_HUB (the API said: $(printf '%s' "$out" | head -c 300))"
+  log "watch paired: a $(printf '%s' "$WATCH_TOKEN" | wc -c | tr -d ' ')-char token, so the shot shows the demo home"
+}
+
 shoot() {
   local device="$1" lang="$2" tag="$3" wait_s="${4:-12}"
   log "booting $device (bounded to 240 s)"
@@ -374,6 +404,7 @@ boot_bounded() {
 
 shoot_watch() {
   local device="$1" lang="$2" wait_s="${3:-12}" region watch_app size shot
+  local demo_args=""
   [ -n "$device" ] || { log "NOTE: no watchOS simulator on this runtime — skipping the watch shot"; return 0; }
   watch_app="$(find "$APP/Watch" -maxdepth 1 -name 'VatraWatch.app' -type d 2>/dev/null | head -1)"
   [ -n "$watch_app" ] || { log "NOTE: Watch/VatraWatch.app is not in the bundle — skipping the watch shot"; return 0; }
@@ -392,10 +423,14 @@ shoot_watch() {
     || { log "NOTE: installing the watch app on $device failed or timed out — skipping the watch shot"; return 0; }
 
   region="$(printf '%s' "$lang" | tr '[:lower:]' '[:upper:]')"
+  if [ -n "$WATCH_TOKEN" ]; then
+    demo_args="-vatra-demo-hub $DEMO_HUB -vatra-demo-token $WATCH_TOKEN"
+  fi
   xcrun simctl terminate "$device" "$BUNDLE_ID_WATCH" >/dev/null 2>&1 || true
-  run_bounded 120 xcrun simctl launch "$device" "$BUNDLE_ID_WATCH" -AppleLanguages "($lang)" -AppleLocale "${lang}_${region}" >/dev/null \
+  run_bounded 120 xcrun simctl launch "$device" "$BUNDLE_ID_WATCH" $demo_args -AppleLanguages "($lang)" -AppleLocale "${lang}_${region}" >/dev/null \
     || { log "NOTE: the watch app did not launch on $device within 120 s — skipping the watch shot"; return 0; }
-  sleep "$wait_s"
+  # A seeded hub fetches /api/v1/app/state over the network, so give it longer than a local screen.
+  sleep "$([ -n "$WATCH_TOKEN" ] && echo 20 || echo "$wait_s")"
 
   shot="$OUT/watch-${lang}.png"
   run_bounded 60 xcrun simctl io "$device" screenshot "$shot" \
@@ -418,6 +453,7 @@ PY
 # per device (not once) matters: the pairing lives on that simulator, and the iPad is a second one.
 pair_device "$IPHONE"
 if [ -n "$IPAD" ]; then pair_device "$IPAD"; fi
+pair_watch
 
 for lang in en ro; do
   shoot "$IPHONE" "$lang" iphone
