@@ -42,9 +42,16 @@ targets:
       - path: Shared
     dependencies:
       - package: VatraCore
+      # embed: true is what makes Xcode build these in their OWN platform context and copy them into
+      # the app bundle ($(CONTENTS_FOLDER_PATH)/Watch for the watch app). Without it a watchOS target
+      # is built as a plain dependency of an iOS target — with the iOS SDK — and every watch-only API
+      # ('accessoryCorner' and friends) fails to compile. vitals/apps/ios/project.yml does the same.
       - target: VatraWidgets
+        embed: true
       - target: VatraNotificationService
+        embed: true
       - target: VatraWatch
+        embed: true
     entitlements:
       path: Vatra/Vatra.entitlements
       properties:
@@ -158,6 +165,7 @@ targets:
     dependencies:
       - package: VatraCore
       - target: VatraWatchWidgets
+        embed: true
     entitlements:
       path: VatraWatch/VatraWatch.entitlements
       properties:
