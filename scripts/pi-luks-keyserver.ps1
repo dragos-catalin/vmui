@@ -58,7 +58,12 @@ if ($Stop) {
 if ($Install) {
   $task = 'pi-luks-keyserver'
   $script = Join-Path $PSScriptRoot 'pi-luks-keyserver.ps1'
-  $action = "pwsh -NoProfile -WindowStyle Hidden -File `"$script`""
+  # Launch through hidden-run.vbs: a console exe started directly under an interactive
+  # logon token flashes a window even with -WindowStyle Hidden. A missing launcher must
+  # fail loudly, not silently fall back to flashing a console.
+  $vbs = Join-Path $PSScriptRoot 'hidden-run.vbs'
+  if (-not (Test-Path $vbs)) { throw "missing $vbs — the hidden task launcher (a bare console exe flashes a window on every logon)" }
+  $action = "wscript.exe `"$vbs`" --wait pwsh -NoProfile -File `"$script`""
   schtasks /Create /TN $task /TR $action /SC ONLOGON /F | Out-Null
   if ($LASTEXITCODE -ne 0) { throw 'could not register the logon task' }
   schtasks /Run /TN $task | Out-Null

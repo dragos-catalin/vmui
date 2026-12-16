@@ -26,7 +26,13 @@ if (-not (Test-Path $script)) { throw "missing $script" }
 # No -Principal: registering as the CURRENT logged-on user works WITHOUT elevation.
 # (S4U / "run whether logged on or not" needs an elevated shell; if you want that,
 #  run this script from an Administrator prompt and add the S4U principal back.)
-$action = New-ScheduledTaskAction -Execute $pwsh -Argument "-NoProfile -ExecutionPolicy Bypass -File `"$script`"" -WorkingDirectory $root
+# Launch through hidden-run.vbs: an interactive-token task that runs a console exe
+# directly flashes a window on every tick, even with the Hidden flag or -WindowStyle
+# Hidden (the console exists before any style applies). WScript.Shell.Run(...,0,...)
+# does not. A missing launcher must fail loudly, not silently flash a console.
+$vbs = Join-Path $PSScriptRoot 'hidden-run.vbs'
+if (-not (Test-Path $vbs)) { throw "missing $vbs — the hidden task launcher (a bare console exe flashes a window on every tick)" }
+$action = New-ScheduledTaskAction -Execute 'wscript.exe' -Argument ('"{0}" --wait "{1}" -NoProfile -ExecutionPolicy Bypass -File "{2}"' -f $vbs, $pwsh, $script) -WorkingDirectory $root
 $trigger = New-ScheduledTaskTrigger -Daily -At $At
 $settings = New-ScheduledTaskSettingsSet `
   -StartWhenAvailable `
