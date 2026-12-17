@@ -211,7 +211,7 @@ fi
 
 # ---------------------------------------------------------------- apt
 step "apt-get update${DRY:+ (dry-run: lists only)}"
-if [ -n "$DRY" ] || [ "$(id -u)" -eq 0 ]; then
+if [ "$(id -u)" -eq 0 ]; then
   timeout 300 apt-get update -qq || echo "apt update rc=$? (continuing on the stale lists)"
 else
   echo "not root: skipping apt-get update, simulating on the current lists"
