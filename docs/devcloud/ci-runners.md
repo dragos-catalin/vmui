@@ -60,7 +60,26 @@ runs-on: ${{ (inputs.runner == 'github' || vars.DEVCLOUD_FALLBACK == '1') && 'ub
 - **Always name a toolchain label** (`devcloud-node24` when nothing else). GitHub gives a queued job to ANY idle
   runner whose labels are a superset of the job's: a VM made for `[linux-4, android-jdk21]` took a plain
   `[linux-4]` job and left its own job queued forever (brivio run 38501083333).
-- `devcloud-linux-4` (c4d-highcpu-4, 7 GB, 50 GB disk) is for 1-5 min jobs (lint gates, release helpers, crons).
+- `devcloud-linux-4` (n2-highcpu-4, 4 GB, 50 GB pd-standard) is for 1-5 min jobs (lint gates, release helpers, crons).
+
+## Runner shapes and launch budgets (2026-12-23, runner project codai-training-2 / europe-west4)
+
+| profile                   | machine              | disk               |
+| ------------------------- | -------------------- | ------------------ |
+| `devcloud-linux-4`        | `n2-highcpu-4`       | 50 GB pd-standard  |
+| `devcloud-linux-16`       | `n2-standard-16`     | 100 GB pd-balanced |
+| `devcloud-linux-32`       | `n2-custom-32-65536` | 150 GB pd-balanced |
+| `devcloud-win-16`         | `n2-standard-16`     | 150 GB pd-balanced |
+| `devcloud-win-flutter-16` | `n2-standard-16`     | 150 GB pd-balanced |
+
+- Not c4d: `CPUS_PER_VM_FAMILY` for c4d is 8 in codai-training-2, so no 16/32-vCPU c4d VM could start.
+- Runner VMs have **no external IP**; they egress through Cloud NAT `ci-nat` on router `ci-nat-router`
+  (Private Google Access on the `default` subnet). `EXTERNAL_IP=1` restores per-VM ephemeral IPs.
+- The controller (webhook and reconcile backfill) starts a VM only while all three budgets hold, matching the quotas:
+  `MAX_RUNNERS=8` (INSTANCES), `MAX_VCPU=32` (N2_CPUS) and `MAX_SSD_GB=250` (SSD_TOTAL_GB; pd-balanced counts,
+  pd-standard counts against DISKS_TOTAL_GB 2048). Each VM carries an `ssdgb` label. Backfill serves PR runs
+  first, then push, then scheduled; if the head-of-line job does not fit, smaller jobs wait behind it.
+- An N2_CPUS 96 request (quota preference `n2-cpus-ew4-96`) was auto-denied on 2026-12-23; raise it from the console.
 
 ## Fallback to GitHub-hosted
 
