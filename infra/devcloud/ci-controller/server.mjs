@@ -46,6 +46,9 @@ export const CFG = {
   // vCPUs of live gha-* VMs at once (runner project N2_CPUS quota, codai-training-2 europe-west4 = 32 on
   // 2026-12-23). Jobs are started in serve order; one that does not fit waits (no starving the big profiles).
   maxVcpu: Number(env('MAX_VCPU', '32')),
+  // GB of SSD-class boot disk (pd-balanced/pd-ssd) of live gha-* VMs at once: runner project SSD_TOTAL_GB quota
+  // (codai-training-2 europe-west4 = 250 on 2026-12-23; launches past it fail QUOTA_EXCEEDED in every zone).
+  maxSsdGb: Number(env('MAX_SSD_GB', '250')),
   // '1' = give each runner VM an ephemeral external IP (only for a runner project without Cloud NAT).
   externalIp: env('EXTERNAL_IP', '0') === '1',
   reconcileSec: Number(env('RECONCILE_SEC', '120')),
@@ -68,7 +71,9 @@ export const PROFILES = {
   // Short jobs (1-5 min: lint gates, release helpers, crons). 50 GB = the baked images are 40 GB.
   // 2026-12-23 (owner-approved): n2 + pd-balanced, not c4d: codai-training-2 europe-west4 caps c4d at 8 vCPU
   // (2 runners) while N2_CPUS is 32. n2 cannot attach hyperdisk-balanced.
-  'devcloud-linux-4': { machine: 'n2-highcpu-4', vcpu: 4, memGb: 4, diskGb: 50, diskType: 'pd-balanced', toolchain: 'node24' },
+  // 2026-12-23 (owner-approved): pd-standard (HDD) so the small pool does not eat the 250 GB SSD_TOTAL_GB quota
+  // (8 x 50 GB = 400); it counts against DISKS_TOTAL_GB (2048) instead. Slower I/O accepted for short jobs.
+  'devcloud-linux-4': { machine: 'n2-highcpu-4', vcpu: 4, memGb: 4, diskGb: 50, diskType: 'pd-standard', toolchain: 'node24' },
   // standard (4 GB/vCPU), not highcpu: codai verify at turbo --concurrency=8 OOM-killed (exit 137)
   // @codai/gateway#test + @codai/web#build on 30 GB every run 2026-10-12..15 (codai SP-42).
   // 2026-12-23 (owner-approved): all profiles on n2 + pd-balanced; c4d CPUS_PER_VM_FAMILY is 8 in codai-training-2.
@@ -95,6 +100,8 @@ export const RATES = JSON.parse(env('RATES_JSON', JSON.stringify({
   STANDARD: { vcpu: 0.034802, mem: 0.004664 },
   SPOT: { vcpu: 0.01223, mem: 0.001639 },
   diskGbMonth: 0.11,
+  // pd-standard GB-month (Storage PD Capacity, europe-west4, 2026-12-23).
+  diskGbMonthStd: 0.044,
   // Windows Server licence (premium image), per vCPU-hour, same on Spot and Standard.
   windowsVcpu: 0.046,
 })));
@@ -205,8 +212,19 @@ export function costUsd(profile, model, seconds) {
   const h = Math.max(0, seconds) / 3600;
   const licence = osOf(profile) === 'windows' ? profile.vcpu * (RATES.windowsVcpu ?? 0.046) : 0;
   const compute = h * (profile.vcpu * r.vcpu + profile.memGb * r.mem + licence);
-  const disk = h * profile.diskGb * (RATES.diskGbMonth / 730);
+  const disk = h * profile.diskGb * ((profile.diskType === 'pd-standard' ? (RATES.diskGbMonthStd ?? 0.044) : RATES.diskGbMonth) / 730);
   return Math.round((compute + disk) * 1e6) / 1e6;
+}
+
+// Disk types that count against the regional SSD_TOTAL_GB quota.
+export const SSD_DISK_TYPES = ['pd-balanced', 'pd-ssd'];
+export function ssdGbOf(profile) { return profile && SSD_DISK_TYPES.includes(profile.diskType) ? profile.diskGb : 0; }
+
+/** SSD GB held by a live VM: its ssdgb label; a VM created before the label counts all its disk (all were pd-balanced). */
+export function liveSsdGb(vm) {
+  const l = vm?.labels?.ssdgb;
+  if (l !== undefined && /^\d+$/.test(l)) return Number(l);
+  return (vm?.disks || []).reduce((s, d) => s + Number(d.diskSizeGb || 0), 0);
 }
 
 export function vmName(jobId) { return `gha-${jobId}`; }
@@ -227,22 +245,25 @@ export function labelKey(labels) {
 const EVENT_RANK = { pull_request: 0, pull_request_target: 0, merge_group: 0, push: 1, workflow_dispatch: 1 };
 export function eventRank(event) { return event in EVENT_RANK ? EVENT_RANK[event] : event ? 2 : 1; }
 
-export function planBackfill(jobs, idleKeys, free, now = Date.now(), maxAgeMs = CFG.maxQueueAgeH * 3600000, vcpuFree = Infinity, vcpuMax = CFG.maxVcpu) {
+export function planBackfill(jobs, idleKeys, free, now = Date.now(), maxAgeMs = CFG.maxQueueAgeH * 3600000, vcpuFree = Infinity, vcpuMax = CFG.maxVcpu, ssdFree = Infinity, ssdMax = CFG.maxSsdGb) {
   const spare = new Map();
   for (const k of idleKeys) spare.set(k, (spare.get(k) || 0) + 1);
   const out = [];
   let left = vcpuFree;
+  let ssdLeft = ssdFree;
   for (const j of [...jobs].sort((a, b) => eventRank(a.event) - eventRank(b.event) || Date.parse(a.createdAt) - Date.parse(b.createdAt))) {
     if (out.length >= free) break;
     const p = pickProfile(j.labels);
     if (!p || now - Date.parse(j.createdAt) > maxAgeMs) continue;
     // A profile bigger than the whole budget can never start: skip it instead of blocking the queue.
     if (vcpuMax > 0 && p.vcpu > vcpuMax) continue;
+    if (ssdMax > 0 && ssdGbOf(p) > ssdMax) continue;
     const k = labelKey(j.labels);
     if ((spare.get(k) || 0) > 0) { spare.set(k, spare.get(k) - 1); continue; }
     // Head of line does not fit: stop, so running VMs drain until it does (smaller jobs would starve it).
-    if (p.vcpu > left) break;
+    if (p.vcpu > left || ssdGbOf(p) > ssdLeft) break;
     left -= p.vcpu;
+    ssdLeft -= ssdGbOf(p);
     out.push(j);
   }
   return out;
@@ -357,7 +378,7 @@ async function createVm(name, profile, jit, job) {
         scheduling: sched,
         // No service account: the job VM holds no GCP credentials at all.
         serviceAccounts: [],
-        labels: { purpose: 'ci', owner: 'devcloud', job: String(job.id), repo: job.repo.replace(/[^a-z0-9-]/gi, '-').toLowerCase().slice(0, 60), image: pin.label },
+        labels: { purpose: 'ci', owner: 'devcloud', job: String(job.id), repo: job.repo.replace(/[^a-z0-9-]/gi, '-').toLowerCase().slice(0, 60), image: pin.label, ssdgb: String(ssdGbOf(profile)) },
         metadata: { items: [
           startupItem(profile),
           { key: 'jit-config', value: jit },
@@ -455,8 +476,11 @@ async function onQueued(p) {
   // At the VM cap a create can only fail on quota (and trigger the hosted fallback): leave it to reconcile.
   const live = await liveVms();
   const liveVcpu = live.reduce((s, v) => s + v.vcpu, 0);
-  const need = pickProfile(job.labels)?.vcpu || 0;
-  if ((CFG.maxRunners > 0 && live.length >= CFG.maxRunners) || (CFG.maxVcpu > 0 && liveVcpu + need > CFG.maxVcpu)) { log('INFO', 'ci.queued.deferred', { job: job.id, repo: job.repo, live: live.length, max: CFG.maxRunners, liveVcpu, need, maxVcpu: CFG.maxVcpu }); return; }
+  const liveSsd = live.reduce((s, v) => s + v.ssdGb, 0);
+  const prof = pickProfile(job.labels);
+  const need = prof?.vcpu || 0;
+  const needSsd = ssdGbOf(prof);
+  if ((CFG.maxRunners > 0 && live.length >= CFG.maxRunners) || (CFG.maxVcpu > 0 && liveVcpu + need > CFG.maxVcpu) || (CFG.maxSsdGb > 0 && liveSsd + needSsd > CFG.maxSsdGb)) { log('INFO', 'ci.queued.deferred', { job: job.id, repo: job.repo, live: live.length, max: CFG.maxRunners, liveVcpu, need, maxVcpu: CFG.maxVcpu, liveSsd, needSsd, maxSsdGb: CFG.maxSsdGb }); return; }
   await launch(job, vmName(job.id), true);
 }
 
@@ -486,7 +510,7 @@ async function liveVms() {
   for (const zone of CFG.zones) {
     const r = await gapi(C(`zones/${zone}/instances?filter=${encodeURIComponent('name eq "gha-.*"')}`));
     if (!r.ok) throw new Error(`instances.list ${zone}: ${r.status}`);
-    for (const vm of r.body.items || []) if (vm.status !== 'TERMINATED') out.push({ name: vm.name, zone, status: vm.status, createdMs: Date.parse(vm.creationTimestamp), vcpu: vcpuOf(vm.machineType) });
+    for (const vm of r.body.items || []) if (vm.status !== 'TERMINATED') out.push({ name: vm.name, zone, status: vm.status, createdMs: Date.parse(vm.creationTimestamp), vcpu: vcpuOf(vm.machineType), ssdGb: liveSsdGb(vm) });
   }
   return out;
 }
@@ -552,8 +576,10 @@ export async function reconcile() {
     const free = Math.max(0, CFG.maxRunners - vms.length);
     const liveVcpu = vms.reduce((s, v) => s + v.vcpu, 0);
     const freeVcpu = CFG.maxVcpu > 0 ? Math.max(0, CFG.maxVcpu - liveVcpu) : Infinity;
-    const plan = planBackfill(jobs, idle, free, undefined, undefined, freeVcpu);
-    log('INFO', 'ci.reconcile', { queued: jobs.length, live: vms.length, idle: idle.length, free, liveVcpu, freeVcpu, start: plan.map((j) => `${j.repo}#${j.id}`) });
+    const liveSsd = vms.reduce((s, v) => s + v.ssdGb, 0);
+    const freeSsd = CFG.maxSsdGb > 0 ? Math.max(0, CFG.maxSsdGb - liveSsd) : Infinity;
+    const plan = planBackfill(jobs, idle, free, undefined, undefined, freeVcpu, undefined, freeSsd);
+    log('INFO', 'ci.reconcile', { queued: jobs.length, live: vms.length, idle: idle.length, free, liveVcpu, freeVcpu, liveSsd, freeSsd, start: plan.map((j) => `${j.repo}#${j.id}`) });
     let started = 0;
     for (const job of plan) {
       try { if (await launch(job, backfillVmName(job.id), false)) started++; } catch (e) {
