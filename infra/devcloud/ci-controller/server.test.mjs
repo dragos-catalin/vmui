@@ -117,8 +117,8 @@ test('pickProfile needs self-hosted plus a devcloud label', () => {
   assert.equal(pickProfile(['ubuntu-latest']), null);
   assert.equal(pickProfile(['devcloud-linux-16']), null);
   assert.equal(pickProfile(['self-hosted', 'linux']), null);
-  assert.equal(pickProfile(['self-hosted', 'devcloud-linux-16']).machine, 'c4d-standard-16');
-  assert.equal(pickProfile(['Self-Hosted', 'DEVCLOUD-LINUX-32']).machine, 'c4d-highcpu-32');
+  assert.equal(pickProfile(['self-hosted', 'devcloud-linux-16']).machine, 'n2-standard-16');
+  assert.equal(pickProfile(['Self-Hosted', 'DEVCLOUD-LINUX-32']).machine, 'n2-custom-32-65536');
   assert.equal(pickProfile(['self-hosted', 'devcloud-linux-4']).machine, 'n2-highcpu-4');
   assert.equal(pickProfile(['self-hosted', 'devcloud-linux-4', 'devcloud-android-jdk21']).toolchain, 'android-jdk21');
 });
@@ -247,4 +247,30 @@ t2('planBackfill serves PR runs before push and scheduled runs, oldest first wit
   assert2.deepEqual(pb2(jobs, [], 3, now).map((j) => j.id), [4, 3, 2]);
   assert2.deepEqual(pb2(jobs, [], 10, now).map((j) => j.id), [4, 3, 2, 1]);
   assert2.equal(er2(undefined), 1);
+});
+
+import { test as t3 } from 'node:test';
+import assert3 from 'node:assert/strict';
+import { planBackfill as pb3, vcpuOf as vc3, PROFILES as P3 } from './server.mjs';
+
+t3('vcpuOf parses predefined and custom machine types', () => {
+  assert3.equal(vc3('n2-highcpu-4'), 4);
+  assert3.equal(vc3('zones/europe-west4-a/machineTypes/n2-standard-16'), 16);
+  assert3.equal(vc3('https://x/zones/z/machineTypes/n2-custom-32-65536'), 32);
+  for (const p of Object.values(P3)) assert3.equal(vc3(p.machine), p.vcpu, p.machine);
+});
+
+t3('planBackfill respects the vCPU budget and lets a big head-of-line job wait', () => {
+  const now = Date.parse('2026-12-23T22:00:00Z');
+  const S = ['self-hosted', 'devcloud-linux-4'];
+  const B = ['self-hosted', 'devcloud-linux-32'];
+  const jobs = [
+    { id: 1, labels: S, createdAt: '2026-12-23T20:00:00Z', event: 'push' },
+    { id: 2, labels: B, createdAt: '2026-12-23T20:30:00Z', event: 'push' },
+    { id: 3, labels: S, createdAt: '2026-12-23T21:00:00Z', event: 'push' },
+  ];
+  assert3.deepEqual(pb3(jobs, [], 8, now, undefined, 32, 32).map((j) => j.id), [1]);
+  assert3.deepEqual(pb3(jobs, [], 8, now, undefined, 4, 32).map((j) => j.id), [1]);
+  assert3.deepEqual(pb3([jobs[1], jobs[2]], [], 8, now, undefined, 32, 32).map((j) => j.id), [2]);
+  assert3.deepEqual(pb3(jobs, [], 8, now, undefined, 32, 16).map((j) => j.id), [1, 3]);
 });
