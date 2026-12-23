@@ -43,6 +43,9 @@ export const CFG = {
   // Live gha-* VMs at once. 2026-12-23: runners egress via Cloud NAT (codai-training-2 ci-nat-router/ci-nat),
   // so IN_USE_ADDRESSES (4) no longer binds; 8 = INSTANCES quota = N2_CPUS 32 / n2-highcpu-4.
   maxRunners: Number(env('MAX_RUNNERS', '8')),
+  // vCPUs of live gha-* VMs at once (runner project N2_CPUS quota, codai-training-2 europe-west4 = 32 on
+  // 2026-12-23). Jobs are started in serve order; one that does not fit waits (no starving the big profiles).
+  maxVcpu: Number(env('MAX_VCPU', '32')),
   // '1' = give each runner VM an ephemeral external IP (only for a runner project without Cloud NAT).
   externalIp: env('EXTERNAL_IP', '0') === '1',
   reconcileSec: Number(env('RECONCILE_SEC', '120')),
@@ -68,14 +71,16 @@ export const PROFILES = {
   'devcloud-linux-4': { machine: 'n2-highcpu-4', vcpu: 4, memGb: 4, diskGb: 50, diskType: 'pd-balanced', toolchain: 'node24' },
   // standard (4 GB/vCPU), not highcpu: codai verify at turbo --concurrency=8 OOM-killed (exit 137)
   // @codai/gateway#test + @codai/web#build on 30 GB every run 2026-10-12..15 (codai SP-42).
-  'devcloud-linux-16': { machine: 'c4d-standard-16', vcpu: 16, memGb: 62, diskGb: 100, diskType: 'hyperdisk-balanced', toolchain: 'node24' },
-  'devcloud-linux-32': { machine: 'c4d-highcpu-32', vcpu: 32, memGb: 60, diskGb: 150, diskType: 'hyperdisk-balanced', toolchain: 'node24' },
+  // 2026-12-23 (owner-approved): all profiles on n2 + pd-balanced; c4d CPUS_PER_VM_FAMILY is 8 in codai-training-2.
+  'devcloud-linux-16': { machine: 'n2-standard-16', vcpu: 16, memGb: 64, diskGb: 100, diskType: 'pd-balanced', toolchain: 'node24' },
+  // custom 32 vCPU / 64 GB keeps the c4d-highcpu-32 memory (60 GB); n2-highcpu-32 has only 32 GB.
+  'devcloud-linux-32': { machine: 'n2-custom-32-65536', vcpu: 32, memGb: 64, diskGb: 150, diskType: 'pd-balanced', toolchain: 'node24' },
   // DC-051: real Windows (Server 2025) for jobs that cannot cross-compile: debug Tauri exe + real-exe E2E over
   // CDP + Windows-only cargo/vitest (codai desktop). Startup = runner-startup.ps1 (windows-startup-script-ps1).
-  'devcloud-win-16': { machine: 'c4d-standard-16', vcpu: 16, memGb: 62, diskGb: 150, diskType: 'hyperdisk-balanced', toolchain: 'win-desktop', os: 'windows' },
+  'devcloud-win-16': { machine: 'n2-standard-16', vcpu: 16, memGb: 64, diskGb: 150, diskType: 'pd-balanced', toolchain: 'win-desktop', os: 'windows' },
   // Windows Server 2025 + a pinned Flutter SDK for the caelia Flutter app (flutter test / build windows; goldens
   // compared on Windows). Same VM shape as devcloud-win-16; toolchain label devcloud-win-flutter selects the image.
-  'devcloud-win-flutter-16': { machine: 'c4d-standard-16', vcpu: 16, memGb: 62, diskGb: 150, diskType: 'hyperdisk-balanced', toolchain: 'win-flutter', os: 'windows' },
+  'devcloud-win-flutter-16': { machine: 'n2-standard-16', vcpu: 16, memGb: 64, diskGb: 150, diskType: 'pd-balanced', toolchain: 'win-flutter', os: 'windows' },
 };
 export const TOOLCHAINS = ['node24', 'android-jdk21', 'rust-tauri-linux', 'rust-tauri-win', 'python-uv', 'flutter', 'polyglot', 'coq', 'win-desktop', 'win-flutter'];
 // A toolchain image only boots on its own OS: a Linux size label never gets a Windows image and vice versa.
@@ -116,6 +121,15 @@ export function pickProfile(labels) {
 
 export function imageFamily(profile, project = CFG.imageProject) {
   return `projects/${project}/global/images/family/devcloud-ci-${profile.toolchain}`;
+}
+
+/** vCPUs of a machine type name or URL: n2-highcpu-4 -> 4, n2-custom-32-65536 -> 32. */
+export function vcpuOf(machine) {
+  const m = String(machine || '').split('/').pop();
+  const c = m.match(/-custom-(\d+)-\d+$/);
+  if (c) return Number(c[1]);
+  const n = m.match(/-(\d+)$/);
+  return n ? Number(n[1]) : 0;
 }
 
 /** GCE label value: lowercase letters/digits/dash/underscore, must start with a letter, max 63. */
@@ -211,15 +225,22 @@ export function labelKey(labels) {
 const EVENT_RANK = { pull_request: 0, pull_request_target: 0, merge_group: 0, push: 1, workflow_dispatch: 1 };
 export function eventRank(event) { return event in EVENT_RANK ? EVENT_RANK[event] : event ? 2 : 1; }
 
-export function planBackfill(jobs, idleKeys, free, now = Date.now(), maxAgeMs = CFG.maxQueueAgeH * 3600000) {
+export function planBackfill(jobs, idleKeys, free, now = Date.now(), maxAgeMs = CFG.maxQueueAgeH * 3600000, vcpuFree = Infinity, vcpuMax = CFG.maxVcpu) {
   const spare = new Map();
   for (const k of idleKeys) spare.set(k, (spare.get(k) || 0) + 1);
   const out = [];
+  let left = vcpuFree;
   for (const j of [...jobs].sort((a, b) => eventRank(a.event) - eventRank(b.event) || Date.parse(a.createdAt) - Date.parse(b.createdAt))) {
     if (out.length >= free) break;
-    if (!pickProfile(j.labels) || now - Date.parse(j.createdAt) > maxAgeMs) continue;
+    const p = pickProfile(j.labels);
+    if (!p || now - Date.parse(j.createdAt) > maxAgeMs) continue;
+    // A profile bigger than the whole budget can never start: skip it instead of blocking the queue.
+    if (vcpuMax > 0 && p.vcpu > vcpuMax) continue;
     const k = labelKey(j.labels);
     if ((spare.get(k) || 0) > 0) { spare.set(k, spare.get(k) - 1); continue; }
+    // Head of line does not fit: stop, so running VMs drain until it does (smaller jobs would starve it).
+    if (p.vcpu > left) break;
+    left -= p.vcpu;
     out.push(j);
   }
   return out;
@@ -431,7 +452,9 @@ async function onQueued(p) {
   const job = { id: p.workflow_job.id, run: p.workflow_job.run_id, run_id: p.workflow_job.run_id, run_attempt: p.workflow_job.run_attempt, name: p.workflow_job.name, repo: p.repository.full_name, labels: p.workflow_job.labels };
   // At the VM cap a create can only fail on quota (and trigger the hosted fallback): leave it to reconcile.
   const live = await liveVms();
-  if (CFG.maxRunners > 0 && live.length >= CFG.maxRunners) { log('INFO', 'ci.queued.deferred', { job: job.id, repo: job.repo, live: live.length, max: CFG.maxRunners }); return; }
+  const liveVcpu = live.reduce((s, v) => s + v.vcpu, 0);
+  const need = pickProfile(job.labels)?.vcpu || 0;
+  if ((CFG.maxRunners > 0 && live.length >= CFG.maxRunners) || (CFG.maxVcpu > 0 && liveVcpu + need > CFG.maxVcpu)) { log('INFO', 'ci.queued.deferred', { job: job.id, repo: job.repo, live: live.length, max: CFG.maxRunners, liveVcpu, need, maxVcpu: CFG.maxVcpu }); return; }
   await launch(job, vmName(job.id), true);
 }
 
@@ -461,7 +484,7 @@ async function liveVms() {
   for (const zone of CFG.zones) {
     const r = await gapi(C(`zones/${zone}/instances?filter=${encodeURIComponent('name eq "gha-.*"')}`));
     if (!r.ok) throw new Error(`instances.list ${zone}: ${r.status}`);
-    for (const vm of r.body.items || []) if (vm.status !== 'TERMINATED') out.push({ name: vm.name, zone, status: vm.status, createdMs: Date.parse(vm.creationTimestamp) });
+    for (const vm of r.body.items || []) if (vm.status !== 'TERMINATED') out.push({ name: vm.name, zone, status: vm.status, createdMs: Date.parse(vm.creationTimestamp), vcpu: vcpuOf(vm.machineType) });
   }
   return out;
 }
@@ -525,8 +548,10 @@ export async function reconcile() {
     }
     const jobs = await queuedDevcloudJobs(skip);
     const free = Math.max(0, CFG.maxRunners - vms.length);
-    const plan = planBackfill(jobs, idle, free);
-    log('INFO', 'ci.reconcile', { queued: jobs.length, live: vms.length, idle: idle.length, free, start: plan.map((j) => `${j.repo}#${j.id}`) });
+    const liveVcpu = vms.reduce((s, v) => s + v.vcpu, 0);
+    const freeVcpu = CFG.maxVcpu > 0 ? Math.max(0, CFG.maxVcpu - liveVcpu) : Infinity;
+    const plan = planBackfill(jobs, idle, free, undefined, undefined, freeVcpu);
+    log('INFO', 'ci.reconcile', { queued: jobs.length, live: vms.length, idle: idle.length, free, liveVcpu, freeVcpu, start: plan.map((j) => `${j.repo}#${j.id}`) });
     let started = 0;
     for (const job of plan) {
       try { if (await launch(job, backfillVmName(job.id), false)) started++; } catch (e) {
