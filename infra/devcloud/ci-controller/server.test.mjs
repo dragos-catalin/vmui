@@ -1,7 +1,36 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
-import { verifySignature, pickProfile, costUsd, vmName, appJwt, handle, PROFILES, imageFamily, imagePin, bootSecFromSerial, shouldFallback, capacityOk, rerunPath, isAbort, ownerOf, fallbackVarRequests, usesFallbackVar, FALLBACK_VAR, stockImage, startupItem, runnerLabels } from './server.mjs';
+import { verifySignature, pickProfile, costUsd, vmName, appJwt, handle, PROFILES, imageFamily, imagePin, bootSecFromSerial, shouldFallback, capacityOk, rerunPath, isAbort, ownerOf, fallbackVarRequests, usesFallbackVar, FALLBACK_VAR, stockImage, startupItem, runnerLabels, labelKey, planBackfill, backfillVmName } from './server.mjs';
+
+test('reconcile: labelKey ignores OS/arch labels, order and case; accepts GitHub runner label objects', () => {
+  assert.equal(labelKey(['self-hosted', 'devcloud-linux-4']), 'devcloud-linux-4,self-hosted');
+  assert.equal(labelKey([{ name: 'Linux' }, { name: 'X64' }, { name: 'devcloud-linux-4' }, { name: 'self-hosted' }]), 'devcloud-linux-4,self-hosted');
+});
+
+test('reconcile: planBackfill starts oldest uncovered jobs up to the free slots', () => {
+  const now = Date.parse('2026-12-23T22:00:00Z');
+  const L4 = ['self-hosted', 'devcloud-linux-4'];
+  const jobs = [
+    { id: 3, labels: L4, createdAt: '2026-12-23T21:00:00Z' },
+    { id: 1, labels: L4, createdAt: '2026-12-23T19:00:00Z' },
+    { id: 2, labels: ['self-hosted', 'devcloud-linux-16'], createdAt: '2026-12-23T20:00:00Z' },
+    { id: 9, labels: L4, createdAt: '2026-12-21T20:00:00Z' }, // older than 24 h: GitHub fails it anyway
+    { id: 8, labels: ['ubuntu-latest'], createdAt: '2026-12-23T18:00:00Z' },
+  ];
+  assert.deepEqual(planBackfill(jobs, [], 4, now, 24 * 3600000).map((j) => j.id), [1, 2, 3]);
+  // One idle linux-4 runner covers the oldest linux-4 job; 2 free slots.
+  assert.deepEqual(planBackfill(jobs, [labelKey(L4)], 2, now, 24 * 3600000).map((j) => j.id), [2, 3]);
+  assert.deepEqual(planBackfill(jobs, [], 0, now, 24 * 3600000), []);
+});
+
+test('reconcile: backfill VM name is stable within 10 minutes and a valid GCE name', () => {
+  const t = Date.parse('2026-12-23T22:01:00Z');
+  assert.equal(backfillVmName(123, t), backfillVmName(123, t + 8 * 60000));
+  assert.notEqual(backfillVmName(123, t), backfillVmName(123, t + 10 * 60000));
+  assert.match(backfillVmName(65842871234, t), /^gha-[0-9]+-b[0-9]+$/);
+  assert.ok(backfillVmName(65842871234, t).length <= 63);
+});
 
 test('DC-051 windows pool: label -> Windows profile, win-desktop image, ps1 startup, windows runner labels', () => {
   const labels = ['self-hosted', 'devcloud-win-16', 'devcloud-win-desktop'];
