@@ -89,10 +89,12 @@ export const osOf = (x) => x?.os || 'linux';
 const STOCK_IMAGE = 'projects/ubuntu-os-cloud/global/images/family/ubuntu-2404-lts-amd64';
 const STOCK_IMAGE_WIN = 'projects/windows-cloud/global/images/family/windows-2025';
 export const RATES = JSON.parse(env('RATES_JSON', JSON.stringify({
-  // c4d europe-west4 list prices (USD): vCPU-h, GB-h; Spot = separate rates; hyperdisk-balanced GB-month
-  STANDARD: { vcpu: 0.0418, mem: 0.0047 },
-  SPOT: { vcpu: 0.0167, mem: 0.0019 },
-  diskGbMonth: 0.08,
+  // n2 europe-west4 list prices (USD, Cloud Billing Catalog 2026-12-23): vCPU-h, GB-h; Spot = separate rates;
+  // pd-balanced GB-month. n2-custom (devcloud-linux-32) lists ~5% higher (0.0365421 / 0.0048972, Spot 0.01284 /
+  // 0.001721); the predefined rate is used for all profiles.
+  STANDARD: { vcpu: 0.034802, mem: 0.004664 },
+  SPOT: { vcpu: 0.01223, mem: 0.001639 },
+  diskGbMonth: 0.11,
   // Windows Server licence (premium image), per vCPU-hour, same on Spot and Standard.
   windowsVcpu: 0.046,
 })));
