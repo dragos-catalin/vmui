@@ -41,7 +41,7 @@ export const CFG = {
   runnerVersion: env('RUNNER_VERSION', '2.338.0'),
   maxRunSec: Number(env('MAX_RUN_SEC', '7200')),
   // Live gha-* VMs at once. 2026-12-23: runners egress via Cloud NAT (codai-training-2 ci-nat-router/ci-nat),
-  // so IN_USE_ADDRESSES (4) no longer binds; 8 = INSTANCES quota = N2_CPUS 32 / n2-highcpu-4.
+  // so IN_USE_ADDRESSES (4) no longer binds; 8 = INSTANCES quota = N2_CPUS 32 / 4-vCPU n2.
   maxRunners: Number(env('MAX_RUNNERS', '8')),
   // vCPUs of live gha-* VMs at once (runner project N2_CPUS quota, codai-training-2 europe-west4 = 32 on
   // 2026-12-23). Jobs are started in serve order; one that does not fit waits (no starving the big profiles).
@@ -73,7 +73,9 @@ export const PROFILES = {
   // (2 runners) while N2_CPUS is 32. n2 cannot attach hyperdisk-balanced.
   // 2026-12-23 (owner-approved): pd-standard (HDD) so the small pool does not eat the 250 GB SSD_TOTAL_GB quota
   // (8 x 50 GB = 400); it counts against DISKS_TOTAL_GB (2048) instead. Slower I/O accepted for short jobs.
-  'devcloud-linux-4': { machine: 'n2-highcpu-4', vcpu: 4, memGb: 4, diskGb: 50, diskType: 'pd-standard', toolchain: 'node24' },
+  // 2026-12-24: n2-standard-4 (16 GB), not n2-highcpu-4 (4 GB): on 4 GB, gate:platform's knip died with
+  // "RangeError: Array buffer allocation failed" (oxc-parser), codai-cc job 158984552666. c4d-highcpu-4 had 7 GB.
+  'devcloud-linux-4': { machine: 'n2-standard-4', vcpu: 4, memGb: 16, diskGb: 50, diskType: 'pd-standard', toolchain: 'node24' },
   // standard (4 GB/vCPU), not highcpu: codai verify at turbo --concurrency=8 OOM-killed (exit 137)
   // @codai/gateway#test + @codai/web#build on 30 GB every run 2026-10-12..15 (codai SP-42).
   // 2026-12-23 (owner-approved): all profiles on n2 + pd-balanced; c4d CPUS_PER_VM_FAMILY is 8 in codai-training-2.

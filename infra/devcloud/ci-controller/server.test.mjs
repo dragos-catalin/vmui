@@ -119,12 +119,13 @@ test('pickProfile needs self-hosted plus a devcloud label', () => {
   assert.equal(pickProfile(['self-hosted', 'linux']), null);
   assert.equal(pickProfile(['self-hosted', 'devcloud-linux-16']).machine, 'n2-standard-16');
   assert.equal(pickProfile(['Self-Hosted', 'DEVCLOUD-LINUX-32']).machine, 'n2-custom-32-65536');
-  assert.equal(pickProfile(['self-hosted', 'devcloud-linux-4']).machine, 'n2-highcpu-4');
+  assert.equal(pickProfile(['self-hosted', 'devcloud-linux-4']).machine, 'n2-standard-4');
+  assert.ok(pickProfile(['self-hosted', 'devcloud-linux-4']).memGb >= 8, 'linux-4 needs >= 8 GB (knip OOM on 4 GB)');
   assert.equal(pickProfile(['self-hosted', 'devcloud-linux-4', 'devcloud-android-jdk21']).toolchain, 'android-jdk21');
 });
 
 test('pickProfile serves Dependabot labeled-runner jobs (single custom label) on the small VM', () => {
-  assert.equal(pickProfile(['devcloud-dependabot']).machine, 'n2-highcpu-4');
+  assert.equal(pickProfile(['devcloud-dependabot']).machine, 'n2-standard-4');
   assert.equal(pickProfile(['DEVCLOUD-DEPENDABOT']).toolchain, 'node24');
   assert.equal(pickProfile(['dependabot']), null);
   assert.equal(pickProfile(['devcloud-dependabot', 'ubuntu-latest']), null);
