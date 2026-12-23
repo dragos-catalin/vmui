@@ -239,14 +239,15 @@ if has coq; then
   echo "::coq $(sudo -u runner -H bash -c 'eval $(opam env --switch=coq --set-switch) && coqc --version' | head -1) vo=$(ls /opt/busycoq/verify/*.vo 2>/dev/null | wc -l)"
 fi
 
-# PATH for job steps: the runner reads .path (one entry per line, prepended).
+# PATH for job steps, as ONE colon-separated line: runsvc.sh does `export PATH=$(cat .path)` and
+# runner-startup.sh exports it before run.sh (which does not read .path itself).
 {
   echo /home/runner/.cargo/bin; echo /home/runner/.local/bin; echo /home/runner/flutter/bin
   [ -f /etc/devcloud-llvm ] && . /etc/devcloud-llvm && echo "$LLVM_BIN"
   echo /opt/android-sdk/platform-tools; echo /opt/android-sdk/cmdline-tools/latest/bin
   has coq && echo /home/runner/.opam/coq/bin
   echo /usr/local/sbin; echo /usr/local/bin; echo /usr/sbin; echo /usr/bin; echo /sbin; echo /bin
-} > "$R/.path"
+} | paste -sd: > "$R/.path"
 chown runner:runner "$R/.env" "$R/.path"
 
 if has store; then

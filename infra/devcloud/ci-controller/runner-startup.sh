@@ -41,7 +41,11 @@ fi
 
 JIT="$(md attributes/jit-config)"
 mkfifo /tmp/runner.out
-sudo -u runner -H bash -c "cd $R && ./run.sh --jitconfig '$JIT'" > /tmp/runner.out 2>&1 &
+# run.sh never reads .path (only the service wrapper runsvc.sh does), and sudo resets PATH to
+# secure_path, so without this every baked tool dir (~/.local/bin uv, ~/.cargo/bin, flutter, opam,
+# android, llvm) is invisible to job steps. `paste -sd:` accepts both the one-entry-per-line .path of
+# older images and the single colon-separated line image-setup.sh writes now.
+sudo -u runner -H bash -c "cd $R && if [ -s .path ]; then export PATH=\"\$(paste -sd: .path)\"; fi; ./run.sh --jitconfig '$JIT'" > /tmp/runner.out 2>&1 &
 RUNNER_PID=$!
 unset JIT
 ( while IFS= read -r line; do
