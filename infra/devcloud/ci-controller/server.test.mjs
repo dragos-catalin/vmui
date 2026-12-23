@@ -230,3 +230,21 @@ test('handle ignores foreign repos, non-devcloud jobs and other events', async (
   assert.equal((await handle('workflow_job', job(['self-hosted', 'devcloud-linux-16'], 'evil/repo'))).body, 'repo not allowed');
   assert.equal((await handle('workflow_job', job(['ubuntu-latest']))).body, 'not a devcloud job');
 });
+
+import { test as t2 } from 'node:test';
+import assert2 from 'node:assert/strict';
+import { planBackfill as pb2, eventRank as er2 } from './server.mjs';
+
+t2('planBackfill serves PR runs before push and scheduled runs, oldest first within a class', () => {
+  const now = Date.parse('2026-12-23T22:00:00Z');
+  const L = ['self-hosted', 'devcloud-linux-4'];
+  const jobs = [
+    { id: 1, labels: L, createdAt: '2026-12-23T10:00:00Z', event: 'schedule' },
+    { id: 2, labels: L, createdAt: '2026-12-23T12:00:00Z', event: 'push' },
+    { id: 3, labels: L, createdAt: '2026-12-23T21:00:00Z', event: 'pull_request' },
+    { id: 4, labels: L, createdAt: '2026-12-23T20:00:00Z', event: 'pull_request' },
+  ];
+  assert2.deepEqual(pb2(jobs, [], 3, now).map((j) => j.id), [4, 3, 2]);
+  assert2.deepEqual(pb2(jobs, [], 10, now).map((j) => j.id), [4, 3, 2, 1]);
+  assert2.equal(er2(undefined), 1);
+});

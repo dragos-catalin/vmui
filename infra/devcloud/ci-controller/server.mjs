@@ -40,8 +40,11 @@ export const CFG = {
   runnerGroupId: Number(env('RUNNER_GROUP_ID', '1')),
   runnerVersion: env('RUNNER_VERSION', '2.338.0'),
   maxRunSec: Number(env('MAX_RUN_SEC', '7200')),
-  // Live gha-* VMs at once; each holds an external IP (codai-training-2 europe-west4: IN_USE_ADDRESSES 4).
-  maxRunners: Number(env('MAX_RUNNERS', '4')),
+  // Live gha-* VMs at once. 2026-12-23: runners egress via Cloud NAT (codai-training-2 ci-nat-router/ci-nat),
+  // so IN_USE_ADDRESSES (4) no longer binds; 8 = INSTANCES quota = N2_CPUS 32 / n2-highcpu-4.
+  maxRunners: Number(env('MAX_RUNNERS', '8')),
+  // '1' = give each runner VM an ephemeral external IP (only for a runner project without Cloud NAT).
+  externalIp: env('EXTERNAL_IP', '0') === '1',
   reconcileSec: Number(env('RECONCILE_SEC', '120')),
   // GitHub fails a job queued longer than 24 h, so older ones are not worth a VM.
   maxQueueAgeH: Number(env('MAX_QUEUE_AGE_H', '24')),
@@ -204,11 +207,15 @@ export function labelKey(labels) {
  * Which queued jobs get a new runner VM: oldest first, skipping jobs covered by an idle or booting runner with
  * the same labels, jobs older than maxAgeMs and non-devcloud jobs, until `free` VM slots are used.
  */
+// Serve order: PR runs gate merges, then pushes, then scheduled/other; oldest first inside a class.
+const EVENT_RANK = { pull_request: 0, pull_request_target: 0, merge_group: 0, push: 1, workflow_dispatch: 1 };
+export function eventRank(event) { return event in EVENT_RANK ? EVENT_RANK[event] : event ? 2 : 1; }
+
 export function planBackfill(jobs, idleKeys, free, now = Date.now(), maxAgeMs = CFG.maxQueueAgeH * 3600000) {
   const spare = new Map();
   for (const k of idleKeys) spare.set(k, (spare.get(k) || 0) + 1);
   const out = [];
-  for (const j of [...jobs].sort((a, b) => Date.parse(a.createdAt) - Date.parse(b.createdAt))) {
+  for (const j of [...jobs].sort((a, b) => eventRank(a.event) - eventRank(b.event) || Date.parse(a.createdAt) - Date.parse(b.createdAt))) {
     if (out.length >= free) break;
     if (!pickProfile(j.labels) || now - Date.parse(j.createdAt) > maxAgeMs) continue;
     const k = labelKey(j.labels);
@@ -322,7 +329,8 @@ async function createVm(name, profile, jit, job) {
         name,
         machineType: `zones/${zone}/machineTypes/${profile.machine}`,
         disks: [{ boot: true, autoDelete: true, initializeParams: { sourceImage, diskSizeGb: String(profile.diskGb), diskType: `zones/${zone}/diskTypes/${profile.diskType}` } }],
-        networkInterfaces: [{ network: 'global/networks/default', accessConfigs: [{ type: 'ONE_TO_ONE_NAT', name: 'External NAT' }] }],
+        // No external IP by default: egress through Cloud NAT, so the IN_USE_ADDRESSES quota does not cap runners.
+        networkInterfaces: [{ network: 'global/networks/default', ...(CFG.externalIp ? { accessConfigs: [{ type: 'ONE_TO_ONE_NAT', name: 'External NAT' }] } : {}) }],
         scheduling: sched,
         // No service account: the job VM holds no GCP credentials at all.
         serviceAccounts: [],
@@ -473,7 +481,7 @@ async function queuedDevcloudJobs(skipOwners = new Set()) {
         for (const run of runs.body.workflow_runs || []) {
           const js = await ghRepo('GET', repo, `/actions/runs/${run.id}/attempts/${run.run_attempt || 1}/jobs?per_page=100`);
           for (const j of js.body.jobs || []) {
-            if (j.status === 'queued' && pickProfile(j.labels)) jobs.push({ id: j.id, run_id: j.run_id, run_attempt: j.run_attempt, name: j.name, repo, labels: j.labels, createdAt: j.created_at });
+            if (j.status === 'queued' && pickProfile(j.labels)) jobs.push({ id: j.id, run_id: j.run_id, run_attempt: j.run_attempt, name: j.name, repo, labels: j.labels, createdAt: j.created_at, event: run.event });
           }
         }
       }
