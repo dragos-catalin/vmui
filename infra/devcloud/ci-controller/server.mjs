@@ -335,7 +335,16 @@ async function jitConfig(name, labels, owner = CFG.org, profile = null) {
   const j = await r.json();
   if (r.status === 409) return null; // runner with this name exists = redelivery
   if (!j.encoded_jit_config) throw new Error(`jitconfig ${r.status}: ${j.message || ''}`);
-  return j.encoded_jit_config;
+  return { config: j.encoded_jit_config, runnerId: j.runner?.id ?? null };
+}
+/** Drop a JIT registration whose VM never started (else it stays offline in the org forever). */
+async function deleteRunner(id, owner = CFG.org) {
+  if (!id) return false;
+  const r = await fetch(`https://api.github.com/orgs/${owner}/actions/runners/${id}`, {
+    method: 'DELETE',
+    headers: { Authorization: `Bearer ${await installationToken(owner)}`, Accept: 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28', 'User-Agent': 'devcloud-ci-controller' },
+  });
+  return r.ok || r.status === 404;
 }
 
 // ---------- VMs ----------
@@ -391,7 +400,15 @@ async function createVm(name, profile, jit, job) {
         ] },
       };
       const r = await gapi(C(`zones/${zone}/instances`), { method: 'POST', body: JSON.stringify(body) });
-      if (r.status === 409) return { zone, model, existed: true, attempts, image: sourceImage, baked, pin };
+      if (r.status === 409) {
+        // Same name already taken. Only a live instance counts as "ours"; one still being deleted (backfill names
+        // repeat inside a 10-min bucket: 2026-12-23 gha-158221417794-b96776) must not be recorded as created.
+        const cur = await gapi(C(`zones/${zone}/instances/${name}`));
+        if (cur.ok && ['PROVISIONING', 'STAGING', 'RUNNING'].includes(cur.body.status) && cur.body.labels?.job === String(job.id)) {
+          return { zone, model, existed: true, attempts, image: sourceImage, baked, pin };
+        }
+        const e = new Error(`name busy: ${name} in ${zone} is ${cur.ok ? cur.body.status : cur.status}`); e.code = 'name-busy'; throw e;
+      }
       if (!r.ok) { attempts.push(`${zone}/${model}: ${r.status} ${r.body.error?.message || ''}`); continue; }
       const err = await waitOp(zone, r.body.name);
       if (!err) return { zone, model, attempts, image: sourceImage, baked, pin };
@@ -490,7 +507,9 @@ async function launch(job, name, allowFallback) {
   const jit = await jitConfig(name, job.labels, ownerOf(job.repo), profile);
   if (!jit) { log('INFO', 'ci.queued.duplicate', { job: job.id, vm: name }); return null; }
   let vm;
-  try { vm = await createVm(name, profile, jit, job); } catch (e) {
+  try { vm = await createVm(name, profile, jit.config, job); } catch (e) {
+    const dropped = await deleteRunner(jit.runnerId, ownerOf(job.repo)).catch(() => false);
+    log('INFO', 'ci.runner.unregistered', { job: job.id, vm: name, runnerId: jit.runnerId, ok: dropped, reason: e.code || 'error' });
     if (e.code === 'no-capacity' && allowFallback) { await noteCapacity(false, e.message); await fallbackToGithub(job, 'no-capacity'); }
     throw e;
   }
