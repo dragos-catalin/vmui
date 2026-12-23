@@ -5,6 +5,10 @@
 // completed   -> delete that runner's VM, write ci/jobs/<id>.json with duration + cost
 // janitor     -> every webhook (max once / 5 min) deletes gha-* VMs that are TERMINATED (powered
 //                off after their job) or older than MAX_RUN_SEC + 10 min.
+// reconcile   -> every RECONCILE_SEC (and after webhooks, max once / min): a JIT runner takes ANY queued job
+//                with its labels, so a job whose VM was taken by another job (or that was deferred at
+//                MAX_RUNNERS) never gets a webhook again. List queued devcloud jobs in ALLOW_REPOS and start
+//                one VM per job not covered by an idle/booting runner, up to MAX_RUNNERS live gha-* VMs.
 // fallback    -> no capacity, or a Spot VM preempted mid-job: cancel the run and re-run its failed
 //                jobs once with devcloud disabled for that attempt (DC-043; App needs Actions: write).
 //                The workflow's gate probes GET /health `capacityOk` and picks ubuntu-latest itself
@@ -36,6 +40,11 @@ export const CFG = {
   runnerGroupId: Number(env('RUNNER_GROUP_ID', '1')),
   runnerVersion: env('RUNNER_VERSION', '2.338.0'),
   maxRunSec: Number(env('MAX_RUN_SEC', '7200')),
+  // Live gha-* VMs at once; each holds an external IP (codai-training-2 europe-west4: IN_USE_ADDRESSES 4).
+  maxRunners: Number(env('MAX_RUNNERS', '4')),
+  reconcileSec: Number(env('RECONCILE_SEC', '120')),
+  // GitHub fails a job queued longer than 24 h, so older ones are not worth a VM.
+  maxQueueAgeH: Number(env('MAX_QUEUE_AGE_H', '24')),
   idleMin: Number(env('IDLE_MIN', '20')),
   capacityWindowMin: Number(env('CAPACITY_WINDOW_MIN', '30')),
   imageProject: env('IMAGE_PROJECT', env('RUNNER_PROJECT', 'codai-training')),
@@ -182,6 +191,32 @@ export function costUsd(profile, model, seconds) {
 }
 
 export function vmName(jobId) { return `gha-${jobId}`; }
+
+/** Backfill VM name: one per job per 10-min bucket, so two instances (or ticks) cannot double-start it. */
+export function backfillVmName(jobId, now = Date.now()) { return `gha-${jobId}-b${Math.floor(now / 600000) % 100000}`; }
+
+/** Runner-matching key of a label set (OS/arch labels are added by runnerLabels, not asked by runs-on). */
+export function labelKey(labels) {
+  return [...new Set((labels || []).map((x) => String(x?.name ?? x).toLowerCase()))].filter((x) => !['linux', 'windows', 'x64'].includes(x)).sort().join(',');
+}
+
+/**
+ * Which queued jobs get a new runner VM: oldest first, skipping jobs covered by an idle or booting runner with
+ * the same labels, jobs older than maxAgeMs and non-devcloud jobs, until `free` VM slots are used.
+ */
+export function planBackfill(jobs, idleKeys, free, now = Date.now(), maxAgeMs = CFG.maxQueueAgeH * 3600000) {
+  const spare = new Map();
+  for (const k of idleKeys) spare.set(k, (spare.get(k) || 0) + 1);
+  const out = [];
+  for (const j of [...jobs].sort((a, b) => Date.parse(a.createdAt) - Date.parse(b.createdAt))) {
+    if (out.length >= free) break;
+    if (!pickProfile(j.labels) || now - Date.parse(j.createdAt) > maxAgeMs) continue;
+    const k = labelKey(j.labels);
+    if ((spare.get(k) || 0) > 0) { spare.set(k, spare.get(k) - 1); continue; }
+    out.push(j);
+  }
+  return out;
+}
 
 /** `brivio-ro/brivio` -> `brivio-ro`; the App installation + org runner registration live on that owner. */
 export function ownerOf(repo, fallback = CFG.org) {
@@ -386,22 +421,111 @@ export async function fallbackFor(runId) {
 // ---------- webhook handlers ----------
 async function onQueued(p) {
   const job = { id: p.workflow_job.id, run: p.workflow_job.run_id, run_id: p.workflow_job.run_id, run_attempt: p.workflow_job.run_attempt, name: p.workflow_job.name, repo: p.repository.full_name, labels: p.workflow_job.labels };
+  // At the VM cap a create can only fail on quota (and trigger the hosted fallback): leave it to reconcile.
+  const live = await liveVms();
+  if (CFG.maxRunners > 0 && live.length >= CFG.maxRunners) { log('INFO', 'ci.queued.deferred', { job: job.id, repo: job.repo, live: live.length, max: CFG.maxRunners }); return; }
+  await launch(job, vmName(job.id), true);
+}
+
+async function launch(job, name, allowFallback) {
   const profile = pickProfile(job.labels);
-  const name = vmName(job.id);
   const t0 = Date.now();
   const jit = await jitConfig(name, job.labels, ownerOf(job.repo), profile);
-  if (!jit) { log('INFO', 'ci.queued.duplicate', { job: job.id, vm: name }); return; }
+  if (!jit) { log('INFO', 'ci.queued.duplicate', { job: job.id, vm: name }); return null; }
   let vm;
   try { vm = await createVm(name, profile, jit, job); } catch (e) {
-    if (e.code === 'no-capacity') { await noteCapacity(false, e.message); await fallbackToGithub(job, 'no-capacity'); }
+    if (e.code === 'no-capacity' && allowFallback) { await noteCapacity(false, e.message); await fallbackToGithub(job, 'no-capacity'); }
     throw e;
   }
   await noteCapacity(true);
   // Capacity is back: gate-free repos return to devcloud for their next run.
   await setFallbackVar(job.repo, '0').catch((e) => log('ERROR', 'ci.fallback.var.failed', { repo: job.repo, err: String(e.message || e) }));
-  const rec = { vm: name, job: job.id, run: job.run, attempt: job.run_attempt, repo: job.repo, jobName: job.name, label: profile.label, os: osOf(profile), toolchain: profile.toolchain, image: vm.image, baked: vm.baked, imageFamily: vm.pin?.family ?? null, imageVersion: vm.pin?.version ?? null, imageStock: vm.pin?.stock ?? null, machine: profile.machine, zone: vm.zone, model: vm.model, createdAt: new Date().toISOString(), createSec: (Date.now() - t0) / 1000, attempts: vm.attempts };
+  const rec = { vm: name, job: job.id, run: job.run_id, attempt: job.run_attempt, repo: job.repo, jobName: job.name, labels: job.labels, backfill: !allowFallback, label: profile.label, os: osOf(profile), toolchain: profile.toolchain, image: vm.image, baked: vm.baked, imageFamily: vm.pin?.family ?? null, imageVersion: vm.pin?.version ?? null, imageStock: vm.pin?.stock ?? null, machine: profile.machine, zone: vm.zone, model: vm.model, createdAt: new Date().toISOString(), createSec: (Date.now() - t0) / 1000, attempts: vm.attempts };
   await gcs.put(`ci/vms/${name}.json`, rec);
   log('INFO', 'ci.vm.created', rec);
+  return rec;
+}
+
+// ---------- reconcile: queued jobs that lost their runner ----------
+/** gha-* VMs that still hold a slot (anything not TERMINATED, STOPPING included: it keeps its address). */
+async function liveVms() {
+  const out = [];
+  for (const zone of CFG.zones) {
+    const r = await gapi(C(`zones/${zone}/instances?filter=${encodeURIComponent('name eq "gha-.*"')}`));
+    if (!r.ok) throw new Error(`instances.list ${zone}: ${r.status}`);
+    for (const vm of r.body.items || []) if (vm.status !== 'TERMINATED') out.push({ name: vm.name, zone, status: vm.status, createdMs: Date.parse(vm.creationTimestamp) });
+  }
+  return out;
+}
+
+async function ghApi(owner, p) {
+  const r = await fetch(`https://api.github.com${p}`, { headers: { Authorization: `Bearer ${await installationToken(owner)}`, Accept: 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28', 'User-Agent': 'devcloud-ci-controller' }, signal: AbortSignal.timeout(30000) });
+  return { status: r.status, ok: r.ok, body: await r.json().catch(() => ({})) };
+}
+
+async function queuedDevcloudJobs() {
+  const jobs = [];
+  for (const repo of CFG.allowRepos) {
+    try {
+      for (const status of ['queued', 'in_progress']) {
+        const runs = await ghRepo('GET', repo, `/actions/runs?status=${status}&per_page=100`);
+        for (const run of runs.body.workflow_runs || []) {
+          const js = await ghRepo('GET', repo, `/actions/runs/${run.id}/attempts/${run.run_attempt || 1}/jobs?per_page=100`);
+          for (const j of js.body.jobs || []) {
+            if (j.status === 'queued' && pickProfile(j.labels)) jobs.push({ id: j.id, run_id: j.run_id, run_attempt: j.run_attempt, name: j.name, repo, labels: j.labels, createdAt: j.created_at });
+          }
+        }
+      }
+    } catch (e) { log('WARNING', 'ci.reconcile.repo.failed', { repo, err: String(e.message || e) }); }
+  }
+  return jobs;
+}
+
+let reconciling = false;
+export async function reconcile() {
+  if (reconciling) return null;
+  reconciling = true;
+  try {
+    const vms = await liveVms();
+    const runners = new Map();
+    for (const owner of new Set(CFG.allowRepos.map((r) => ownerOf(r)))) {
+      for (let page = 1; page <= 10; page++) {
+        const r = await ghApi(owner, `/orgs/${owner}/actions/runners?per_page=100&page=${page}`);
+        const list = r.body.runners || [];
+        for (const x of list) if (String(x.name).startsWith('gha-')) runners.set(x.name, x);
+        if (list.length < 100) break;
+      }
+    }
+    // Supply: online idle runners, plus VMs still booting (no runner registered yet, younger than 10 min).
+    const idle = [];
+    for (const vm of vms) {
+      const rn = runners.get(vm.name);
+      if (rn) { if (!rn.busy && rn.status === 'online') idle.push(labelKey(rn.labels)); continue; }
+      if (vm.status !== 'STOPPING' && Date.now() - vm.createdMs < 600000) {
+        const rec = await gcs.get(`ci/vms/${vm.name}.json`).catch(() => null);
+        idle.push(rec?.labels ? labelKey(rec.labels) : `?${vm.name}`);
+      }
+    }
+    const jobs = await queuedDevcloudJobs();
+    const free = Math.max(0, CFG.maxRunners - vms.length);
+    const plan = planBackfill(jobs, idle, free);
+    log('INFO', 'ci.reconcile', { queued: jobs.length, live: vms.length, idle: idle.length, free, start: plan.map((j) => `${j.repo}#${j.id}`) });
+    let started = 0;
+    for (const job of plan) {
+      try { if (await launch(job, backfillVmName(job.id), false)) started++; } catch (e) {
+        log('WARNING', 'ci.reconcile.launch.failed', { job: job.id, repo: job.repo, err: String(e.message || e).slice(0, 500) });
+        if (e.code === 'no-capacity') break;
+      }
+    }
+    return { queued: jobs.length, live: vms.length, started };
+  } finally { reconciling = false; }
+}
+
+let lastReconcile = 0;
+function maybeReconcile() {
+  if (CFG.reconcileSec <= 0 || Date.now() - lastReconcile < 60000) return;
+  lastReconcile = Date.now();
+  reconcile().catch((e) => log('WARNING', 'ci.reconcile.failed', { err: String(e.message || e) }));
 }
 
 async function onCompleted(p) {
@@ -470,7 +594,7 @@ export async function handle(event, payload) {
     : Promise.resolve();
   // Answer GitHub at once (10 s limit); the service runs with CPU always allocated.
   work.catch((e) => log('ERROR', `ci.${payload.action}.failed`, { job: payload.workflow_job.id, err: String(e.message || e) }))
-    .finally(() => janitor().catch((e) => log('WARNING', 'ci.janitor.failed', { err: String(e.message || e) })));
+    .finally(() => janitor().catch((e) => log('WARNING', 'ci.janitor.failed', { err: String(e.message || e) })).finally(maybeReconcile));
   return { status: 202, body: 'accepted' };
 }
 
@@ -502,4 +626,5 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
       res.writeHead(500); res.end('error');
     }
   }).listen(Number(process.env.PORT || 8080), () => log('INFO', 'ci.controller.listening', { port: process.env.PORT || 8080 }));
+  if (CFG.reconcileSec > 0) { setTimeout(maybeReconcile, 5000); setInterval(maybeReconcile, CFG.reconcileSec * 1000); }
 }
