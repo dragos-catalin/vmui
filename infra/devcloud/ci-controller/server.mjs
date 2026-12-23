@@ -463,9 +463,10 @@ async function ghApi(owner, p) {
   return { status: r.status, ok: r.ok, body: await r.json().catch(() => ({})) };
 }
 
-async function queuedDevcloudJobs() {
+async function queuedDevcloudJobs(skipOwners = new Set()) {
   const jobs = [];
   for (const repo of CFG.allowRepos) {
+    if (skipOwners.has(ownerOf(repo))) continue;
     try {
       for (const status of ['queued', 'in_progress']) {
         const runs = await ghRepo('GET', repo, `/actions/runs?status=${status}&per_page=100`);
@@ -488,12 +489,20 @@ export async function reconcile() {
   try {
     const vms = await liveVms();
     const runners = new Map();
+    // An owner without the App (e.g. a user account: /orgs/* is 404) cannot get JIT runners; skip it, do not abort.
+    const skip = new Set();
     for (const owner of new Set(CFG.allowRepos.map((r) => ownerOf(r)))) {
-      for (let page = 1; page <= 10; page++) {
-        const r = await ghApi(owner, `/orgs/${owner}/actions/runners?per_page=100&page=${page}`);
-        const list = r.body.runners || [];
-        for (const x of list) if (String(x.name).startsWith('gha-')) runners.set(x.name, x);
-        if (list.length < 100) break;
+      try {
+        for (let page = 1; page <= 10; page++) {
+          const r = await ghApi(owner, `/orgs/${owner}/actions/runners?per_page=100&page=${page}`);
+          if (!r.ok) throw new Error(`runners ${owner}: ${r.status}`);
+          const list = r.body.runners || [];
+          for (const x of list) if (String(x.name).startsWith('gha-')) runners.set(x.name, x);
+          if (list.length < 100) break;
+        }
+      } catch (e) {
+        skip.add(owner);
+        log('WARNING', 'ci.reconcile.owner.skipped', { owner, err: String(e.message || e) });
       }
     }
     // Supply: online idle runners, plus VMs still booting (no runner registered yet, younger than 10 min).
@@ -506,7 +515,7 @@ export async function reconcile() {
         idle.push(rec?.labels ? labelKey(rec.labels) : `?${vm.name}`);
       }
     }
-    const jobs = await queuedDevcloudJobs();
+    const jobs = await queuedDevcloudJobs(skip);
     const free = Math.max(0, CFG.maxRunners - vms.length);
     const plan = planBackfill(jobs, idle, free);
     log('INFO', 'ci.reconcile', { queued: jobs.length, live: vms.length, idle: idle.length, free, start: plan.map((j) => `${j.repo}#${j.id}`) });
