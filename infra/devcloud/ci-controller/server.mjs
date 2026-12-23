@@ -51,7 +51,9 @@ export const CFG = {
 // GB-month), configured, not fetched: the job record says `costSource: "configured-rate"`.
 export const PROFILES = {
   // Short jobs (1-5 min: lint gates, release helpers, crons). 50 GB = the baked images are 40 GB.
-  'devcloud-linux-4': { machine: 'c4d-highcpu-4', vcpu: 4, memGb: 7, diskGb: 50, diskType: 'hyperdisk-balanced', toolchain: 'node24' },
+  // 2026-12-23 (owner-approved): n2 + pd-balanced, not c4d: codai-training-2 europe-west4 caps c4d at 8 vCPU
+  // (2 runners) while N2_CPUS is 32. n2 cannot attach hyperdisk-balanced.
+  'devcloud-linux-4': { machine: 'n2-highcpu-4', vcpu: 4, memGb: 4, diskGb: 50, diskType: 'pd-balanced', toolchain: 'node24' },
   // standard (4 GB/vCPU), not highcpu: codai verify at turbo --concurrency=8 OOM-killed (exit 137)
   // @codai/gateway#test + @codai/web#build on 30 GB every run 2026-10-12..15 (codai SP-42).
   'devcloud-linux-16': { machine: 'c4d-standard-16', vcpu: 16, memGb: 62, diskGb: 100, diskType: 'hyperdisk-balanced', toolchain: 'node24' },
