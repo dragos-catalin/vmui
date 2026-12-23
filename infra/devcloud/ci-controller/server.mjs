@@ -271,6 +271,24 @@ export function planBackfill(jobs, idleKeys, free, now = Date.now(), maxAgeMs = 
   return out;
 }
 
+/**
+ * Idle runners nobody needs: online, not busy, older than minAgeMs, beyond the queued demand for their label set.
+ * A JIT runner whose job was cancelled (or taken by another runner) before pickup gets no `completed` webhook with
+ * its name (runner_name ''), so onCompleted deletes nothing and the VM idles until idle-minutes, holding the vCPU/SSD
+ * the head of the queue waits for (job 159001995988: n2-standard-16 idle while 29 jobs sat queued).
+ * idle: [{ name, key, createdMs }]; returns the entries to reap.
+ */
+export function surplusIdleRunners(idle, jobs, now = Date.now(), minAgeMs = 300000) {
+  const demand = new Map();
+  for (const j of jobs) { const k = labelKey(j.labels); demand.set(k, (demand.get(k) || 0) + 1); }
+  const out = [];
+  for (const r of idle) {
+    if ((demand.get(r.key) || 0) > 0) { demand.set(r.key, demand.get(r.key) - 1); continue; }
+    if (now - r.createdMs >= minAgeMs) out.push(r);
+  }
+  return out;
+}
+
 /** `brivio-ro/brivio` -> `brivio-ro`; the App installation + org runner registration live on that owner. */
 export function ownerOf(repo, fallback = CFG.org) {
   const o = String(repo || '').split('/')[0];
@@ -565,7 +583,7 @@ export async function reconcile() {
   if (reconciling) return null;
   reconciling = true;
   try {
-    const vms = await liveVms();
+    let vms = await liveVms();
     const runners = new Map();
     // An owner without the App (e.g. a user account: /orgs/* is 404) cannot get JIT runners; skip it, do not abort.
     const skip = new Set();
@@ -575,7 +593,7 @@ export async function reconcile() {
           const r = await ghApi(owner, `/orgs/${owner}/actions/runners?per_page=100&page=${page}`);
           if (!r.ok) throw new Error(`runners ${owner}: ${r.status}`);
           const list = r.body.runners || [];
-          for (const x of list) if (String(x.name).startsWith('gha-')) runners.set(x.name, x);
+          for (const x of list) if (String(x.name).startsWith('gha-')) runners.set(x.name, { ...x, owner });
           if (list.length < 100) break;
         }
       } catch (e) {
@@ -585,15 +603,35 @@ export async function reconcile() {
     }
     // Supply: online idle runners, plus VMs still booting (no runner registered yet, younger than 10 min).
     const idle = [];
+    const idleRunners = [];
     for (const vm of vms) {
       const rn = runners.get(vm.name);
-      if (rn) { if (!rn.busy && rn.status === 'online') idle.push(labelKey(rn.labels)); continue; }
+      if (rn) {
+        if (!rn.busy && rn.status === 'online') {
+          idle.push(labelKey(rn.labels));
+          idleRunners.push({ name: vm.name, zone: vm.zone, key: labelKey(rn.labels), createdMs: vm.createdMs, id: rn.id, owner: rn.owner });
+        }
+        continue;
+      }
       if (vm.status !== 'STOPPING' && Date.now() - vm.createdMs < 600000) {
         const rec = await gcs.get(`ci/vms/${vm.name}.json`).catch(() => null);
         idle.push(rec?.labels ? labelKey(rec.labels) : `?${vm.name}`);
       }
     }
     const jobs = await queuedDevcloudJobs(skip);
+    // Reap idle runners with no queued job for their labels. Unregister first: GitHub refuses (422) to remove a
+    // runner that just took a job, so a job assigned since the runners list was read never loses its VM.
+    for (const r of surplusIdleRunners(idleRunners, jobs)) {
+      const dropped = await deleteRunner(r.id, r.owner).catch(() => false);
+      if (!dropped) { log('INFO', 'ci.reconcile.reap.skipped', { vm: r.name, runnerId: r.id }); continue; }
+      const ok = await deleteVm(r.name, r.zone);
+      log('INFO', 'ci.reconcile.reap', { vm: r.name, zone: r.zone, key: r.key, ageSec: Math.round((Date.now() - r.createdMs) / 1000), ok });
+      if (ok) {
+        vms = vms.filter((v) => v.name !== r.name);
+        const i = idle.indexOf(r.key);
+        if (i >= 0) idle.splice(i, 1);
+      }
+    }
     const free = Math.max(0, CFG.maxRunners - vms.length);
     const liveVcpu = vms.reduce((s, v) => s + v.vcpu, 0);
     const freeVcpu = CFG.maxVcpu > 0 ? Math.max(0, CFG.maxVcpu - liveVcpu) : Infinity;
