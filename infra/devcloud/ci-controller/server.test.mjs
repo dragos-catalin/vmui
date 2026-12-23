@@ -274,3 +274,32 @@ t3('planBackfill respects the vCPU budget and lets a big head-of-line job wait',
   assert3.deepEqual(pb3([jobs[1], jobs[2]], [], 8, now, undefined, 32, 32).map((j) => j.id), [2]);
   assert3.deepEqual(pb3(jobs, [], 8, now, undefined, 32, 16).map((j) => j.id), [1, 3]);
 });
+
+import { test as t4 } from 'node:test';
+import assert4 from 'node:assert/strict';
+import { planBackfill as pb4, ssdGbOf as sg4, liveSsdGb as ls4, costUsd as cu4, PROFILES as P4 } from './server.mjs';
+
+t4('SSD accounting: linux-4 on pd-standard holds no SSD; VM label wins, legacy VMs count all disk', () => {
+  assert4.equal(P4['devcloud-linux-4'].diskType, 'pd-standard');
+  assert4.equal(sg4(P4['devcloud-linux-4']), 0);
+  assert4.equal(sg4(P4['devcloud-win-16']), 150);
+  assert4.equal(ls4({ labels: { ssdgb: '150' }, disks: [{ diskSizeGb: '150' }] }), 150);
+  assert4.equal(ls4({ labels: { ssdgb: '0' }, disks: [{ diskSizeGb: '50' }] }), 0);
+  assert4.equal(ls4({ disks: [{ diskSizeGb: '50' }] }), 50);
+  const hdd = cu4(P4['devcloud-linux-4'], 'SPOT', 3600), ssd = cu4({ ...P4['devcloud-linux-4'], diskType: 'pd-balanced' }, 'SPOT', 3600);
+  assert4.ok(hdd < ssd, `${hdd} < ${ssd}`);
+});
+
+t4('planBackfill respects the SSD budget: big SSD job waits at head of line, never-fitting job is skipped', () => {
+  const now = Date.parse('2026-12-23T22:00:00Z');
+  const S = ['self-hosted', 'devcloud-linux-4'];
+  const W = ['self-hosted', 'devcloud-win-16'];
+  const jobs = [
+    { id: 1, labels: S, createdAt: '2026-12-23T20:00:00Z', event: 'push' },
+    { id: 2, labels: W, createdAt: '2026-12-23T20:30:00Z', event: 'push' },
+    { id: 3, labels: S, createdAt: '2026-12-23T21:00:00Z', event: 'push' },
+  ];
+  assert4.deepEqual(pb4(jobs, [], 8, now, undefined, 32, 32, 100, 250).map((j) => j.id), [1]);
+  assert4.deepEqual(pb4(jobs, [], 8, now, undefined, 32, 32, 150, 250).map((j) => j.id), [1, 2, 3]);
+  assert4.deepEqual(pb4(jobs, [], 8, now, undefined, 32, 32, 100, 100).map((j) => j.id), [1, 3]);
+});
