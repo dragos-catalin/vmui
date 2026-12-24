@@ -1,0 +1,30 @@
+{
+  "displayName": "devcloud CI queue > 15 for 10 min",
+  "combiner": "OR",
+  "enabled": true,
+  "conditions": [
+    {
+      "displayName": "ci_reconcile_queued p99 (5 min) > 15 for 600s",
+      "conditionThreshold": {
+        "filter": "metric.type=\"logging.googleapis.com/user/ci_reconcile_queued\" AND resource.type=\"cloud_run_revision\"",
+        "aggregations": [
+          {
+            "alignmentPeriod": "300s",
+            "perSeriesAligner": "ALIGN_PERCENTILE_99",
+            "crossSeriesReducer": "REDUCE_MAX"
+          }
+        ],
+        "comparison": "COMPARISON_GT",
+        "thresholdValue": 15,
+        "duration": "600s",
+        "trigger": { "count": 1 }
+      }
+    }
+  ],
+  "alertStrategy": { "autoClose": "1800s" },
+  "documentation": {
+    "mimeType": "text/markdown",
+    "content": "More than 15 CI jobs have been queued at the devcloud ci-controller (dragos-devcloud/europe-west4) for 10 minutes. Check the `ci.reconcile` log lines (live, liveVcpu/freeVcpu, liveSsd/freeSsd) for which launch budget is full (MAX_RUNNERS / MAX_VCPU / MAX_SSD_GB) and whether VM creates fail. Runbook: docs/devcloud/ci-runners.md (Queue alert). Managed by infra/devcloud/monitoring/queue-alert.ps1."
+  },
+  "notificationChannels": []
+}

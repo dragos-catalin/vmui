@@ -81,6 +81,19 @@ runs-on: ${{ (inputs.runner == 'github' || vars.DEVCLOUD_FALLBACK == '1') && 'ub
   first, then push, then scheduled; if the head-of-line job does not fit, smaller jobs wait behind it.
 - An N2_CPUS 96 request (quota preference `n2-cpus-ew4-96`) was auto-denied on 2026-12-23; raise it from the console.
 
+## Queue alert
+
+Every reconcile tick (~2-2.5 min) the controller logs `jsonPayload.msg="ci.reconcile"` with `queued`, `live`,
+`liveVcpu`/`freeVcpu` and `liveSsd`/`freeSsd`. The log-based DISTRIBUTION metric `ci_reconcile_queued`
+(`EXTRACT(jsonPayload.queued)`) feeds the alert policy **devcloud CI queue > 15 for 10 min** in dragos-devcloud
+(p99 over 5 min, max across revisions, > 15 for 600s). When it fires, read the latest `ci.reconcile` lines to see
+which launch budget above is full or whether VM creates fail. Definitions live in `infra/devcloud/monitoring/`
+(`ci-reconcile-queued.metric.yaml`, `queue-alert.policy.json`); apply or re-apply them with
+`pwsh -NoProfile -File infra/devcloud/monitoring/queue-alert.ps1` (idempotent: updates the metric and the policy
+found by displayName, attaches every notification channel in the project) and check with `-Verify`.
+dragos-devcloud had no notification channels on 2026-12-24, so incidents only show in the console until one is
+created and the script is rerun.
+
 ## Fallback to GitHub-hosted
 
 GitHub has no `runs-on` fallback, so the workflow decides in its gate job:
