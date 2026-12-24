@@ -29,6 +29,7 @@
     "store:shots:order": "node scripts/store-shots/order.mjs --check",
     "store:shots:screen": "node scripts/store-shots/screen.mjs store/graphics/appstore --check",
     "check:legal-urls": "node scripts/ci/check-legal-urls.mjs",
+    "notice": "node scripts/notice.mjs",
     "test:ci-scripts": "node --test scripts/ci/check-legal-urls.test.mjs scripts/ops/watch-vatra-submissions.test.mjs scripts/ops/appstore-shots.test.mjs scripts/store-shots/caption.test.mjs scripts/store-shots/check-committed.test.mjs scripts/store-shots/order.test.mjs scripts/store-shots/screen.test.mjs"
   },
   "dependencies": {
