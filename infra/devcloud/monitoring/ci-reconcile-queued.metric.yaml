@@ -1,0 +1,16 @@
+# Log-based DISTRIBUTION metric: the ci-controller `queued` count from every reconcile tick (~2-2.5 min).
+# Applied by queue-alert.ps1 (gcloud logging metrics create|update --config-from-file).
+description: devcloud ci-controller queued jobs per reconcile tick (jsonPayload.queued of ci.reconcile)
+filter: resource.type="cloud_run_revision" AND resource.labels.service_name="ci-controller" AND jsonPayload.msg="ci.reconcile"
+valueExtractor: EXTRACT(jsonPayload.queued)
+metricDescriptor:
+  metricKind: DELTA
+  valueType: DISTRIBUTION
+  unit: '1'
+  displayName: ci-controller queued jobs
+# Width-1 buckets 0..64 keep the percentile exact around the threshold (15); larger values land in the overflow bucket.
+bucketOptions:
+  linearBuckets:
+    numFiniteBuckets: 64
+    width: 1
+    offset: 0
