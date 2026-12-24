@@ -320,3 +320,77 @@ t4('planBackfill respects the SSD budget: big SSD job waits at head of line, nev
   assert4.deepEqual(pb4(jobs, [], 8, now, undefined, 32, 32, 150, 250).map((j) => j.id), [1, 2, 3]);
   assert4.deepEqual(pb4(jobs, [], 8, now, undefined, 32, 32, 100, 100).map((j) => j.id), [1, 3]);
 });
+
+import { test as t5 } from 'node:test';
+import assert5 from 'node:assert/strict';
+import fs5 from 'node:fs';
+import path5 from 'node:path';
+import { spawnSync as spawn5 } from 'node:child_process';
+import { fileURLToPath as f2p5 } from 'node:url';
+import { planBackfill as pb5, CFG as CFG5 } from './server.mjs';
+
+const NOW5 = Date.parse('2026-12-24T00:00:00Z');
+const L5 = ['self-hosted', 'devcloud-linux-4'];
+const JOBS5 = [
+  { id: 1, labels: L5, createdAt: '2026-12-23T10:00:00Z', event: 'pull_request' },
+  { id: 2, labels: L5, createdAt: '2026-12-23T11:00:00Z', event: 'pull_request' },
+  { id: 159046480537, labels: L5, createdAt: '2026-12-23T23:49:00Z', event: 'schedule' },
+];
+const plan5 = (jobs, free, priority) => pb5(jobs, [], free, NOW5, 24 * 3600000, Infinity, 32, Infinity, 250, priority).map((j) => j.id);
+
+t5('PRIORITY_JOBS: a named job jumps ahead of older and higher-ranked jobs', () => {
+  assert5.deepEqual(plan5(JOBS5, 1, ['159046480537']), [159046480537]);
+  assert5.deepEqual(plan5(JOBS5, 3, ['159046480537']), [159046480537, 1, 2]);
+  // numeric ids from the API and string ids from the env compare equal
+  assert5.deepEqual(plan5(JOBS5, 1, [2]), [2]);
+  // other filters still apply to a priority job: too old, or not a devcloud job -> skipped
+  const old = { id: 7, labels: L5, createdAt: '2026-12-22T00:00:00Z', event: 'pull_request' };
+  const hosted = { id: 8, labels: ['ubuntu-latest'], createdAt: '2026-12-23T12:00:00Z', event: 'pull_request' };
+  assert5.deepEqual(plan5([...JOBS5, old, hosted], 1, ['7', '8']), [1]);
+});
+
+t5('PRIORITY_JOBS: unknown ids are ignored', () => {
+  assert5.deepEqual(plan5(JOBS5, 3, ['999', '42']), [1, 2, 159046480537]);
+});
+
+t5('PRIORITY_JOBS: empty = the old order', () => {
+  assert5.deepEqual(plan5(JOBS5, 3, []), [1, 2, 159046480537]);
+  if (process.env.PRIORITY_JOBS === undefined) {
+    assert5.deepEqual(CFG5.priorityJobs, []);
+    assert5.deepEqual(pb5(JOBS5, [], 3, NOW5, 24 * 3600000).map((j) => j.id), [1, 2, 159046480537]);
+  }
+});
+
+t5('runner-startup.sh exports PATH from .path before ./run.sh', (t) => {
+  const here = path5.dirname(f2p5(import.meta.url));
+  const src = fs5.readFileSync(path5.join(here, 'runner-startup.sh'), 'utf8');
+  const line = src.split(/\r?\n/).find((l) => l.includes('./run.sh --jitconfig'));
+  assert5.ok(line, 'startup line with ./run.sh');
+  const m = line.match(/if \[ -s \.path \]; then export PATH=\\"\\\$\(paste -sd: \.path\)\\"; fi;/);
+  assert5.ok(m, `PATH export missing in: ${line}`);
+  assert5.ok(m.index < line.indexOf('./run.sh'), 'PATH export must precede ./run.sh');
+
+  const probe = spawn5('bash', ['-c', 'echo ok'], { encoding: 'utf8' });
+  if (probe.error || probe.status !== 0 || probe.stdout.trim() !== 'ok') { t.skip('bash not available'); return; }
+  // the snippet as bash sees it inside the double-quoted bash -c
+  const snippet = m[0].replace(/\\"/g, '"').replace(/\\\$/g, '$');
+  const script = [
+    'set -e',
+    'T=$(mktemp -d); cd "$T"',
+    `run() { ( PATH=/usr/bin:/bin; ${snippet} printf '%s\\n' "$PATH" ); }`,
+    'printf \'%s\\n\' "$HOME/.local/bin" /usr/bin /bin > .path; echo "lines=$(run)"',
+    'printf \'%s\\n\' "$HOME/.local/bin:/usr/bin:/bin" > .path; echo "colon=$(run)"',
+    'rm -f .path; echo "missing=$(run)"',
+    'cd /; rm -rf "$T"',
+    '',
+  ].join('\n'); // LF only
+  const r = spawn5('bash', ['-s'], { input: script, encoding: 'utf8' });
+  if (r.error || (r.status !== 0 && !r.stdout)) { t.skip(`bash exec failed: ${r.error || r.stderr}`); return; }
+  assert5.equal(r.status, 0, r.stderr);
+  const out = Object.fromEntries(r.stdout.trim().split(/\r?\n/).map((l) => [l.slice(0, l.indexOf('=')), l.slice(l.indexOf('=') + 1)]));
+  for (const k of ['lines', 'colon']) {
+    assert5.match(out[k], /\/\.local\/bin:\/usr\/bin:\/bin$/, `${k}: ${out[k]}`);
+    assert5.ok(out[k].split(':').some((d) => d.endsWith('/.local/bin')), `${k}: ~/.local/bin on PATH`);
+  }
+  assert5.equal(out.missing, '/usr/bin:/bin');
+});
