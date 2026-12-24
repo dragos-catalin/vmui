@@ -6,9 +6,9 @@ Vatra (the hub) is free software under the GNU Affero General Public License v3.
 It includes the open-source packages below, each under its own licence. Native per-platform
 builds of these packages (esbuild, swc, sharp/libvips, …) are licence-checked but not listed.
 
-Packages: 631
+Packages: 664
 
-## MIT (398)
+## MIT (430)
 
 | Package | Version | Licence | Source |
 | --- | --- | --- | --- |
@@ -36,8 +36,23 @@ Packages: 631
 | @azure/msal-common | 16.17.0 | MIT | https://github.com/AzureAD/microsoft-authentication-library-for-js#readme |
 | @azure/msal-common | 16.6.0 | MIT | https://github.com/AzureAD/microsoft-authentication-library-for-js#readme |
 | @azure/msal-node | 7.2.3 | MIT | https://github.com/AzureAD/microsoft-authentication-library-for-js#readme |
-| @babel/runtime | 7.29.10 | MIT | https://babel.dev/docs/en/next/babel-runtime |
+| @babel/code-frame | 7.29.0 | MIT | https://babel.dev/docs/en/next/babel-code-frame |
+| @babel/compat-data | 7.29.3 | MIT | https://github.com/babel/babel#readme |
+| @babel/core | 7.29.0 | MIT | https://babel.dev/docs/en/next/babel-core |
+| @babel/generator | 7.29.1 | MIT | https://babel.dev/docs/en/next/babel-generator |
+| @babel/helper-compilation-targets | 7.28.6 | MIT | https://github.com/babel/babel#readme |
+| @babel/helper-globals | 7.28.0 | MIT | https://github.com/babel/babel#readme |
+| @babel/helper-module-imports | 7.28.6 | MIT | https://babel.dev/docs/en/next/babel-helper-module-imports |
+| @babel/helper-module-transforms | 7.28.6 | MIT | https://babel.dev/docs/en/next/babel-helper-module-transforms |
+| @babel/helper-string-parser | 7.27.1 | MIT | https://babel.dev/docs/en/next/babel-helper-string-parser |
+| @babel/helper-validator-identifier | 7.28.5 | MIT | https://github.com/babel/babel#readme |
+| @babel/helper-validator-option | 7.27.1 | MIT | https://github.com/babel/babel#readme |
+| @babel/helpers | 7.29.2 | MIT | https://babel.dev/docs/en/next/babel-helpers |
+| @babel/parser | 7.29.3 | MIT | https://babel.dev/docs/en/next/babel-parser |
 | @babel/runtime | 7.29.2 | MIT | https://babel.dev/docs/en/next/babel-runtime |
+| @babel/template | 7.28.6 | MIT | https://babel.dev/docs/en/next/babel-template |
+| @babel/traverse | 7.29.0 | MIT | https://babel.dev/docs/en/next/babel-traverse |
+| @babel/types | 7.29.0 | MIT | https://babel.dev/docs/en/next/babel-types |
 | @eloqnt/config | 0.1.0 | MIT | https://cli.eloqnt.dev/docs/configuration |
 | @eloqnt/format-json | 0.1.0 | MIT | https://cli.eloqnt.dev/docs/configuration |
 | @eloqnt/format-po | 0.1.0 | MIT | https://cli.eloqnt.dev/docs/formats/po |
@@ -52,6 +67,12 @@ Packages: 631
 | @formatjs/icu-skeleton-parser | 2.1.12 | MIT | https://github.com/formatjs/formatjs#readme |
 | @formatjs/intl-localematcher | 0.8.14 | MIT | https://github.com/formatjs/formatjs#readme |
 | @hexagon/base64 | 1.1.28 | MIT | https://base64.56k.guru |
+| @img/colour | 1.1.0 | MIT | https://github.com/lovell/colour#readme |
+| @jridgewell/gen-mapping | 0.3.13 | MIT | https://github.com/jridgewell/sourcemaps/tree/main/packages/gen-mapping |
+| @jridgewell/remapping | 2.3.5 | MIT | https://github.com/jridgewell/sourcemaps/tree/main/packages/remapping |
+| @jridgewell/resolve-uri | 3.1.2 | MIT | https://github.com/jridgewell/resolve-uri#readme |
+| @jridgewell/sourcemap-codec | 1.5.5 | MIT | https://github.com/jridgewell/sourcemaps/tree/main/packages/sourcemap-codec |
+| @jridgewell/trace-mapping | 0.3.31 | MIT | https://github.com/jridgewell/sourcemaps/tree/main/packages/trace-mapping |
 | @js-sdsl/ordered-map | 4.4.2 | MIT | https://js-sdsl.org |
 | @leichtgewicht/ip-codec | 2.0.5 | MIT | https://github.com/martinheidegger/ip-codec#readme |
 | @levischuck/tiny-cbor | 0.2.11 | MIT | https://github.com/levischuck/tiny-cbor#readme |
@@ -76,6 +97,7 @@ Packages: 631
 | @peculiar/asn1-x509-attr | 2.7.0 | MIT | https://github.com/PeculiarVentures/asn1-schema/tree/master/packages/x509-attr#readme |
 | @peculiar/utils | 2.0.3 | MIT | https://github.com/PeculiarVentures/pvtsutils#readme |
 | @peculiar/x509 | 1.14.3 | MIT | https://github.com/PeculiarVentures/x509#readme |
+| @pkgjs/parseargs | 0.11.0 | MIT | https://github.com/pkgjs/parseargs#readme |
 | @radix-ui/number | 1.1.1 | MIT | https://radix-ui.com/primitives |
 | @radix-ui/primitive | 1.1.3 | MIT | https://radix-ui.com/primitives |
 | @radix-ui/react-arrow | 1.1.7 | MIT | https://radix-ui.com/primitives |
@@ -187,7 +209,9 @@ Packages: 631
 | bn.js | 4.12.3 | MIT | https://github.com/indutny/bn.js |
 | bowser | 2.14.1 | MIT | https://github.com/bowser-js/bowser |
 | brace-expansion | 2.1.7 | MIT | https://github.com/juliangruber/brace-expansion |
+| browserslist | 4.29.3 | MIT | https://github.com/browserslist/browserslist#readme |
 | buffer | 6.0.3 | MIT | https://github.com/feross/buffer |
+| buildcheck | 0.0.7 | MIT | https://github.com/mscdex/buildcheck#readme |
 | bundle-name | 4.1.0 | MIT | https://github.com/sindresorhus/bundle-name#readme |
 | call-bind-apply-helpers | 1.0.2 | MIT | https://github.com/ljharb/call-bind-apply-helpers#readme |
 | camelcase | 5.3.1 | MIT | https://github.com/sindresorhus/camelcase#readme |
@@ -199,6 +223,8 @@ Packages: 631
 | color-name | 1.1.4 | MIT | https://github.com/colorjs/color-name |
 | combined-stream | 1.0.8 | MIT | https://github.com/felixge/node-combined-stream |
 | content-type | 2.1.0 | MIT | https://github.com/jshttp/content-type#readme |
+| convert-source-map | 2.0.0 | MIT | https://github.com/thlorenz/convert-source-map |
+| cpu-features | 0.0.10 | MIT | https://github.com/mscdex/cpu-features#readme |
 | cross-env | 7.0.3 | MIT | https://github.com/kentcdodds/cross-env#readme |
 | cross-spawn | 7.1.2 | MIT | https://github.com/moxystudio/node-cross-spawn |
 | csstype | 3.2.3 | MIT | https://github.com/frenic/csstype#readme |
@@ -224,7 +250,7 @@ Packages: 631
 | es-errors | 1.3.0 | MIT | https://github.com/ljharb/es-errors#readme |
 | es-object-atoms | 1.1.1 | MIT | https://github.com/ljharb/es-object-atoms#readme |
 | es-set-tostringtag | 2.1.0 | MIT | https://github.com/es-shims/es-set-tostringtag#readme |
-| es-toolkit | 1.52.0 | MIT | https://es-toolkit.dev |
+| es-toolkit | 1.54.0 | MIT | https://es-toolkit.dev |
 | escalade | 3.2.0 | MIT | https://github.com/lukeed/escalade#readme |
 | event-target-shim | 5.0.1 | MIT | https://github.com/mysticatea/event-target-shim |
 | eventemitter3 | 5.0.4 | MIT | https://github.com/primus/eventemitter3#readme |
@@ -240,24 +266,24 @@ Packages: 631
 | formdata-polyfill | 4.0.10 | MIT | https://github.com/jimmywarting/FormData#readme |
 | framer-motion | 14.3.0 | MIT | https://www.npmjs.com/package/framer-motion |
 | function-bind | 1.1.2 | MIT | https://github.com/Raynos/function-bind |
+| gensync | 1.0.0-beta.2 | MIT | https://github.com/loganfsmyth/gensync |
 | get-intrinsic | 1.3.0 | MIT | https://github.com/ljharb/get-intrinsic#readme |
 | get-nonce | 1.0.1 | MIT | https://github.com/theKashey/get-nonce |
 | get-proto | 1.0.1 | MIT | https://github.com/ljharb/get-proto#readme |
 | glsl-noise | 0.0.0 | MIT | https://github.com/hughsk/glsl-noise#readme |
 | gopd | 1.2.0 | MIT | https://github.com/ljharb/gopd#readme |
 | gtoken | 7.1.0 | MIT | https://github.com/google/node-gtoken#readme |
+| has-flag | 4.0.0 | MIT | https://github.com/sindresorhus/has-flag#readme |
 | has-symbols | 1.1.0 | MIT | https://github.com/ljharb/has-symbols#readme |
 | has-tostringtag | 1.0.2 | MIT | https://github.com/inspect-js/has-tostringtag#readme |
 | hasown | 2.0.3 | MIT | https://github.com/inspect-js/hasOwn#readme |
 | hasown | 2.0.4 | MIT | https://github.com/inspect-js/hasOwn#readme |
 | html-entities | 2.6.0 | MIT | https://github.com/mdevils/html-entities#readme |
-| html-parse-stringify | 4.0.1 | MIT | https://github.com/i18next/html-parse-stringify |
 | http_ece | 1.2.0 | MIT | https://github.com/martinthomson/encrypted-content-encoding |
 | http-proxy-agent | 5.0.0 | MIT | https://github.com/TooTallNate/proxy-agents#readme |
 | http-proxy-agent | 7.0.2 | MIT | https://github.com/TooTallNate/proxy-agents#readme |
 | https-proxy-agent | 5.0.1 | MIT | https://github.com/TooTallNate/proxy-agents#readme |
 | https-proxy-agent | 7.0.6 | MIT | https://github.com/TooTallNate/proxy-agents#readme |
-| i18next | 26.4.7 | MIT | https://www.i18next.com |
 | icu-minify | 4.14.5 | MIT | https://next-intl.dev |
 | immediate | 3.0.6 | MIT | https://github.com/calvinmetcalf/immediate#readme |
 | immer | 11.1.18 | MIT | https://github.com/immerjs/immer#readme |
@@ -271,7 +297,10 @@ Packages: 631
 | is-stream | 2.0.1 | MIT | https://github.com/sindresorhus/is-stream#readme |
 | is-wsl | 3.1.1 | MIT | https://github.com/sindresorhus/is-wsl#readme |
 | its-fine | 2.0.0 | MIT | https://github.com/pmndrs/its-fine |
+| js-tokens | 4.0.0 | MIT | https://github.com/lydell/js-tokens#readme |
+| jsesc | 3.1.0 | MIT | https://mths.be/jsesc |
 | json-bigint | 1.0.0 | MIT | https://github.com/sidorares/json-bigint#readme |
+| json5 | 2.2.3 | MIT | http://json5.org/ |
 | jsonwebtoken | 9.0.3 | MIT | https://github.com/auth0/node-jsonwebtoken#readme |
 | jwa | 2.0.1 | MIT | https://github.com/brianloveswords/node-jwa#readme |
 | jws | 4.0.1 | MIT | https://github.com/brianloveswords/node-jws#readme |
@@ -299,6 +328,7 @@ Packages: 631
 | motion-utils | 14.1.1 | MIT | https://github.com/motiondivision/motion#readme |
 | ms | 2.1.3 | MIT | https://github.com/vercel/ms#readme |
 | multicast-dns | 7.2.5 | MIT | https://github.com/mafintosh/multicast-dns |
+| nan | 2.26.2 | MIT | https://github.com/nodejs/nan#readme |
 | nanoid | 3.3.19 | MIT | https://github.com/ai/nanoid#readme |
 | nanoid | 5.1.16 | MIT | https://github.com/ai/nanoid#readme |
 | negotiator | 1.1.0 | MIT | https://github.com/jshttp/negotiator#readme |
@@ -311,6 +341,7 @@ Packages: 631
 | node-domexception | 1.0.0 | MIT | https://github.com/jimmywarting/node-domexception#readme |
 | node-fetch | 2.7.0 | MIT | https://github.com/node-fetch/node-fetch |
 | node-fetch | 3.3.2 | MIT | https://github.com/node-fetch/node-fetch |
+| node-releases | 2.0.57 | MIT | https://github.com/chicoxyzzy/node-releases#readme |
 | nuqs | 2.10.1 | MIT | https://nuqs.dev |
 | object-hash | 3.0.0 | MIT | https://github.com/puleos/object-hash |
 | open | 11.0.4 | MIT | https://github.com/sindresorhus/open#readme |
@@ -333,7 +364,6 @@ Packages: 631
 | qrcode | 1.5.4 | MIT | http://github.com/soldair/node-qrcode |
 | react | 19.3.0 | MIT | https://react.dev/ |
 | react-dom | 19.3.0 | MIT | https://react.dev/ |
-| react-i18next | 17.0.20 | MIT | https://github.com/i18next/react-i18next |
 | react-is | 16.13.1 | MIT | https://reactjs.org/ |
 | react-redux | 9.3.0 | MIT | https://github.com/reduxjs/react-redux |
 | react-remove-scroll | 2.7.2 | MIT | https://github.com/theKashey/react-remove-scroll#readme |
@@ -373,6 +403,7 @@ Packages: 631
 | strnum | 2.2.3 | MIT | https://github.com/NaturalIntelligence/strnum#readme |
 | stubs | 3.0.0 | MIT | https://github.com/stephenplusplus/stubs |
 | styled-jsx | 5.1.6 | MIT | https://github.com/vercel/styled-jsx#readme |
+| supports-color | 7.2.0 | MIT | https://github.com/chalk/supports-color#readme |
 | suspend-react | 0.1.3 | MIT | https://github.com/pmndrs/suspend-react#readme |
 | tailwind-merge | 3.5.0 | MIT | https://github.com/dcastil/tailwind-merge |
 | thirty-two | 1.0.2 | MIT | https://github.com/chrisumbel/thirty-two#readme |
@@ -388,6 +419,7 @@ Packages: 631
 | tsyringe | 4.10.0 | MIT | https://github.com/Microsoft/tsyringe#readme |
 | tunnel-rat | 0.1.2 | MIT | https://github.com/pmndrs/tunnel-rat#readme |
 | undici-types | 6.21.0 | MIT | https://undici.nodejs.org |
+| update-browserslist-db | 1.3.3 | MIT | https://github.com/browserslist/update-db#readme |
 | use-callback-ref | 1.3.3 | MIT | https://www.npmjs.com/package/use-callback-ref |
 | use-intl | 4.14.5 | MIT | https://next-intl.dev |
 | use-sidecar | 1.1.3 | MIT | https://github.com/theKashey/use-sidecar |
@@ -411,7 +443,7 @@ Packages: 631
 | zustand | 4.5.7 | MIT | https://github.com/pmndrs/zustand |
 | zustand | 5.0.13 | MIT | https://github.com/pmndrs/zustand |
 
-## Apache-2.0 (150)
+## Apache-2.0 (151)
 
 | Package | Version | Licence | Source |
 | --- | --- | --- | --- |
@@ -563,10 +595,11 @@ Packages: 631
 | promise-worker-transferable | 1.0.4 | Apache-2.0 | https://github.com/terikon/promise-worker-transferable#readme |
 | proto3-json-serializer | 3.0.4 | Apache-2.0 | https://github.com/googleapis/google-cloud-node-core#readme |
 | reflect-metadata | 0.2.2 | Apache-2.0 | http://rbuckton.github.io/reflect-metadata |
+| sharp | 0.35.5 | Apache-2.0 | https://sharp.pixelplumbing.com |
 | teeny-request | 10.1.2 | Apache-2.0 | https://github.com/googleapis/google-cloud-node-core/tree/main/packages/teeny-request |
 | teeny-request | 9.0.0 | Apache-2.0 | https://github.com/googleapis/google-cloud-node-core/tree/main/packages/teeny-request |
 
-## ISC (40)
+## ISC (43)
 
 | Package | Version | Licence | Source |
 | --- | --- | --- | --- |
@@ -584,6 +617,7 @@ Packages: 631
 | d3-time-format | 4.1.0 | ISC | https://d3js.org/d3-time-format/ |
 | d3-timer | 3.0.1 | ISC | https://d3js.org/d3-timer/ |
 | dns-zonefile | 0.2.10 | ISC | https://github.com/elgs/dns-zonefile#readme |
+| electron-to-chromium | 1.5.444 | ISC | https://github.com/Kilian/electron-to-chromium#readme |
 | foreground-child | 3.3.1 | ISC | https://github.com/tapjs/foreground-child#readme |
 | get-caller-file | 2.0.5 | ISC | https://github.com/stefanpenner/get-caller-file#readme |
 | glob | 10.5.0 | ISC | https://github.com/isaacs/node-glob#readme |
@@ -591,7 +625,7 @@ Packages: 631
 | internmap | 2.0.3 | ISC | https://github.com/mbostock/internmap/ |
 | isexe | 2.0.0 | ISC | https://github.com/isaacs/isexe#readme |
 | lru-cache | 10.4.3 | ISC | https://github.com/isaacs/node-lru-cache#readme |
-| lucide-react | 1.47.0 | ISC | https://lucide.dev |
+| lru-cache | 5.1.1 | ISC | https://github.com/isaacs/node-lru-cache#readme |
 | lucide-react | 1.59.0 | ISC | https://lucide.dev |
 | minimalistic-assert | 1.0.1 | ISC | https://github.com/calvinmetcalf/minimalistic-assert |
 | minimatch | 9.0.9 | ISC | https://github.com/isaacs/minimatch#readme |
@@ -600,6 +634,7 @@ Packages: 631
 | potpack | 1.0.2 | ISC | https://mapbox.github.io/potpack/ |
 | require-main-filename | 2.0.0 | ISC | https://github.com/yargs/require-main-filename#readme |
 | rimraf | 5.0.10 | ISC | https://github.com/isaacs/rimraf#readme |
+| semver | 6.3.1 | ISC | https://github.com/npm/node-semver#readme |
 | semver | 7.8.5 | ISC | https://github.com/npm/node-semver#readme |
 | set-blocking | 2.0.0 | ISC | https://github.com/yargs/set-blocking#readme |
 | signal-exit | 4.1.0 | ISC | https://github.com/tapjs/signal-exit#readme |
@@ -608,6 +643,7 @@ Packages: 631
 | wrappy | 1.0.2 | ISC | https://github.com/npm/wrappy |
 | y18n | 4.0.3 | ISC | https://github.com/yargs/y18n |
 | y18n | 5.0.8 | ISC | https://github.com/yargs/y18n |
+| yallist | 3.1.1 | ISC | https://github.com/isaacs/yallist#readme |
 | yargs-parser | 18.1.3 | ISC | https://github.com/yargs/yargs-parser#readme |
 | yargs-parser | 21.1.1 | ISC | https://github.com/yargs/yargs-parser#readme |
 
@@ -655,13 +691,6 @@ Packages: 631
 | tslib | 1.14.1 | 0BSD | https://www.typescriptlang.org/ |
 | tslib | 2.8.1 | 0BSD | https://www.typescriptlang.org/ |
 
-## MIT OR Apache-2.0 (2)
-
-| Package | Version | Licence | Source |
-| --- | --- | --- | --- |
-| @tauri-apps/plugin-autostart | 2.5.1 | MIT OR Apache-2.0 | https://github.com/tauri-apps/plugins-workspace#readme |
-| @tauri-apps/plugin-opener | 2.5.5 | MIT OR Apache-2.0 | https://github.com/tauri-apps/plugins-workspace#readme |
-
 ## MPL-2.0 (2)
 
 | Package | Version | Licence | Source |
@@ -687,12 +716,6 @@ Packages: 631
 | Package | Version | Licence | Source |
 | --- | --- | --- | --- |
 | pako | 2.2.0 | (MIT AND Zlib) | https://github.com/nodeca/pako#readme |
-
-## Apache-2.0 OR MIT (1)
-
-| Package | Version | Licence | Source |
-| --- | --- | --- | --- |
-| @tauri-apps/api | 2.11.1 | Apache-2.0 OR MIT | https://github.com/tauri-apps/tauri#readme |
 
 ## BSD-2-Clause (1)
 

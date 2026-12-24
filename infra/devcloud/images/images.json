@@ -16,7 +16,7 @@
       "toolchain": "node24",
       "os": "linux",
       "bake": "node infra/devcloud/images/bake.mjs --toolchain node24 --lock pnpm-lock.yaml --workspace pnpm-workspace.yaml",
-      "carries": ["node 24 + pnpm 12", "github runner", "pnpm store warmed from the lockfile"],
+      "carries": ["node 24 + pnpm 12", "python 3.12 + uv (since 2026-12-24: codai-cc gate:platform pool suites)", "github runner", "pnpm store warmed from the lockfile"],
       "maxAgeDays": 45
     },
     "devcloud-ci-polyglot": {

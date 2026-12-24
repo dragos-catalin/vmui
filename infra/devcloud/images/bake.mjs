@@ -22,6 +22,12 @@ const HERE = path.dirname(fileURLToPath(import.meta.url));
 const argv = process.argv.slice(2);
 const opt = (k, d) => { const i = argv.indexOf(`--${k}`); return i >= 0 ? argv[i + 1] : d; };
 const flag = (k) => argv.includes(`--${k}`);
+/** Boot disk type for the bake VM: c4d/c4/n4/c3/c3d need hyperdisk; n2/n2d/c2d/e2/t2d need pd-*. */
+export function bakeDiskType(machine, override = '') {
+  if (override) return override;
+  return /^(c4d|c4a|c4|n4|c3d|c3)-/.test(String(machine)) ? 'hyperdisk-balanced' : 'pd-balanced';
+}
+
 export const TOOLCHAINS = {
   node24: { diskGb: 30, store: true },
   'android-jdk21': { diskGb: 40, store: false },
@@ -57,6 +63,9 @@ const CFG = {
   bucket: opt('bucket', process.env.BUCKET || 'dragos-devcloud-devcloud-jobs'),
   zones: (opt('zones', 'europe-west4-a,europe-west4-b,europe-west4-c')).split(','),
   machine: opt('machine', 'c4d-highcpu-16'),
+  // c4d/n4/c4 boot only from hyperdisk; n2/c2d/e2 only from pd-*. --machine n2-standard-16 when the c4d
+  // CPUS_PER_VM_FAMILY quota (8 in europe-west4, 2026-12-24) refuses a 16-vCPU c4d bake VM.
+  diskType: opt('disk-type', ''),
   keep: Number(opt('keep', '3')),
   runnerVersion: opt('runner-version', '2.338.0'),
   pnpmVersion: opt('pnpm-version', '12.9.1'),
@@ -228,7 +237,7 @@ async function main() {
     for (const z of CFG.zones) {
       const body = {
         name: vm, machineType: `zones/${z}/machineTypes/${CFG.machine}`,
-        disks: [{ boot: true, autoDelete: true, initializeParams: { sourceImage: os.sourceImage, diskSizeGb: String(tc.diskGb), diskType: `zones/${z}/diskTypes/hyperdisk-balanced` } }],
+        disks: [{ boot: true, autoDelete: true, initializeParams: { sourceImage: os.sourceImage, diskSizeGb: String(tc.diskGb), diskType: `zones/${z}/diskTypes/${bakeDiskType(CFG.machine, CFG.diskType)}` } }],
         networkInterfaces: [{ network: 'global/networks/default', accessConfigs: [{ type: 'ONE_TO_ONE_NAT', name: 'External NAT' }] }],
         scheduling: { provisioningModel: model, instanceTerminationAction: 'DELETE', maxRunDuration: { seconds: String((maxMin + 15 + os.stopWaitMin) * 60) }, automaticRestart: false, onHostMaintenance: 'TERMINATE' },
         serviceAccounts: [],

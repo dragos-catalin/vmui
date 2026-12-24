@@ -60,13 +60,13 @@ runs-on: ${{ (inputs.runner == 'github' || vars.DEVCLOUD_FALLBACK == '1') && 'ub
 - **Always name a toolchain label** (`devcloud-node24` when nothing else). GitHub gives a queued job to ANY idle
   runner whose labels are a superset of the job's: a VM made for `[linux-4, android-jdk21]` took a plain
   `[linux-4]` job and left its own job queued forever (brivio run 38501083333).
-- `devcloud-linux-4` (n2-highcpu-4, 4 GB, 50 GB pd-standard) is for 1-5 min jobs (lint gates, release helpers, crons).
+- `devcloud-linux-4` (n2-standard-4, 16 GB, 50 GB pd-standard) is for 1-5 min jobs (lint gates, release helpers, crons). Not n2-highcpu-4: 4 GB OOMs knip in gate:platform.
 
 ## Runner shapes and launch budgets (2026-12-23, runner project codai-training-2 / europe-west4)
 
 | profile                   | machine              | disk               |
 | ------------------------- | -------------------- | ------------------ |
-| `devcloud-linux-4`        | `n2-highcpu-4`       | 50 GB pd-standard  |
+| `devcloud-linux-4`        | `n2-standard-4`      | 50 GB pd-standard  |
 | `devcloud-linux-16`       | `n2-standard-16`     | 100 GB pd-balanced |
 | `devcloud-linux-32`       | `n2-custom-32-65536` | 150 GB pd-balanced |
 | `devcloud-win-16`         | `n2-standard-16`     | 150 GB pd-balanced |

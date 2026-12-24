@@ -39,6 +39,7 @@ overrides:
   "postcss@8": ">=8.5.18 <9"
   "browserslist@4": ">=4.28.7 <5"
   "fflate@0": ">=0.8.3 <1"
+  "es-toolkit@1": ">=1.53.1 <2"
   "uuid@<11.1.1": ">=11.1.1"
   # GHSA-68fv-2mgg-jv7q (8.7) via next/postcss; GHSA-587h-7wmj-h5pm (7.5) via vitest.
   "source-map-js@1": ">=1.2.2 <2"

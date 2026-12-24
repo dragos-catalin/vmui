@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
-import { verifySignature, pickProfile, costUsd, vmName, appJwt, handle, PROFILES, imageFamily, imagePin, bootSecFromSerial, shouldFallback, capacityOk, rerunPath, isAbort, ownerOf, fallbackVarRequests, usesFallbackVar, FALLBACK_VAR, stockImage, startupItem, runnerLabels, labelKey, planBackfill, backfillVmName } from './server.mjs';
+import { verifySignature, pickProfile, costUsd, vmName, appJwt, handle, PROFILES, imageFamily, imagePin, bootSecFromSerial, shouldFallback, capacityOk, rerunPath, isAbort, ownerOf, fallbackVarRequests, usesFallbackVar, FALLBACK_VAR, stockImage, startupItem, runnerLabels, labelKey, planBackfill, backfillVmName, surplusIdleRunners } from './server.mjs';
 
 test('reconcile: labelKey ignores OS/arch labels, order and case; accepts GitHub runner label objects', () => {
   assert.equal(labelKey(['self-hosted', 'devcloud-linux-4']), 'devcloud-linux-4,self-hosted');
@@ -22,6 +22,22 @@ test('reconcile: planBackfill starts oldest uncovered jobs up to the free slots'
   // One idle linux-4 runner covers the oldest linux-4 job; 2 free slots.
   assert.deepEqual(planBackfill(jobs, [labelKey(L4)], 2, now, 24 * 3600000).map((j) => j.id), [2, 3]);
   assert.deepEqual(planBackfill(jobs, [], 0, now, 24 * 3600000), []);
+});
+
+test('reconcile: surplusIdleRunners reaps idle runners with no queued job for their labels (cancelled before pickup)', () => {
+  const now = Date.parse('2026-12-23T23:20:00Z');
+  const L16 = ['self-hosted', 'devcloud-linux-16', 'devcloud-node24'];
+  const L4 = ['self-hosted', 'devcloud-linux-4'];
+  const idle = [
+    { name: 'gha-159001995988-b96778', key: labelKey(L16), createdMs: now - 11 * 60000 }, // its job was cancelled
+    { name: 'gha-1-b1', key: labelKey(L4), createdMs: now - 15 * 60000 },
+    { name: 'gha-2-b1', key: labelKey(L4), createdMs: now - 2 * 60000 }, // too young: may still be booting into a job
+  ];
+  const jobs = [{ id: 7, labels: L4 }];
+  assert.deepEqual(surplusIdleRunners(idle, jobs, now).map((r) => r.name), ['gha-159001995988-b96778']);
+  // A queued linux-16 job keeps the linux-16 runner; no queued jobs at all frees every old idle runner.
+  assert.deepEqual(surplusIdleRunners(idle, [...jobs, { id: 8, labels: L16 }], now), []);
+  assert.deepEqual(surplusIdleRunners(idle, [], now).map((r) => r.name), ['gha-159001995988-b96778', 'gha-1-b1']);
 });
 
 test('reconcile: backfill VM name is stable within 10 minutes and a valid GCE name', () => {
@@ -119,12 +135,13 @@ test('pickProfile needs self-hosted plus a devcloud label', () => {
   assert.equal(pickProfile(['self-hosted', 'linux']), null);
   assert.equal(pickProfile(['self-hosted', 'devcloud-linux-16']).machine, 'n2-standard-16');
   assert.equal(pickProfile(['Self-Hosted', 'DEVCLOUD-LINUX-32']).machine, 'n2-custom-32-65536');
-  assert.equal(pickProfile(['self-hosted', 'devcloud-linux-4']).machine, 'n2-highcpu-4');
+  assert.equal(pickProfile(['self-hosted', 'devcloud-linux-4']).machine, 'n2-standard-4');
+  assert.ok(pickProfile(['self-hosted', 'devcloud-linux-4']).memGb >= 8, 'linux-4 needs >= 8 GB (knip OOM on 4 GB)');
   assert.equal(pickProfile(['self-hosted', 'devcloud-linux-4', 'devcloud-android-jdk21']).toolchain, 'android-jdk21');
 });
 
 test('pickProfile serves Dependabot labeled-runner jobs (single custom label) on the small VM', () => {
-  assert.equal(pickProfile(['devcloud-dependabot']).machine, 'n2-highcpu-4');
+  assert.equal(pickProfile(['devcloud-dependabot']).machine, 'n2-standard-4');
   assert.equal(pickProfile(['DEVCLOUD-DEPENDABOT']).toolchain, 'node24');
   assert.equal(pickProfile(['dependabot']), null);
   assert.equal(pickProfile(['devcloud-dependabot', 'ubuntu-latest']), null);

@@ -2,7 +2,10 @@
 # devcloud DC-042: provision a CI runner image on a throwaway bake VM (stock Ubuntu 24.04).
 # Toolchain (metadata `toolchain`): node24 | android-jdk21 | rust-tauri-linux | rust-tauri-win | python-uv | flutter | polyglot | coq
 #   node24           node 24 + pnpm (codai packageManager) + chrome + actions runner (+ node in the runner
-#                    tool cache, so setup-node is a no-op) + git/jq/zstd/build-essential/python3
+#                    tool cache, so setup-node is a no-op) + git/jq/zstd/build-essential/python3 + uv
+#                    (2026-12-24: codai-cc gate:platform's codai1/kdwn pool suites resolve aiohttp +
+#                    fakeredis through `uv run --with`; without uv they fell back to bare python3 and
+#                    failed ModuleNotFoundError, codai-cc job 158984552666)
 #   android-jdk21    node24 + Temurin 21 + Android SDK (cmdline-tools, platform/build-tools, NDK)
 #   rust-tauri-linux node24 + rustup stable + Tauri 2 Linux deps (webkit2gtk-4.1, appindicator, rsvg)
 #   rust-tauri-win   rust-tauri-linux + Windows cross build (DC-047): rustup target x86_64-pc-windows-msvc,
@@ -29,7 +32,7 @@ fail() { echo "::image-setup failed $STEP"; sync; shutdown -h now; exit 1; }
 step() { STEP="$1"; echo "::step $1 +$(( $(date +%s) - T0 ))s"; }
 has() { case " $LAYERS " in *" $1 "*) return 0 ;; *) return 1 ;; esac; }
 case "$TC" in
-  node24) LAYERS="base" ;;
+  node24) LAYERS="base python" ;;
   android-jdk21) LAYERS="base jdk android" ;;
   rust-tauri-linux) LAYERS="base rust" ;;
   rust-tauri-win) LAYERS="base rust win" ;;
@@ -236,14 +239,15 @@ if has coq; then
   echo "::coq $(sudo -u runner -H bash -c 'eval $(opam env --switch=coq --set-switch) && coqc --version' | head -1) vo=$(ls /opt/busycoq/verify/*.vo 2>/dev/null | wc -l)"
 fi
 
-# PATH for job steps: the runner reads .path (one entry per line, prepended).
+# PATH for job steps, as ONE colon-separated line: runsvc.sh does `export PATH=$(cat .path)` and
+# runner-startup.sh exports it before run.sh (which does not read .path itself).
 {
   echo /home/runner/.cargo/bin; echo /home/runner/.local/bin; echo /home/runner/flutter/bin
   [ -f /etc/devcloud-llvm ] && . /etc/devcloud-llvm && echo "$LLVM_BIN"
   echo /opt/android-sdk/platform-tools; echo /opt/android-sdk/cmdline-tools/latest/bin
   has coq && echo /home/runner/.opam/coq/bin
   echo /usr/local/sbin; echo /usr/local/bin; echo /usr/sbin; echo /usr/bin; echo /sbin; echo /bin
-} > "$R/.path"
+} | paste -sd: > "$R/.path"
 chown runner:runner "$R/.env" "$R/.path"
 
 if has store; then
