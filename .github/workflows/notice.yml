@@ -1,0 +1,82 @@
+# Fast NOTICE.md gate for dependency changes. A lockfile refresh (e.g. a security bump) can add
+# production packages, which makes NOTICE.md stale; 'node / verify' only reports that after lint,
+# typecheck and tests (PR #20). This runs just the notice check, only when the inputs changed.
+# The same check stays in 'node / verify' (ci.yml `extra:`) as the backstop.
+name: notice
+
+on:
+  pull_request:
+    paths:
+      - pnpm-lock.yaml
+      - package.json
+      - pnpm-workspace.yaml
+      - NOTICE.md
+      - scripts/notice.mjs
+      - src/lib/legal/notice-core.ts
+      - .github/workflows/notice.yml
+  workflow_dispatch:
+
+concurrency:
+  group: notice-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: notice check
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      CI: "1"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # Same toolchain and pnpm store cache as node-ci.yml (dragos-catalin/workflows@v1) 'verify'.
+      - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413 # v6.1.0
+        with:
+          package_json_file: package.json
+
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version-file: .nvmrc
+
+      - name: pnpm store path
+        id: store
+        shell: bash
+        run: echo "path=$(pnpm store path --silent)" >> "$GITHUB_OUTPUT"
+
+      # Restore only: 'verify' saves the store under the same key.
+      - name: Restore pnpm store
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ steps.store.outputs.path }}
+          key: pnpm-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
+          restore-keys: pnpm-${{ runner.os }}-
+
+      # `pnpm licenses list --prod` reads installed packages; no build scripts are needed for that.
+      - name: Install
+        run: pnpm install --frozen-lockfile --prefer-offline --ignore-scripts
+
+      - name: NOTICE.md up to date
+        id: notice
+        run: node scripts/notice.mjs --check
+
+      - name: How to fix
+        if: ${{ failure() && steps.notice.outcome == 'failure' }}
+        run: |
+          echo "::error title=NOTICE.md is stale::Run: pnpm install && pnpm notice && git add NOTICE.md && git commit -m 'chore: regenerate NOTICE.md' (pnpm notice = node scripts/notice.mjs)"
+          {
+            echo "### NOTICE.md is stale or a licence is not allowed"
+            echo
+            echo '```sh'
+            echo 'pnpm install'
+            echo 'node scripts/notice.mjs   # or: pnpm notice'
+            echo 'git add NOTICE.md && git commit -m "chore: regenerate NOTICE.md"'
+            echo '```'
+            echo
+            echo "A disallowed licence is fixed in src/lib/legal/notice-core.ts (allow-list / verified override) or by replacing the package."
+          } >> "$GITHUB_STEP_SUMMARY"
