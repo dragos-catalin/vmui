@@ -54,6 +54,9 @@ export const CFG = {
   reconcileSec: Number(env('RECONCILE_SEC', '120')),
   // GitHub fails a job queued longer than 24 h, so older ones are not worth a VM.
   maxQueueAgeH: Number(env('MAX_QUEUE_AGE_H', '24')),
+  // Comma-separated GitHub job ids served before everything else (before the event rank), e.g. a gate the owner
+  // needs next. Every other filter (labels/profile, max age, idle-runner cover, slot/vCPU/SSD budget) still applies.
+  priorityJobs: env('PRIORITY_JOBS', '').split(',').map((s) => s.trim()).filter(Boolean),
   idleMin: Number(env('IDLE_MIN', '20')),
   capacityWindowMin: Number(env('CAPACITY_WINDOW_MIN', '30')),
   imageProject: env('IMAGE_PROJECT', env('RUNNER_PROJECT', 'codai-training')),
@@ -247,13 +250,18 @@ export function labelKey(labels) {
 const EVENT_RANK = { pull_request: 0, pull_request_target: 0, merge_group: 0, push: 1, workflow_dispatch: 1 };
 export function eventRank(event) { return event in EVENT_RANK ? EVENT_RANK[event] : event ? 2 : 1; }
 
-export function planBackfill(jobs, idleKeys, free, now = Date.now(), maxAgeMs = CFG.maxQueueAgeH * 3600000, vcpuFree = Infinity, vcpuMax = CFG.maxVcpu, ssdFree = Infinity, ssdMax = CFG.maxSsdGb) {
+// PRIORITY_JOBS ids sort first (0), everything else after (1).
+export function priorityRank(job, priority = CFG.priorityJobs) {
+  return priority.length && priority.some((id) => String(id) === String(job.id)) ? 0 : 1;
+}
+
+export function planBackfill(jobs, idleKeys, free, now = Date.now(), maxAgeMs = CFG.maxQueueAgeH * 3600000, vcpuFree = Infinity, vcpuMax = CFG.maxVcpu, ssdFree = Infinity, ssdMax = CFG.maxSsdGb, priority = CFG.priorityJobs) {
   const spare = new Map();
   for (const k of idleKeys) spare.set(k, (spare.get(k) || 0) + 1);
   const out = [];
   let left = vcpuFree;
   let ssdLeft = ssdFree;
-  for (const j of [...jobs].sort((a, b) => eventRank(a.event) - eventRank(b.event) || Date.parse(a.createdAt) - Date.parse(b.createdAt))) {
+  for (const j of [...jobs].sort((a, b) => priorityRank(a, priority) - priorityRank(b, priority) || eventRank(a.event) - eventRank(b.event) || Date.parse(a.createdAt) - Date.parse(b.createdAt))) {
     if (out.length >= free) break;
     const p = pickProfile(j.labels);
     if (!p || now - Date.parse(j.createdAt) > maxAgeMs) continue;
