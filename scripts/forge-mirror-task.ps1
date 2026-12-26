@@ -6,6 +6,10 @@
 #    - FORGE_ALERT_NTFY     in .private/forge.env  -> ntfy topic URL (plain-text POST)
 #    - always: .copilot-tmp/forge-mirror/ALERT.txt + last-run.json
 #
+#  The stick is kept unplugged, so its absence is not an alert: the heartbeat alerts only when
+#  the last stick snapshot is older than 9 days or its read-back check failed (stick-state.json,
+#  see Get-StickStatus in forge-backup-sets.ps1).
+#
 #  pwsh -NoProfile -File scripts/forge-mirror-task.ps1 [-MirrorOnly]
 [CmdletBinding()]
 param(
@@ -14,6 +18,8 @@ param(
 )
 $ErrorActionPreference = 'Continue'
 $root = Split-Path $PSScriptRoot -Parent
+. (Join-Path $PSScriptRoot 'forge-backup-sets.ps1')
+$resticExe = try { Resolve-ResticExe } catch { 'restic' }
 $envFile = Join-Path $root '.private\forge.env'
 $cfg = @{}
 if (Test-Path $envFile) { Get-Content $envFile | ForEach-Object { if ($_ -match '^([^=]+)=(.*)$') { $cfg[$matches[1]] = $matches[2] } } }
@@ -75,16 +81,22 @@ if (-not $MirrorOnly -and $isSunday) {
   & pwsh -NoProfile -File (Join-Path $PSScriptRoot 'forge-verify-restore.ps1') *>> $runLog
   if ($LASTEXITCODE -ne 0) { Send-ForgeAlert 'Forgejo restore drill FAILED' ((Get-Content $runLog -Tail 30) -join "`n") }
 
-  $restic = Join-Path $PSScriptRoot 'forge-restic.ps1'
-  if (Test-Path $restic) {
+  $resticScript = Join-Path $PSScriptRoot 'forge-restic.ps1'
+  if (Test-Path $resticScript) {
     "weekly jobs: restic" | Add-Content $runLog
-    & pwsh -NoProfile -File $restic -Local *>> $runLog
+    & pwsh -NoProfile -File $resticScript -Local *>> $runLog
+    if ($LASTEXITCODE -ne 0) { Send-ForgeAlert 'restic local FAILED' ((Get-Content $runLog -Tail 30) -join "`n") }
     # the offsite leg runs only once its bucket + keys are configured (scripts/forge-offsite-setup.ps1)
     if ($cfg['RESTIC_REPOSITORY_OFFSITE']) {
       "weekly jobs: restic offsite" | Add-Content $runLog
-      & pwsh -NoProfile -File $restic -Offsite *>> $runLog
+      & pwsh -NoProfile -File $resticScript -Offsite *>> $runLog
       if ($LASTEXITCODE -ne 0) { Send-ForgeAlert 'restic offsite FAILED' ((Get-Content $runLog -Tail 30) -join "`n") }
     }
+    # Read part of the data back: on 2026-12-26 the stick handed back silently corrupted packs
+    # that only a read found. -Check reads 5% of H: per week and checks the Pi repo's structure.
+    "weekly jobs: restic check" | Add-Content $runLog
+    & pwsh -NoProfile -File $resticScript -Check *>> $runLog
+    if ($LASTEXITCODE -ne 0) { Send-ForgeAlert 'restic check FAILED' ((Get-Content $runLog -Tail 30) -join "`n") }
   }
 
   # 3-2-1: remind the owner to run the physical "hidden stick" backup and unplug it.
@@ -112,7 +124,7 @@ function Get-ResticCopy([string]$repo) {
     if (-not $out.present) { return $out }
   }
   try {
-    $raw = & restic -r $repo --password-file $passFile snapshots --json 2>$null | ConvertFrom-Json
+    $raw = & $resticExe -r $repo --password-file $passFile snapshots --json 2>$null | ConvertFrom-Json
     $snaps = @($raw)
     $out.snapshots = $snaps.Count
     $out.lastSnapshot = ($snaps | Sort-Object time | Select-Object -Last 1).time
@@ -125,27 +137,13 @@ function Get-ResticCopy([string]$repo) {
 
 $resticHost = Get-ResticCopy 'H:\restic\gh'
 
-$stick = [ordered]@{ present = $false; snapshots = 0; lastSnapshot = $null; drive = $null }
-foreach ($d in 'D', 'E', 'F', 'G', 'H') {
-  if (Test-Path "${d}:\.forge-stick") {
-    $copy = Get-ResticCopy "${d}:\restic-gh"
-    $stick.present = $true
-    $stick.drive = "${d}:"
-    $stick.snapshots = $copy.snapshots
-    $stick.lastSnapshot = $copy.lastSnapshot
-    break
-  }
-}
-
-# 3-2-1: the stick is the offsite leg and only exists while plugged in. If no stick snapshot
-# was taken in the last 9 days, the weekly reminder was missed - say so, do not stay silent.
-$stickAgeDays = $null
-if ($stick.lastSnapshot) { $stickAgeDays = [int]((Get-Date) - ([datetime]$stick.lastSnapshot)).TotalDays }
-if (-not $stick.present -or $stick.snapshots -eq 0 -or ($null -ne $stickAgeDays -and $stickAgeDays -gt 9)) {
-  $why = if (-not $stick.present) { 'stick-ul nu este conectat' }
-         elseif ($stick.snapshots -eq 0) { 'stick-ul nu are niciun snapshot' }
-         else { "ultimul snapshot pe stick are $stickAgeDays zile" }
-  Send-ForgeAlert 'Backup pe stick INTARZIAT' "$why`nRuleaza: pwsh -NoProfile -File scripts\forge-weekly-stick.ps1 -DoIt`nApoi scoate stick-ul si pastreaza-l in alt loc."
+# 3-2-1: the stick is the offsite-by-separation leg, so it is NORMALLY unplugged. While it is
+# away its freshness comes from stick-state.json; only a snapshot older than 9 days, or a failed
+# read-back check, raises the alert - an absent stick alone no longer does (it did every night).
+$stick = Get-StickStatus -StateFile (Join-Path $logDir 'stick-state.json') -LastRunFile (Join-Path $logDir 'last-run.json') `
+  -Probe { param($repo) Get-ResticCopy $repo }
+if ($stick.alert) {
+  Send-ForgeAlert 'Backup pe stick INTARZIAT' "$($stick.alert)`nRuleaza: pwsh -NoProfile -File scripts\forge-weekly-stick.ps1 -DoIt`nApoi scoate stick-ul si pastreaza-l in alt loc."
 }
 
 # the offsite copy (cloud bucket) - probed only when configured, so an unconfigured

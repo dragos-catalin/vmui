@@ -2,12 +2,16 @@
 #  git mirror does NOT give you: protection against a force-push, an accidental repo
 #  delete, or corruption, and a copy that does not depend on GitHub.
 #
-#    -Local   : Pi  -> /srv/data/restic     (the forge bare repos + DB)
-#               H:  -> H:\restic\gh         (E:\gh working trees + .git, minus build junk)
-#    -Offsite : -> the R2/B2 repo from .private/forge.env (independent of GitHub & the Pi)
-#    -Status  : list snapshots
-#    -Check   : restic check (structure + data subset)
-#    -Restore : -Snapshot <id> -Target <dir>
+#    -Local      : Pi  -> /srv/data/restic     (the forge bare repos + DB)
+#                  H:  -> H:\restic\gh         (E:\gh working trees + .git, minus build junk,
+#                                               + the operator environment, see forge-backup-sets.ps1)
+#    -Offsite    : -> the offsite repo from .private/forge.env (E:\gh\codai, the forge git data,
+#                  the operator environment)
+#    -OperatorEnv: only the operator environment, to H: and the offsite repo (run it right after
+#                  creating a new signing key)
+#    -Status     : list snapshots
+#    -Check      : restic check (structure + -CheckSubset of the data, default 5%)
+#    -Restore    : -Snapshot <id> -Target <dir>
 #
 #  pwsh -NoProfile -File scripts/forge-restic.ps1 -Local
 #  pwsh -NoProfile -File scripts/forge-restic.ps1 -Status
@@ -21,8 +25,12 @@ param(
   [string] $OffsiteRepo = $null,
   [string[]] $OffsiteRoots = @('E:\gh\codai'),
   [string] $ForgeStage = 'E:\forge-stage',
+  # defaults to this checkout's; pass it to run a copy of the script from a worktree
+  [string] $PassFile = (Join-Path (Split-Path $PSScriptRoot -Parent) '.private\restic-pass'),
+  [string] $CheckSubset = '5%',
   [switch] $Local,
   [switch] $Offsite,
+  [switch] $OperatorEnv,
   [switch] $Status,
   [switch] $Check,
   [switch] $Restore,
@@ -44,8 +52,9 @@ param(
 )
 $ErrorActionPreference = 'Stop'
 $repoRoot = Split-Path $PSScriptRoot -Parent   # NOT $root: PowerShell is case-insensitive and $root would clobber $Root
+. (Join-Path $PSScriptRoot 'forge-backup-sets.ps1')
 $cfgFile = Join-Path $repoRoot '.private\forge.env'
-$passFile = Join-Path $repoRoot '.private\restic-pass'
+# $passFile IS the -PassFile parameter (case-insensitive names); do not reassign it here.
 $cfg = @{}
 if (Test-Path $cfgFile) { Get-Content $cfgFile | ForEach-Object { if ($_ -match '^([^=]+)=(.*)$') { $cfg[$matches[1]] = $matches[2] } } }
 $keep = @('--keep-daily', '7', '--keep-weekly', '4', '--keep-monthly', '6', '--keep-yearly', '1')
@@ -62,7 +71,7 @@ $pass = Get-Content $passFile -Raw
 $piPassExists = (ssh -o BatchMode=yes $Pi 'test -f /srv/data/.restic-pass && echo yes || echo no').Trim()
 if ($piPassExists -ne 'yes') { $pass | ssh -o BatchMode=yes $Pi 'cat > /srv/data/.restic-pass && chmod 600 /srv/data/.restic-pass' }
 
-$restic = (Get-Command restic -ErrorAction Stop).Source
+$restic = Resolve-ResticExe
 
 function Restic([string[]]$a) {
   & $restic @a
@@ -82,6 +91,38 @@ function Restic([string[]]$a) {
   if ($rc -ne 0) { throw "restic $($a[0..1] -join ' ') failed ($rc)" }
 }
 
+function Resolve-OffsiteRepo {
+  $r = if ($OffsiteRepo) { $OffsiteRepo } else { $cfg['RESTIC_REPOSITORY_OFFSITE'] }
+  # Credentials: only the s3: backend needs explicit keys. gs: uses Application Default
+  # Credentials (gcloud auth application-default login), so nothing secret goes in forge.env.
+  if ($r -and $r -notmatch '^gs:') {
+    foreach ($k in 'AWS_ACCESS_KEY_ID', 'AWS_SECRET_ACCESS_KEY') {
+      if (-not (Get-Item "env:$k" -ErrorAction SilentlyContinue) -and $cfg[$k]) { Set-Item "env:$k" $cfg[$k] }
+    }
+  }
+  return $r
+}
+
+$script:tasksExported = $false
+function Backup-OperatorEnv([string]$Repo) {
+  # The operator environment (forge-backup-sets.ps1) as its own snapshot, tagged operator-env.
+  if (-not $script:tasksExported) { [void](Export-TaskDefinitions); $script:tasksExported = $true }
+  $paths = @(Get-OperatorEnvPaths -RepoRoot (Split-Path (Split-Path $passFile -Parent) -Parent))
+  $list = Join-Path ([IO.Path]::GetTempPath()) ('operator-env-' + [guid]::NewGuid().ToString('N') + '.txt')
+  try {
+    Write-PathList $paths $list
+    Write-Host "== operator environment ($($paths.Count) paths) -> $Repo =="
+    $a = @('-r', $Repo, 'backup', '--files-from-verbatim', $list, '--host', $env:COMPUTERNAME, '--tag', 'operator-env')
+    foreach ($e in $OperatorEnvExcludes) { $a += @('--exclude', $e) }
+    Restic $a
+    # Its path list changes as keys and folders appear, and restic groups by paths by default:
+    # thin it per tag, or every run would be a group of its own and never expire.
+    Restic (@('-r', $Repo, 'forget', '--compact', '--tag', 'operator-env', '--group-by', 'host,tags') + $keep)
+  } finally {
+    Remove-Item -LiteralPath $list -ErrorAction SilentlyContinue
+  }
+}
+
 if ($Status) {
   Write-Host '== host repo (H:) =='; if (Test-Path $HostRepo) { Restic @('-r', $HostRepo, 'snapshots', '--compact') } else { Write-Host 'not created yet' }
   $piState = ssh -o BatchMode=yes $Pi "test -f $PiRepo/config && RESTIC_PASSWORD_FILE=/srv/data/.restic-pass restic -r $PiRepo snapshots --compact || echo 'not created yet'"
@@ -90,7 +131,10 @@ if ($Status) {
   return
 }
 if ($Check) {
-  Write-Host '== check host =='; Restic @('-r', $HostRepo, 'check')
+  Write-Host '== check host =='
+  $chk = @('-r', $HostRepo, 'check')
+  if ($CheckSubset) { $chk += "--read-data-subset=$CheckSubset" }
+  Restic $chk
   Write-Host '== check pi =='; ssh -o BatchMode=yes $Pi "RESTIC_PASSWORD_FILE=/srv/data/.restic-pass restic -r $PiRepo check 2>&1 | tail -5"
   if ($LASTEXITCODE -ne 0) { throw 'pi restic check failed' }
   return
@@ -124,19 +168,13 @@ if ($Local) {
   try { Restic @('-r', $HostRepo, 'cat', 'config') } catch { Restic @('-r', $HostRepo, 'init') }
   $exArgs = @(); foreach ($e in $Exclude) { $exArgs += @('--exclude', $e) }
   Restic (@('-r', $HostRepo, 'backup', $Root, '--host', $env:COMPUTERNAME, '--tag', 'gh') + $exArgs)
+  Backup-OperatorEnv $HostRepo
   Restic (@('-r', $HostRepo, 'forget', '--prune') + $keep)
 }
 
 if ($Offsite) {
-  if (-not $OffsiteRepo) { $OffsiteRepo = $cfg['RESTIC_REPOSITORY_OFFSITE'] }
+  $OffsiteRepo = Resolve-OffsiteRepo
   if (-not $OffsiteRepo) { throw 'no offsite repo: set RESTIC_REPOSITORY_OFFSITE in .private/forge.env (gs:<bucket>:/path for GCS, or s3:https://<account>.r2.cloudflarestorage.com/<bucket>)' }
-  # Credentials: only the s3: backend needs explicit keys. gs: uses Application Default
-  # Credentials (gcloud auth application-default login), so nothing secret goes in forge.env.
-  if ($OffsiteRepo -notmatch '^gs:') {
-    foreach ($k in 'AWS_ACCESS_KEY_ID', 'AWS_SECRET_ACCESS_KEY') {
-      if (-not (Get-Item "env:$k" -ErrorAction SilentlyContinue) -and $cfg[$k]) { Set-Item "env:$k" $cfg[$k] }
-    }
-  }
   Write-Host "== restic offsite -> $OffsiteRepo =="
   try { Restic @('-r', $OffsiteRepo, 'cat', 'config') } catch { Restic @('-r', $OffsiteRepo, 'init') }
   # Scope: the crown jewel (E:\gh\codai) plus the forge git data if the stick staged it.
@@ -150,7 +188,15 @@ if ($Offsite) {
     Write-Host "== offsite backup $r =="
     Restic (@('-r', $OffsiteRepo, 'backup', $r, '--host', $env:COMPUTERNAME, '--tag', 'offsite') + $exArgs)
   }
+  Backup-OperatorEnv $OffsiteRepo
   Restic (@('-r', $OffsiteRepo, 'forget', '--prune') + $keep)
 }
 
-if (-not ($Local -or $Offsite -or $Status -or $Check -or $Restore)) { Write-Host 'nothing to do: pass -Local / -Offsite / -Status / -Check / -Restore' }
+if ($OperatorEnv) {
+  if (Test-Path -LiteralPath (Join-Path $HostRepo 'config')) { Backup-OperatorEnv $HostRepo }
+  else { Write-Host "SKIP host: no restic repo at $HostRepo" }
+  $off = Resolve-OffsiteRepo
+  if ($off) { Backup-OperatorEnv $off } else { Write-Host 'SKIP offsite: RESTIC_REPOSITORY_OFFSITE is not configured' }
+}
+
+if (-not ($Local -or $Offsite -or $OperatorEnv -or $Status -or $Check -or $Restore)) { Write-Host 'nothing to do: pass -Local / -Offsite / -OperatorEnv / -Status / -Check / -Restore' }

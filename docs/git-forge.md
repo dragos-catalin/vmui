@@ -19,24 +19,66 @@ remote on the forge, so **nothing depends on a single provider**.
  copy 2  homepi     Forgejo bare repos /srv/data/forge           (microSD, other machine)
  copy 3  GitHub     all 98 repos        (offsite)                (cloud)
  copy 4  GCS        restic snapshots   gs://vatra-offsite-backup/gh  (offsite, cloud)
+                                       E:\gh\codai + the forge git data + the operator environment
  copy 5  H:         restic snapshots   H:\restic\gh              (USB HDD, local)
-copy 6  USB stick  restic snapshots   F:\restic-gh: the 98 forge repos + E:\gh\codai
-                                      (unplugged after each run) (offsite by separation)
+                                       E:\gh minus build junk + the operator environment
+ copy 6  USB stick  restic snapshots   F:\restic-gh: the forge repos + E:\gh\codai
+                                       + the operator environment + the DR kit's small half
+                                       (unplugged after each run) (offsite by separation)
 ```
 
 **Copy 4 (offsite) is live** (2026-12-13): a Google Cloud Storage bucket
 `vatra-offsite-backup` (project `dragos-devcloud`, `europe-central2`) holds a restic
 repository at `gs://vatra-offsite-backup/gh`. It carries the same crown-jewel set as the
-stick (`E:\gh\codai` + the forge git data), so a fire or a theft no longer takes both
-local copies at once. It authenticates with **Application Default Credentials**
+stick (`E:\gh\codai`, the forge git data and the operator environment), so a fire or a theft no
+longer takes both local copies at once. It authenticates with **Application Default Credentials**
 (`gcloud auth application-default login`) — no secret is stored in `forge.env`.
 
 **Why the stick does not hold all of `E:\gh`:** it was measured at **~385 GB** (2026-12-13,
 `.copilot-tmp-archive` alone is 128.8 GB, `.wt` 34.6 GB, `.scratch` 20.4 GB), which does not
 fit a 118 GB stick — and those directories are re-creatable. What the stick carries is what
-cannot be re-created: **the forge's git data** (98 bare repositories, ~3.3 GB, full history)
-and **`E:\gh\codai`** (~62 GB, including the local training artifacts). Everything else can be
-re-cloned from the forge or GitHub.
+cannot be re-created: **the forge's git data** (~100 bare repositories, ~9 GB, full history),
+**`E:\gh\codai`** (~57 GB, including the local training artifacts), **the operator environment**
+and the small half of the codai DR kit (both below). Everything else can be re-cloned from the
+forge or GitHub.
+
+**The stick is checked by reading it back.** Every `forge-weekly-stick.ps1 -DoIt` ends with
+`restic check --read-data` (about 6 minutes for ~20 GB). On 2026-12-26 the original no-name
+stick (exFAT, no vendor or model ID, ~7 MB/s reads) handed back 31 corrupted packs written on
+2026-12-13, while Windows logged no error; only reading the data back found them. It was
+reformatted NTFS and refilled from scratch, and the full read passed. When the check fails the
+script stops and records it in `stick-state.json`, and the nightly heartbeat alerts until a stick
+has a clean run: replace it (a branded stick or a small USB SSD), `-Init` it, run `-DoIt` again.
+
+## The operator environment
+
+The repositories are not enough to run the projects again on a new PC. What git and the forge do
+not hold is defined once, in `scripts/forge-backup-sets.ps1` (`Get-OperatorEnvPaths`), and saved
+as its own snapshot tagged `operator-env` in all three restic repositories:
+
+- `~/.ssh`, and this repo's `.private` (forge admin, alert channels, the restic password);
+- `~/.codai`: the signing keys (`phone-release.jks`, `desktop-updater.key`, Apple
+  `keys/AuthKey_*.p8`), `secrets`, `c2pa`, `env-backups`, the agentq state, parked work. Left out:
+  `logs`, `tmp`, `stop-state`, the November `fl242-*` lane runs and `backup\work`;
+- `~/.copilot`: the installed hooks, tools, rules and config. Left out: `logs` and `repos`
+  (re-clonable);
+- the signing folders of the other apps (`.tauri`, `.4eve-signing`, `.brivio\android`,
+  `.brivio-secrets`, `.dashy`, `.lietome`, `.scrin`, `.swami`, `.gnupg`), plus any other
+  `*.jks/.keystore/.p12/.pfx/.p8/.key/.pem/.mobileprovision` in a home dot-folder (3 levels
+  deep, caches and dependency trees skipped). A NEW app's key is therefore covered without
+  editing the list; the first run found `.titi`, `.vitals-android` and `.unscroll` that way;
+- the scheduled task definitions, exported to `~/.codai/backups/scheduled-tasks/<date>`
+  (restore one with `Register-ScheduledTask -TaskName <name> -Xml (Get-Content -Raw <name>.xml)`).
+
+The stick also carries the small half of the codai DR kit (`H:\dr-kit` without `db\` and
+`media\`, tagged `dr-kit`): the code bundle, terraform state, cloud specs, the age-encrypted
+secrets, model pins and the restore plan. The age **key** (`H:\dr-keys`) is deliberately in none
+of these copies: keep it in the password manager, next to the restic password.
+
+The Sunday run picks up a new key by itself; to save one right away (e.g. a new upload key),
+run `pwsh -NoProfile -File scripts/forge-restic.ps1 -OperatorEnv` (H: + GCS) and the stick run.
+Restore: `restic -r <repo> restore latest --tag operator-env --target C:\restore`, with `<repo>`
+one of `F:\restic-gh`, `H:\restic\gh`, `gs:vatra-offsite-backup:/gh`.
 
 ## Components
 
@@ -50,7 +92,8 @@ re-cloned from the forge or GitHub.
 | `scripts/forge-install-tasks.ps1` | host                                               | register the `forge-maintenance` scheduled task                  |
 | `scripts/forge-integrity.ps1`     | host                                               | `git fsck` over the forge + repo-count check                     |
 | `scripts/forge-restic.ps1`        | host+Pi                                            | restic snapshots (Pi card, H:, offsite)                          |
-| `scripts/forge-weekly-stick.ps1`  | host                                               | the unplugged-stick weekly copy (forge git data + `E:\gh\codai`) |
+| `scripts/forge-weekly-stick.ps1`  | host                                               | the unplugged-stick copy + its read-back check                   |
+| `scripts/forge-backup-sets.ps1`   | host                                               | shared: the operator environment, the stick freshness rule       |
 
 ## Access
 
@@ -75,10 +118,16 @@ logged on):
 
 1. `forge-mirror.ps1` — push every repo to the forge (skips repos already in sync, so
    codai's 10 GB is only pushed when it actually changed).
-2. On **Sundays**: `forge-integrity.ps1` (`git fsck` on the forge) + `forge-restic.ps1 -Local`
-   (snapshot the forge to the card, and `E:\gh` to `H:\restic\gh`), + a reminder to run
-   the hidden-stick backup.
-3. On any failure: an alert (see _Alerts_ below) + `ALERT.txt` + `last-run.json` under
+2. On **Sundays**: `forge-integrity.ps1` (`git fsck` on the forge), the restore drill
+   (`forge-verify-restore.ps1`), `forge-restic.ps1 -Local` (the forge to the card; `E:\gh` and
+   the operator environment to `H:\restic\gh`), `-Offsite` (codai, the forge git data and the
+   operator environment to GCS), `-Check` (reads 5 % of `H:` back, checks the card's structure),
+   and a reminder to run the hidden-stick backup.
+3. Every night, the stick's freshness. The stick is kept unplugged, so its absence is normal: the
+   alert fires only when its last snapshot is older than 9 days or its last read-back check
+   failed. While it is away, that comes from `.copilot-tmp/forge-mirror/stick-state.json`, which
+   every stick run (and every heartbeat that sees the stick) rewrites.
+4. On any failure: an alert (see _Alerts_ below) + `ALERT.txt` + `last-run.json` under
    `.copilot-tmp/forge-mirror/`.
 
 Logs: `.copilot-tmp/forge-mirror/mirror-*.log`, `.copilot-tmp/forge-mirror/task-run.log`.
@@ -99,7 +148,10 @@ pwsh -NoProfile -File scripts/forge-mirror.ps1 -Verify      # drift report, no p
 # integrity + snapshots
 pwsh -NoProfile -File scripts/forge-integrity.ps1
 pwsh -NoProfile -File scripts/forge-restic.ps1 -Local
-pwsh -NoProfile -File scripts/forge-restic.ps1 -Check
+pwsh -NoProfile -File scripts/forge-restic.ps1 -Check            # -CheckSubset 100% reads all of H:
+pwsh -NoProfile -File scripts/forge-restic.ps1 -OperatorEnv      # after creating a new signing key
+pwsh -NoProfile -File scripts/forge-weekly-stick.ps1 -DoIt       # the stick (plug it in first)
+pwsh -NoProfile -File scripts/forge-backup-sets.test.ps1         # the selection + stick-alert tests
 
 # a new repo (fresh clone) is picked up automatically by the next mirror run; to do it now:
 pwsh -NoProfile -File scripts/forge-mirror.ps1 -Only <name>
@@ -167,7 +219,11 @@ Everything is reproducible from `E:\gh` because each repo has all three remotes.
 
 ### The PC / E: is lost
 
-1. Install git, the SSH key (`~/.ssh/id_ed25519`), and Tailscale.
+1. Install git, restic and Tailscale. With only the restic password (password manager), restore
+   the operator environment first, from the stick, H: or GCS:
+   `restic -r <repo> restore latest --tag operator-env --target C:\restore`, then copy `.ssh`,
+   `.codai`, `.copilot` and the signing folders back into `C:\Users\<you>` (the SSH key, every
+   signing key and the scheduled task XMLs come back with it).
 2. `git clone ssh://git@homepi.taild1532d.ts.net:2222/dragos/<repo>.git` (the forge) —
    or clone from GitHub, or restore `E:\gh` from the H:/stick restic snapshot:
    `pwsh -File scripts/forge-restic.ps1 -Restore -Snapshot latest -Target E:\gh`
@@ -217,6 +273,9 @@ pwsh -NoProfile -File scripts/forge-mirror.ps1 -Verify
 pwsh -NoProfile -File scripts/forge-integrity.ps1
 # snapshots exist
 pwsh -NoProfile -File scripts/forge-restic.ps1 -Status
+# the copies read back (a snapshot list is not proof: the stick listed fine while corrupt)
+pwsh -NoProfile -File scripts/forge-restic.ps1 -Check -CheckSubset 100%
+restic -r F:\restic-gh check --read-data
 ```
 
 ## Known limits / upgrade path
