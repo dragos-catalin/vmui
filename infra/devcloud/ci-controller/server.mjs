@@ -515,18 +515,60 @@ export async function fallbackFor(runId) {
   return gcs.get(`ci/fallback/${runId}.json`);
 }
 
+// ---------- launch budget: one decision at a time, creates in flight counted ----------
+// Two webhooks (or a webhook and a reconcile pass) used to read the same liveVms() and both start a VM: a create is
+// not listed before GCE accepts its insert, after the jitconfig and image calls. 2026-12-26 15:28Z: 56 vCPU live
+// under MAX_VCPU=16. Every launch decision runs under one lock and reserves its VM before the lock is released; a
+// reservation holds budget until a listing that started after its launch was over has run (the VM is then either
+// listed or gone).
+const launches = new Map(); // reservation id -> { name, key, vcpu, ssdGb, doneAt } (doneAt 0 = create in flight)
+let launchSeq = 0;
+let launchLock = Promise.resolve();
+function underLaunchLock(fn) {
+  const run = launchLock.then(fn);
+  launchLock = run.then(() => {}, () => {});
+  return run;
+}
+function reserveLaunch(name, job, profile) {
+  for (const [id, r] of launches) if (r.doneAt && Date.now() - r.doneAt > 600000) launches.delete(id);
+  const id = ++launchSeq;
+  launches.set(id, { name, key: labelKey(job.labels), vcpu: profile?.vcpu || 0, ssdGb: ssdGbOf(profile), doneAt: 0 });
+  return id;
+}
+function settleLaunch(id, created) {
+  if (!created) launches.delete(id);
+  else if (launches.has(id)) launches.get(id).doneAt = Date.now();
+}
+/** Does a reservation still hold budget for a listing started at `listedAt` that does not show its VM? */
+const pendingFor = (r, listedAt) => !r.doneAt || listedAt <= r.doneAt;
+/** Budget in use: live gha-* VMs (listed from `listedAt`) plus reserved creates that listing cannot show yet. */
+function budgetUse(live, listedAt) {
+  const listed = new Set(live.map((v) => v.name));
+  const use = { count: live.length, vcpu: live.reduce((s, v) => s + v.vcpu, 0), ssd: live.reduce((s, v) => s + v.ssdGb, 0), inflight: 0 };
+  for (const r of launches.values()) if (!listed.has(r.name) && pendingFor(r, listedAt)) { use.count++; use.vcpu += r.vcpu; use.ssd += r.ssdGb; use.inflight++; }
+  return use;
+}
+
 // ---------- webhook handlers ----------
-async function onQueued(p) {
+export async function onQueued(p) {
   const job = { id: p.workflow_job.id, run: p.workflow_job.run_id, run_id: p.workflow_job.run_id, run_attempt: p.workflow_job.run_attempt, name: p.workflow_job.name, repo: p.repository.full_name, labels: p.workflow_job.labels };
-  // At the VM cap a create can only fail on quota (and trigger the hosted fallback): leave it to reconcile.
-  const live = await liveVms();
-  const liveVcpu = live.reduce((s, v) => s + v.vcpu, 0);
-  const liveSsd = live.reduce((s, v) => s + v.ssdGb, 0);
   const prof = pickProfile(job.labels);
-  const need = prof?.vcpu || 0;
-  const needSsd = ssdGbOf(prof);
-  if ((CFG.maxRunners > 0 && live.length >= CFG.maxRunners) || (CFG.maxVcpu > 0 && liveVcpu + need > CFG.maxVcpu) || (CFG.maxSsdGb > 0 && liveSsd + needSsd > CFG.maxSsdGb)) { log('INFO', 'ci.queued.deferred', { job: job.id, repo: job.repo, live: live.length, max: CFG.maxRunners, liveVcpu, need, maxVcpu: CFG.maxVcpu, liveSsd, needSsd, maxSsdGb: CFG.maxSsdGb }); return; }
-  await launch(job, vmName(job.id), true);
+  const name = vmName(job.id);
+  // At the VM cap a create can only fail on quota (and trigger the hosted fallback): leave it to reconcile.
+  const reservation = await underLaunchLock(async () => {
+    const listedAt = Date.now();
+    const use = budgetUse(await liveVms(), listedAt);
+    const need = prof?.vcpu || 0;
+    const needSsd = ssdGbOf(prof);
+    if ((CFG.maxRunners > 0 && use.count >= CFG.maxRunners) || (CFG.maxVcpu > 0 && use.vcpu + need > CFG.maxVcpu) || (CFG.maxSsdGb > 0 && use.ssd + needSsd > CFG.maxSsdGb)) {
+      log('INFO', 'ci.queued.deferred', { job: job.id, repo: job.repo, live: use.count, inflight: use.inflight, max: CFG.maxRunners, liveVcpu: use.vcpu, need, maxVcpu: CFG.maxVcpu, liveSsd: use.ssd, needSsd, maxSsdGb: CFG.maxSsdGb });
+      return 0;
+    }
+    return reserveLaunch(name, job, prof);
+  });
+  if (!reservation) return;
+  let rec = null;
+  try { rec = await launch(job, name, true); } finally { settleLaunch(reservation, !!rec); }
 }
 
 async function launch(job, name, allowFallback) {
@@ -591,7 +633,7 @@ export async function reconcile() {
   if (reconciling) return null;
   reconciling = true;
   try {
-    let vms = await liveVms();
+    const vms = await liveVms();
     const runners = new Map();
     // An owner without the App (e.g. a user account: /orgs/* is 404) cannot get JIT runners; skip it, do not abort.
     const skip = new Set();
@@ -629,32 +671,51 @@ export async function reconcile() {
     const jobs = await queuedDevcloudJobs(skip);
     // Reap idle runners with no queued job for their labels. Unregister first: GitHub refuses (422) to remove a
     // runner that just took a job, so a job assigned since the runners list was read never loses its VM.
+    const reaped = new Set();
     for (const r of surplusIdleRunners(idleRunners, jobs)) {
       const dropped = await deleteRunner(r.id, r.owner).catch(() => false);
       if (!dropped) { log('INFO', 'ci.reconcile.reap.skipped', { vm: r.name, runnerId: r.id }); continue; }
       const ok = await deleteVm(r.name, r.zone);
       log('INFO', 'ci.reconcile.reap', { vm: r.name, zone: r.zone, key: r.key, ageSec: Math.round((Date.now() - r.createdMs) / 1000), ok });
       if (ok) {
-        vms = vms.filter((v) => v.name !== r.name);
+        reaped.add(r.name);
         const i = idle.indexOf(r.key);
         if (i >= 0) idle.splice(i, 1);
       }
     }
-    const free = Math.max(0, CFG.maxRunners - vms.length);
-    const liveVcpu = vms.reduce((s, v) => s + v.vcpu, 0);
-    const freeVcpu = CFG.maxVcpu > 0 ? Math.max(0, CFG.maxVcpu - liveVcpu) : Infinity;
-    const liveSsd = vms.reduce((s, v) => s + v.ssdGb, 0);
-    const freeSsd = CFG.maxSsdGb > 0 ? Math.max(0, CFG.maxSsdGb - liveSsd) : Infinity;
-    const plan = planBackfill(jobs, idle, free, undefined, undefined, freeVcpu, undefined, freeSsd);
-    log('INFO', 'ci.reconcile', { queued: jobs.length, live: vms.length, idle: idle.length, free, liveVcpu, freeVcpu, liveSsd, freeSsd, start: plan.map((j) => `${j.repo}#${j.id}`) });
+    // The budget is read again under the launch lock: webhooks may have started VMs since `vms` was listed.
+    const seen = new Set(vms.map((v) => v.name));
+    const { plan, names, ids, live } = await underLaunchLock(async () => {
+      const listedAt = Date.now();
+      const fresh = (await liveVms()).filter((v) => !reaped.has(v.name));
+      const use = budgetUse(fresh, listedAt);
+      const listed = new Set(fresh.map((v) => v.name));
+      // A VM started (or being started) since `vms` was listed serves a queued job with its labels, like a booting one.
+      const supply = [...idle];
+      for (const r of launches.values()) if (!seen.has(r.name) && (listed.has(r.name) || pendingFor(r, listedAt))) supply.push(r.key);
+      const free = Math.max(0, CFG.maxRunners - use.count);
+      const freeVcpu = CFG.maxVcpu > 0 ? Math.max(0, CFG.maxVcpu - use.vcpu) : Infinity;
+      const freeSsd = CFG.maxSsdGb > 0 ? Math.max(0, CFG.maxSsdGb - use.ssd) : Infinity;
+      const plan = planBackfill(jobs, supply, free, undefined, undefined, freeVcpu, undefined, freeSsd);
+      log('INFO', 'ci.reconcile', { queued: jobs.length, live: use.count, inflight: use.inflight, idle: supply.length, free, liveVcpu: use.vcpu, freeVcpu, liveSsd: use.ssd, freeSsd, start: plan.map((j) => `${j.repo}#${j.id}`) });
+      const names = plan.map((j) => backfillVmName(j.id));
+      return { plan, names, ids: plan.map((j, i) => reserveLaunch(names[i], j, pickProfile(j.labels))), live: use.count };
+    });
     let started = 0;
-    for (const job of plan) {
-      try { if (await launch(job, backfillVmName(job.id), false)) started++; } catch (e) {
-        log('WARNING', 'ci.reconcile.launch.failed', { job: job.id, repo: job.repo, err: String(e.message || e).slice(0, 500) });
-        if (e.code === 'no-capacity') break;
+    try {
+      for (const [i, job] of plan.entries()) {
+        let rec = null;
+        try { rec = await launch(job, names[i], false); } catch (e) {
+          log('WARNING', 'ci.reconcile.launch.failed', { job: job.id, repo: job.repo, err: String(e.message || e).slice(0, 500) });
+          if (e.code === 'no-capacity') break;
+        } finally { settleLaunch(ids[i], !!rec); }
+        if (rec) started++;
       }
+    } finally {
+      // Planned but never launched (no capacity): give the budget back.
+      for (const id of ids) if (launches.get(id)?.doneAt === 0) launches.delete(id);
     }
-    return { queued: jobs.length, live: vms.length, started };
+    return { queued: jobs.length, live, started };
   } finally { reconciling = false; }
 }
 

@@ -394,3 +394,119 @@ t5('runner-startup.sh exports PATH from .path before ./run.sh', (t) => {
   }
   assert5.equal(out.missing, '/usr/bin:/bin');
 });
+
+import { test as t6 } from 'node:test';
+import assert6 from 'node:assert/strict';
+import crypto6 from 'node:crypto';
+import { onQueued as onQueued6, reconcile as reconcile6, CFG as CFG6, vcpuOf as vcpuOf6 } from './server.mjs';
+
+// GCE + GitHub + GCS behind global fetch. Every call takes a few ms like the real APIs, jitconfig (the slow step in
+// production too) longer than a whole launch decision; an instance is listed from the moment its insert is accepted.
+// peakVcpu = most vCPU ever held by live gha-* VMs at once.
+let pem6;
+function fakeCloud6({ jobs = [], jitFail = false, insertFail = false, jitMs = 40, zoneMs = {} } = {}) {
+  pem6 ??= crypto6.generateKeyPairSync('rsa', { modulusLength: 2048 }).privateKey.export({ type: 'pkcs1', format: 'pem' });
+  const cloud = { vms: new Map(), created: [], peakVcpu: 0 };
+  const objects = new Map();
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  const json = (status, body) => new Response(status === 204 ? null : JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
+  let op = 0, runnerId = 0;
+  cloud.fetch = async (input, init = {}) => {
+    const url = String(input?.url ?? input);
+    const method = (init.method || 'GET').toUpperCase();
+    let m;
+    if (url.startsWith('http://metadata.google.internal/')) return json(200, { access_token: 'gcp', expires_in: 3600 });
+    if ((m = /secretmanager\.googleapis\.com\/v1\/projects\/[^/]+\/secrets\/([^/]+)\/versions/.exec(url))) {
+      const v = m[1].endsWith('app-key') ? pem6 : m[1].endsWith('app-id') ? '123' : 'hook';
+      return json(200, { payload: { data: Buffer.from(v).toString('base64') } });
+    }
+    if ((m = /storage\.googleapis\.com\/upload\/storage\/v1\/b\/[^/]+\/o\?uploadType=media&name=([^&]+)/.exec(url))) { objects.set(decodeURIComponent(m[1]), JSON.parse(init.body)); return json(200, {}); }
+    if ((m = /storage\.googleapis\.com\/storage\/v1\/b\/[^/]+\/o\/([^?]+)\?alt=media/.exec(url))) { const o = objects.get(decodeURIComponent(m[1])); return o ? json(200, o) : json(404, {}); }
+    if (/\/global\/images\/family\//.test(url)) { await sleep(5); return json(200, { selfLink: 'https://compute.googleapis.com/compute/v1/projects/codai-training/global/images/devcloud-ci-node24-v1', family: 'devcloud-ci-node24', name: 'devcloud-ci-node24-v1' }); }
+    if ((m = /\/zones\/([^/]+)\/instances\?filter=/.exec(url))) { await sleep(zoneMs[m[1]] ?? 5); return json(200, { items: [...cloud.vms.values()].filter((v) => v.zone === m[1]) }); }
+    if ((m = /\/zones\/([^/]+)\/instances$/.exec(url)) && method === 'POST') {
+      await sleep(5);
+      if (insertFail) return json(403, { error: { message: 'Quota N2_CPUS exceeded' } });
+      const b = JSON.parse(init.body);
+      if (cloud.vms.has(b.name)) return json(409, { error: { message: 'exists' } });
+      cloud.vms.set(b.name, { name: b.name, zone: m[1], status: 'PROVISIONING', creationTimestamp: new Date().toISOString(), machineType: b.machineType, labels: b.labels, disks: [{ diskSizeGb: b.disks[0].initializeParams.diskSizeGb }] });
+      cloud.created.push(b.name);
+      cloud.peakVcpu = Math.max(cloud.peakVcpu, [...cloud.vms.values()].reduce((s, v) => s + vcpuOf6(v.machineType), 0));
+      return json(200, { name: `op-${++op}` });
+    }
+    if (/\/operations\/[^/]+\/wait$/.test(url)) { await sleep(5); return json(200, { status: 'DONE' }); }
+    if ((m = /\/zones\/([^/]+)\/instances\/([^/?]+)$/.exec(url))) {
+      if (method === 'DELETE') { cloud.vms.delete(m[2]); return json(200, {}); }
+      return cloud.vms.has(m[2]) ? json(200, cloud.vms.get(m[2])) : json(404, {});
+    }
+    if (/api\.github\.com\/orgs\/[^/]+\/installation$/.test(url)) return json(200, { id: 7 });
+    if (/api\.github\.com\/app\/installations\/7\/access_tokens$/.test(url)) return json(201, { token: 'gh', expires_at: new Date(Date.now() + 3600000).toISOString() });
+    if (/\/actions\/runners\/generate-jitconfig$/.test(url)) { await sleep(jitMs); return jitFail ? json(500, { message: 'boom' }) : json(201, { encoded_jit_config: 'cfg', runner: { id: ++runnerId } }); }
+    if (method === 'DELETE' && /\/actions\/runners\/\d+$/.test(url)) return json(204, null);
+    if (/\/orgs\/[^/]+\/actions\/runners\?/.test(url)) { await sleep(25); return json(200, { runners: [] }); }
+    if ((m = /\/repos\/[^/]+\/[^/]+\/actions\/runs\?status=(\w+)/.exec(url))) { await sleep(25); return json(200, { workflow_runs: m[1] === 'queued' && jobs.length ? [{ id: 1, run_attempt: 1, event: 'push' }] : [] }); }
+    if (/\/actions\/runs\/1\/attempts\/1\/jobs\?/.test(url)) { await sleep(25); return json(200, { jobs: jobs.map((j, i) => ({ status: 'queued', run_id: 1, run_attempt: 1, name: `job-${j.id}`, created_at: new Date(Date.now() - (60 - i) * 60000).toISOString(), ...j })) }); }
+    throw new Error(`fakeCloud6: unexpected ${method} ${url}`);
+  };
+  return cloud;
+}
+
+async function withCloud6(opts, fn) {
+  const cloud = fakeCloud6(opts);
+  const saved = { fetch: globalThis.fetch, log: console.log, cfg: { ...CFG6 } };
+  cloud.logs = [];
+  globalThis.fetch = cloud.fetch;
+  console.log = (s) => { try { cloud.logs.push(JSON.parse(s)); } catch { cloud.logs.push(s); } };
+  // The production budget of 2026-12-26 (MAX_RUNNERS=7, MAX_VCPU=16); reconcile only when the test calls it.
+  Object.assign(CFG6, { maxRunners: 7, maxVcpu: 16, maxSsdGb: 250, allowRepos: ['codai-ro/codai-cc'], reconcileSec: 0, priorityJobs: [] });
+  try { return await fn(cloud); } finally { globalThis.fetch = saved.fetch; console.log = saved.log; Object.assign(CFG6, saved.cfg); }
+}
+
+const L4_6 = ['self-hosted', 'devcloud-linux-4'];
+const L16_6 = ['self-hosted', 'devcloud-linux-16'];
+const queued6 = (id, labels) => ({ action: 'queued', repository: { full_name: 'codai-ro/codai-cc' }, workflow_job: { id, run_id: 1, run_attempt: 1, name: `job-${id}`, labels } });
+
+t6('launch budget: concurrent queued webhooks and a reconcile pass never hold more than MAX_VCPU', async () => {
+  // 2026-12-26 15:28Z, MAX_VCPU=16: 3 x n2-standard-16 + 2 x n2-standard-4 = 56 vCPU live; every launch read the
+  // same liveVms() before any of the creates was listed.
+  const jobs = [105, 106].map((id) => ({ id, labels: L16_6 })).concat([101, 102, 103, 104].map((id) => ({ id, labels: L4_6 })));
+  await withCloud6({ jobs }, async (cloud) => {
+    await Promise.all([reconcile6(), ...jobs.map((j) => onQueued6(queued6(j.id, j.labels)))]);
+    assert6.ok(cloud.peakVcpu <= 16, `peak ${cloud.peakVcpu} vCPU > MAX_VCPU 16; created ${cloud.created.join(' ')}`);
+    assert6.deepEqual(cloud.created, ['gha-105']);
+  });
+});
+
+t6('launch budget: reconcile does not start a second VM for a job whose webhook create is in flight', async () => {
+  await withCloud6({ jobs: [{ id: 301, labels: L4_6 }] }, async (cloud) => {
+    await Promise.all([reconcile6(), onQueued6(queued6(301, L4_6))]);
+    assert6.deepEqual(cloud.created, ['gha-301']);
+  });
+});
+
+t6('launch budget: a launch that ends while the next decision is still listing keeps its budget', async () => {
+  // europe-west4-b answers slowly: the second decision reads zone a before the first VM exists there and finishes its
+  // listing after that launch is over, so neither its list nor an in-flight reservation shows the first VM.
+  await withCloud6({ zoneMs: { 'europe-west4-b': 300 } }, async (cloud) => {
+    await Promise.all([onQueued6(queued6(401, L16_6)), onQueued6(queued6(402, L16_6))]);
+    assert6.deepEqual(cloud.created, ['gha-401']);
+    assert6.ok(cloud.logs.some((l) => l.msg === 'ci.queued.deferred' && l.job === 402), 'job 402 waits for the budget');
+  });
+});
+
+t6('launch budget: a failed launch gives its reservation back', async () => {
+  await withCloud6({ jitFail: true }, async () => {
+    await assert6.rejects(onQueued6(queued6(201, L16_6)), /jitconfig 500/);
+  });
+  // reconcile plans two jobs; the first create finds no capacity, so the second is never launched
+  await withCloud6({ jobs: [{ id: 202, labels: L4_6 }, { id: 203, labels: L4_6 }], insertFail: true }, async (cloud) => {
+    await reconcile6();
+    assert6.deepEqual(cloud.created, []);
+    assert6.ok(cloud.logs.some((l) => l.msg === 'ci.reconcile.launch.failed'), 'the no-capacity launch was logged');
+  });
+  // a 16-vCPU job needs the whole budget: any reservation left behind would defer it
+  await withCloud6({}, async (cloud) => {
+    await onQueued6(queued6(204, L16_6));
+    assert6.deepEqual(cloud.created, ['gha-204']);
+  });
+});
