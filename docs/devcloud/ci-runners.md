@@ -79,12 +79,18 @@ runs-on: ${{ (inputs.runner == 'github' || vars.DEVCLOUD_FALLBACK == '1') && 'ub
   `MAX_RUNNERS=8` (INSTANCES), `MAX_VCPU=32` (N2_CPUS) and `MAX_SSD_GB=250` (SSD_TOTAL_GB; pd-balanced counts,
   pd-standard counts against DISKS_TOTAL_GB 2048). Each VM carries an `ssdgb` label. Backfill serves PR runs
   first, then push, then scheduled; if the head-of-line job does not fit, smaller jobs wait behind it.
+- The budgets are hard caps within one controller instance: every launch decision (webhook or reconcile) runs under
+  one lock, lists the live VMs and reserves its VM before the slow jitconfig + create, and a reservation counts
+  until a listing that started after its launch ended. Before this, concurrent decisions all read the same list:
+  56 vCPU live under `MAX_VCPU=16` on 2026-12-26. The lock is in memory, so a second instance
+  (`--max-instances 2`) is not covered.
 - An N2_CPUS 96 request (quota preference `n2-cpus-ew4-96`) was auto-denied on 2026-12-23; raise it from the console.
 
 ## Queue alert
 
 Every reconcile tick (~2-2.5 min) the controller logs `jsonPayload.msg="ci.reconcile"` with `queued`, `live`,
-`liveVcpu`/`freeVcpu` and `liveSsd`/`freeSsd`. The log-based DISTRIBUTION metric `ci_reconcile_queued`
+`liveVcpu`/`freeVcpu` and `liveSsd`/`freeSsd` (in use: listed VMs plus reserved creates, `inflight` of them not
+listed yet; `ci.queued.deferred` carries the same fields). The log-based DISTRIBUTION metric `ci_reconcile_queued`
 (`EXTRACT(jsonPayload.queued)`) feeds the alert policy **devcloud CI queue > 15 for 10 min** in dragos-devcloud
 (p99 over 5 min, max across revisions, > 15 for 600s). When it fires, read the latest `ci.reconcile` lines to see
 which launch budget above is full or whether VM creates fail. Definitions live in `infra/devcloud/monitoring/`
