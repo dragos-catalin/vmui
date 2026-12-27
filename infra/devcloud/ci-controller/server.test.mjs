@@ -404,7 +404,7 @@ import { onQueued as onQueued6, reconcile as reconcile6, CFG as CFG6, vcpuOf as 
 // production too) longer than a whole launch decision; an instance is listed from the moment its insert is accepted.
 // peakVcpu = most vCPU ever held by live gha-* VMs at once.
 let pem6;
-function fakeCloud6({ jobs = [], jitFail = false, insertFail = false, jitMs = 40, zoneMs = {} } = {}) {
+function fakeCloud6({ jobs = [], jitFail = false, insertFail = false, jitMs = 40, zoneMs = {}, runStatus = 'queued', padRuns = 0 } = {}) {
   pem6 ??= crypto6.generateKeyPairSync('rsa', { modulusLength: 2048 }).privateKey.export({ type: 'pkcs1', format: 'pem' });
   const cloud = { vms: new Map(), created: [], peakVcpu: 0 };
   const objects = new Map();
@@ -444,8 +444,15 @@ function fakeCloud6({ jobs = [], jitFail = false, insertFail = false, jitMs = 40
     if (/\/actions\/runners\/generate-jitconfig$/.test(url)) { await sleep(jitMs); return jitFail ? json(500, { message: 'boom' }) : json(201, { encoded_jit_config: 'cfg', runner: { id: ++runnerId } }); }
     if (method === 'DELETE' && /\/actions\/runners\/\d+$/.test(url)) return json(204, null);
     if (/\/orgs\/[^/]+\/actions\/runners\?/.test(url)) { await sleep(25); return json(200, { runners: [] }); }
-    if ((m = /\/repos\/[^/]+\/[^/]+\/actions\/runs\?status=(\w+)/.exec(url))) { await sleep(25); return json(200, { workflow_runs: m[1] === 'queued' && jobs.length ? [{ id: 1, run_attempt: 1, event: 'push' }] : [] }); }
-    if (/\/actions\/runs\/1\/attempts\/1\/jobs\?/.test(url)) { await sleep(25); return json(200, { jobs: jobs.map((j, i) => ({ status: 'queued', run_id: 1, run_attempt: 1, name: `job-${j.id}`, created_at: new Date(Date.now() - (60 - i) * 60000).toISOString(), ...j })) }); }
+    // The run holding `jobs` is listed under `runStatus` only, after `padRuns` runs with no devcloud job; GitHub pages
+    // the listing (per_page, page), so a run past the first page is only seen by a caller that pages.
+    if ((m = /\/repos\/[^/]+\/[^/]+\/actions\/runs\?status=(\w+)(?:&per_page=(\d+))?(?:&page=(\d+))?/.exec(url))) {
+      await sleep(25);
+      const per = Number(m[2] || 30), page = Number(m[3] || 1);
+      const all = m[1] === runStatus && jobs.length ? [...Array.from({ length: padRuns }, (_, i) => ({ id: 1000 + i, run_attempt: 1, event: 'push' })), { id: 1, run_attempt: 1, event: 'push' }] : [];
+      return json(200, { total_count: all.length, workflow_runs: all.slice((page - 1) * per, page * per) });
+    }
+    if ((m = /\/actions\/runs\/(\d+)\/attempts\/1\/jobs\?/.exec(url))) { await sleep(25); return json(200, { jobs: m[1] !== '1' ? [] : jobs.map((j, i) => ({ status: 'queued', run_id: 1, run_attempt: 1, name: `job-${j.id}`, created_at: new Date(Date.now() - (60 - i) * 60000).toISOString(), ...j })) }); }
     throw new Error(`fakeCloud6: unexpected ${method} ${url}`);
   };
   return cloud;
@@ -508,5 +515,25 @@ t6('launch budget: a failed launch gives its reservation back', async () => {
   await withCloud6({}, async (cloud) => {
     await onQueued6(queued6(204, L16_6));
     assert6.deepEqual(cloud.created, ['gha-204']);
+  });
+});
+
+const LWIN_6 = ['self-hosted', 'devcloud-win-16', 'devcloud-win-desktop'];
+
+t6('reconcile: a queued job in a run GitHub reports as "pending" is backfilled', async () => {
+  // 2026-12-27 15:32Z: run 52120575895 was "pending" while its windows-compatibility job (devcloud-win-16) was queued.
+  // The reconcile listed only queued + in_progress runs, so after the job's one webhook was deferred (budget full)
+  // nothing ever started it and the Windows pool sat empty for hours.
+  await withCloud6({ jobs: [{ id: 161196783163, labels: LWIN_6 }], runStatus: 'pending' }, async (cloud) => {
+    await reconcile6();
+    assert6.equal(cloud.created.length, 1, `created: ${cloud.created.join(' ') || '(none)'}`);
+    assert6.match(cloud.created[0], /^gha-161196783163-b\d+$/);
+  });
+});
+
+t6('reconcile: a queued run past the first page of 100 is backfilled', async () => {
+  await withCloud6({ jobs: [{ id: 777, labels: L4_6 }], padRuns: 100 }, async (cloud) => {
+    await reconcile6();
+    assert6.deepEqual(cloud.created.map((n) => n.replace(/-b\d+$/, '')), ['gha-777']);
   });
 });

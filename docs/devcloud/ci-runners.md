@@ -78,7 +78,9 @@ runs-on: ${{ (inputs.runner == 'github' || vars.DEVCLOUD_FALLBACK == '1') && 'ub
 - The controller (webhook and reconcile backfill) starts a VM only while all three budgets hold, matching the quotas:
   `MAX_RUNNERS=8` (INSTANCES), `MAX_VCPU=32` (N2_CPUS) and `MAX_SSD_GB=250` (SSD_TOTAL_GB; pd-balanced counts,
   pd-standard counts against DISKS_TOTAL_GB 2048). Each VM carries an `ssdgb` label. Backfill serves PR runs
-  first, then push, then scheduled; if the head-of-line job does not fit, smaller jobs wait behind it.
+  first, then push, then scheduled; if the head-of-line job does not fit, smaller jobs wait behind it. Backfill
+  finds queued jobs in runs of every open status (`queued`, `in_progress`, `pending`, `waiting`, `requested`),
+  paging past 100 runs: GitHub can report a run as `pending` while its job is queued (2026-12-27 Windows stall).
 - The budgets are hard caps within one controller instance: every launch decision (webhook or reconcile) runs under
   one lock, lists the live VMs and reserves its VM before the slow jitconfig + create, and a reservation counts
   until a listing that started after its launch ended. Before this, concurrent decisions all read the same list:

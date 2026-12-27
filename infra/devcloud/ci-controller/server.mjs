@@ -609,18 +609,33 @@ async function ghApi(owner, p) {
   return { status: r.status, ok: r.ok, body: await r.json().catch(() => ({})) };
 }
 
+// Every status a run can have while one of its jobs waits for a runner: GitHub also reports such a run as "pending",
+// "waiting" or "requested" (2026-12-27: run 52120575895 was "pending" while its devcloud-win-16 job was queued; the
+// reconcile listed only queued + in_progress runs, never saw it, and the Windows pool sat empty for hours).
+export const OPEN_RUN_STATUSES = ['queued', 'in_progress', 'pending', 'waiting', 'requested'];
+const RUN_PAGE = 100;
+const MAX_RUN_PAGES = 10;
+
 async function queuedDevcloudJobs(skipOwners = new Set()) {
   const jobs = [];
   for (const repo of CFG.allowRepos) {
     if (skipOwners.has(ownerOf(repo))) continue;
     try {
-      for (const status of ['queued', 'in_progress']) {
-        const runs = await ghRepo('GET', repo, `/actions/runs?status=${status}&per_page=100`);
-        for (const run of runs.body.workflow_runs || []) {
-          const js = await ghRepo('GET', repo, `/actions/runs/${run.id}/attempts/${run.run_attempt || 1}/jobs?per_page=100`);
-          for (const j of js.body.jobs || []) {
-            if (j.status === 'queued' && pickProfile(j.labels)) jobs.push({ id: j.id, run_id: j.run_id, run_attempt: j.run_attempt, name: j.name, repo, labels: j.labels, createdAt: j.created_at, event: run.event });
+      const seenRuns = new Set();
+      for (const status of OPEN_RUN_STATUSES) {
+        for (let page = 1; page <= MAX_RUN_PAGES; page++) {
+          const runs = await ghRepo('GET', repo, `/actions/runs?status=${status}&per_page=${RUN_PAGE}&page=${page}`);
+          const list = runs.body.workflow_runs || [];
+          for (const run of list) {
+            if (seenRuns.has(run.id)) continue; // a run can change status between two listings
+            seenRuns.add(run.id);
+            const js = await ghRepo('GET', repo, `/actions/runs/${run.id}/attempts/${run.run_attempt || 1}/jobs?per_page=100`);
+            for (const j of js.body.jobs || []) {
+              if (j.status === 'queued' && pickProfile(j.labels)) jobs.push({ id: j.id, run_id: j.run_id, run_attempt: j.run_attempt, name: j.name, repo, labels: j.labels, createdAt: j.created_at, event: run.event });
+            }
           }
+          if (list.length < RUN_PAGE) break;
+          if (page === MAX_RUN_PAGES) log('WARNING', 'ci.reconcile.runs.truncated', { repo, status, pages: MAX_RUN_PAGES });
         }
       }
     } catch (e) { log('WARNING', 'ci.reconcile.repo.failed', { repo, err: String(e.message || e) }); }
