@@ -6,7 +6,7 @@
 '   wscript.exe hidden-run.vbs <exe> [args...]
 '
 Option Explicit
-Dim sh, i, cmd, start, rc
+Dim sh, i, cmd, start, rc, errNum, errDesc
 Set sh = CreateObject("WScript.Shell")
 If WScript.Arguments.Count = 0 Then WScript.Quit 2
 ' "--wait" as the FIRST argument: wait for the child and return ITS exit code, so Task Scheduler's
@@ -25,10 +25,38 @@ For i = start To WScript.Arguments.Count - 1
         cmd = cmd & WScript.Arguments(i) & " "
     End If
 Next
+' A launch failure (the exe does not exist, a mangled path in a task action) must NOT surface as the WSH
+' error dialog: it is modal and wscript stays alive under it, so with --wait the task reads as running
+' and IgnoreNew skips every later tick until someone clicks OK. Measured 2026-12-16..19: tasks registered
+' with "...\PowerShell\7\..\pwsh.exe" and " ...\pwsh.exe " popped "The system cannot find the file
+' specified" here. The failure goes to hidden-run.log beside this script and becomes the exit code
+' (0x80070002 for a missing file), so Task Scheduler's LastTaskResult names it.
+rc = 0
+On Error Resume Next
 ' 0 = hidden window. False = do not wait (the launcher decides its own lifetime)
 If start = 1 Then
     rc = sh.Run(cmd, 0, True)
-    WScript.Quit rc
 Else
     sh.Run cmd, 0, False
 End If
+If Err.Number <> 0 Then
+    errNum = Err.Number
+    errDesc = Err.Description
+    Err.Clear
+    LogLaunchFailure errNum, errDesc, cmd
+    WScript.Quit errNum
+End If
+On Error GoTo 0
+WScript.Quit rc
+
+Sub LogLaunchFailure(num, desc, line)
+    On Error Resume Next
+    Dim fso, f, n
+    n = Now
+    Set fso = CreateObject("Scripting.FileSystemObject")
+    Set f = fso.OpenTextFile(fso.BuildPath(fso.GetParentFolderName(WScript.ScriptFullName), "hidden-run.log"), 8, True)
+    f.WriteLine Year(n) & "-" & Right("0" & Month(n), 2) & "-" & Right("0" & Day(n), 2) & "T" & _
+        Right("0" & Hour(n), 2) & ":" & Right("0" & Minute(n), 2) & ":" & Right("0" & Second(n), 2) & _
+        " launch-failed 0x" & Hex(num) & " " & desc & " | " & line
+    f.Close
+End Sub
