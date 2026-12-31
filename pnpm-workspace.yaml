@@ -28,13 +28,13 @@ packages:
 # its parent ships the fix (Renovate dependency dashboard shows when).
 overrides:
   "shell-quote": ">=1.9.0"
-  "@grpc/grpc-js@1": ">=1.14.5 <2"
+  "@grpc/grpc-js@1": ">=1.14.6 <2"
   "form-data@2": ">=2.5.6 <3"
   "protobufjs@7": ">=7.6.1 <8"
   "brace-expansion@1": ">=1.1.20 <2"
   "brace-expansion@2": ">=2.1.6 <3"
   "brace-expansion@5": ">=5.0.11 <6"
-  "js-yaml@4": ">=4.3.2 <5"
+  "js-yaml@4": ">=4.3.3 <5"
   "nanoid@3": ">=3.3.18 <4"
   "postcss@8": ">=8.5.18 <9"
   "browserslist@4": ">=4.28.7 <5"
@@ -45,6 +45,15 @@ overrides:
   "source-map-js@1": ">=1.2.2 <2"
   "vite@8": ">=8.4.0 <9"
   # GHSA-ghv9-86vm-4v8m (9.2, Windows batch command injection) via cross-spawn@7.
-  "cross-spawn@7": ">=7.1.0 <8"
+  "cross-spawn@7": ">=7.1.1 <8"
   # esp-web-tools 10.4.0 imports @material/web/*/internal/*-styles.js; 2.5.0 renamed them *-styles.cssresult.js
   "esp-web-tools>@material/web": "2.4.1"
+  # 2026-12-31 fleet security pass (OSV scan of pnpm-lock.yaml). Critical/high floors:
+  # node-forge: 13 high + 10 more (GHSA-3749-gxg9-4qm7 and friends) via acme-client.
+  "node-forge@>=1.0.0 <1.5.0": ">=1.5.0"
+  # ws: 4 high DoS (GHSA-25qv-j4h4-x525, GHSA-8862-65x6-997w, GHSA-rx28-c24h-x234, GHSA-w7p6-25gg-jppr) via happy-dom.
+  "ws@>=8.0.0 <8.23.4": ">=8.23.4"
+  # minimatch (GHSA-c859-jr93-m5j4, GHSA-g3hv-75wg-m249) via glob and @typescript-eslint/typescript-estree.
+  "minimatch@>=7.0.0 <11.0.8": ">=11.0.8"
+  # glob (GHSA-3g3m-2fjr-6pw4, GHSA-ph72-6qx5-m2gq, GHSA-w4g8-mp59-hhc3) via rimraf.
+  "glob@>=10.0.0 <15.0.14": ">=15.0.14"
