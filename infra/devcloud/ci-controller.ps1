@@ -7,8 +7,12 @@
   Deploy only from a clean tree (deploy-clean.ps1): the source upload is the working directory.
 #>
 param([switch]$Verify, [int]$Jobs = 0, [string]$Project = 'dragos-devcloud', [string]$Region = 'europe-west4',
-  # Runner VMs live in codai-training-2 (own CPU quota); baked images stay in codai-training (bake.mjs --project).
-  [string]$RunnerProject = 'codai-training-2', [string]$ImageProject = 'codai-training',
+  # Runner VMs live in codai-training, as the live service does (billing is off in codai-training-2, 2026-12-31).
+  [string]$RunnerProject = 'codai-training', [string]$ImageProject = 'codai-training',
+  # Budgets of live gha-* VMs. 7 runners: each takes an external IP, IN_USE_ADDRESSES is 8 in codai-training.
+  [int]$MaxRunners = 7, [int]$MaxVcpu = 32, [int]$MaxSsdGb = 250,
+  # 1 = per-VM external IP: codai-training has no Cloud NAT for the runner network.
+  [ValidateSet(0, 1)][int]$ExternalIp = 1,
   [string]$Org = 'codai-ro', [string]$AllowRepos = 'codai-ro/codai-cc;brivio-ro/brivio;codai-ro/devcloud-win-probe;horae-ro/watch-faces;marcai-ro/marcai;dragos-catalin/caelia',
   # Repos whose workflows read vars.DEVCLOUD_FALLBACK instead of a hosted gate job (DC-046); ';'-separated.
   # caelia is deliberately NOT here: its org (dragos-catalin) has no hosted minutes left, so GitHub-hosted
@@ -55,9 +59,10 @@ if (-not $Verify) {
   Push-Location (Join-Path $PSScriptRoot 'ci-controller')
   try {
     # --min-instances 1: the reconcile loop (queued-job backfill + MAX_RUNNERS cap) must stay alive between webhooks.
+    # --set-env-vars replaces every setting, so the budgets and EXTERNAL_IP are sent on each deploy.
     G run deploy $svc --quiet --project $Project --region $Region --source . --service-account $sa `
       --allow-unauthenticated --no-cpu-throttling --min-instances 1 --max-instances 2 --concurrency 20 --cpu 1 --memory 512Mi --timeout 120 `
-      --set-env-vars "^@^CONTROL_PROJECT=$Project@RUNNER_PROJECT=$RunnerProject@IMAGE_PROJECT=$ImageProject@GH_ORG=$Org@ALLOW_REPOS=$($AllowRepos -replace ';', ',')@BUCKET=$bucket@FALLBACK_VAR_REPOS=$($FallbackVarRepos -replace ';', ',')" `
+      --set-env-vars "^@^CONTROL_PROJECT=$Project@RUNNER_PROJECT=$RunnerProject@IMAGE_PROJECT=$ImageProject@GH_ORG=$Org@ALLOW_REPOS=$($AllowRepos -replace ';', ',')@BUCKET=$bucket@FALLBACK_VAR_REPOS=$($FallbackVarRepos -replace ';', ',')@MAX_RUNNERS=$MaxRunners@MAX_VCPU=$MaxVcpu@MAX_SSD_GB=$MaxSsdGb@EXTERNAL_IP=$ExternalIp" `
       --labels 'owner=devcloud,purpose=ci' | Out-Null
   } finally { Pop-Location }
   $url = (G run services describe $svc --project $Project --region $Region --format='value(status.url)').Trim()
