@@ -75,8 +75,14 @@ runs-on: ${{ (inputs.runner == 'github' || vars.DEVCLOUD_FALLBACK == '1') && 'ub
 - Not c4d: `CPUS_PER_VM_FAMILY` for c4d is 8 in codai-training-2, so no 16/32-vCPU c4d VM could start.
 - Runner VMs have **no external IP**; they egress through Cloud NAT `ci-nat` on router `ci-nat-router`
   (Private Google Access on the `default` subnet). `EXTERNAL_IP=1` restores per-VM ephemeral IPs.
+- Live since 2026-12-27: runner VMs are in `codai-training` (billing is off in `codai-training-2`), which has no
+  Cloud NAT for them, so the service runs with `EXTERNAL_IP=1`. `ci-controller.ps1` sends the runner project,
+  `EXTERNAL_IP` and the three budgets on every deploy, because `--set-env-vars` replaces all settings. Revisions
+  00035 and 00037 were created by hand with `MAX_VCPU=16`; no `devcloud-linux-32` job fitted and the head-of-line
+  rule held the queue until traffic moved to 00036 (`MAX_VCPU=32`) on 2026-12-31.
 - The controller (webhook and reconcile backfill) starts a VM only while all three budgets hold, matching the quotas:
-  `MAX_RUNNERS=8` (INSTANCES), `MAX_VCPU=32` (N2_CPUS) and `MAX_SSD_GB=250` (SSD_TOTAL_GB; pd-balanced counts,
+  `MAX_RUNNERS=7` (IN_USE_ADDRESSES 8 in `codai-training`, one external IP per VM), `MAX_VCPU=32` (N2_CPUS) and
+  `MAX_SSD_GB=250` (SSD_TOTAL_GB; pd-balanced counts,
   pd-standard counts against DISKS_TOTAL_GB 2048). Each VM carries an `ssdgb` label. Backfill serves PR runs
   first, then push, then scheduled; if the head-of-line job does not fit, smaller jobs wait behind it. Backfill
   finds queued jobs in runs of every open status (`queued`, `in_progress`, `pending`, `waiting`, `requested`),
