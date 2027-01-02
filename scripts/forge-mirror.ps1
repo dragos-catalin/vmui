@@ -132,14 +132,18 @@ foreach ($r in $repos) {
   if ($Verify) { Log "DRIFT $name"; $failed++; $failList += $name; continue }
   if ($DryRun) { Log "PUSH $name -> $want"; $pushed++; continue }
 
-  # push all branches + tags; prune branches deleted locally. Force-update is safe here
-  # because the forge is a mirror, never a source of truth. --no-verify skips the repo's
-  # OWN pre-push hook (husky), which is meant for the real upstream and often fails locally.
+  # push all branches + tags; prune branches deleted locally. NOT forced: the forge is a
+  # mirror for most repos, but for a repo whose main lives ON the forge (no GitHub origin,
+  # e.g. uvocash/arki) a stale local clone must never rewind it - a non-fast-forward push
+  # now fails loudly instead (2027-01-02: a forced mirror push rewound uvocash's main to a
+  # 10-hour-old commit; the refs of a WIP clone are not an authority). --no-verify skips
+  # the repo's OWN pre-push hook (husky), which is meant for the real upstream and often
+  # fails locally.
   # The FIRST push to a brand-new repo (push-to-create) can fail while the repo is being
   # initialised, so retry.
   $pushOk = $false; $out = @()
   for ($attempt = 1; $attempt -le 3; $attempt++) {
-    $pushArgs = @('-C', $dir, 'push', '--no-verify', '--prune', '--force', $RemoteName,
+    $pushArgs = @('-C', $dir, 'push', '--no-verify', '--prune', $RemoteName,
                   'refs/heads/*:refs/heads/*', 'refs/tags/*:refs/tags/*')
     $out = & git @pushArgs 2>&1
     if ($LASTEXITCODE -eq 0) { $pushOk = $true; break }
